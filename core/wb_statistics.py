@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.densitometry import density_result_has_collapsed_lanes
 from core.statistics import STAT_TESTS, compute_group_statistics, significance_label
 
 
 def collect_wb_stat_values(densitometry_runs: list[dict[str, Any]], target_strip_label: str | None = None) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for run_index, run in enumerate(densitometry_runs, start=1):
+        if density_result_has_collapsed_lanes(run):
+            continue
         measurements = list(run.get("measurements", []))
         if target_strip_label:
             measurements = [item for item in measurements if str(item.get("strip_label", "")) == target_strip_label]

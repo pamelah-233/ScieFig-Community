@@ -350,7 +350,10 @@ class WorkflowPresentationController(QObject):
                     3: d.wb_density_measure_button, 4: d.wb_stats_run_button,
                     5: d.wb_apply_layout_button, 6: d.wb_export_button}.get(step), None
         if module == 'ihc':
-            return {0: w.ihc_workspace.import_button, 1: d.ihc_run_analysis_button,
+            measure = {"transwell": d.ihc_transwell.run_button, "scratch": d.ihc_scratch.run_button}.get(
+                d.ihc_measure_task.currentData(), d.ihc_run_analysis_button
+            )
+            return {0: w.ihc_workspace.import_button, 1: measure,
                     2: d.ihc_stats_run_button, 3: w.ihc_workspace.send_layout_to_composer_button}.get(step), None
         return {0: w.brightfield_workspace.import_button, 1: d.brightfield_preview_mask_button,
                 3: d.brightfield_stats_run_button, 4: w.brightfield_workspace.send_layout_to_composer_button}.get(step), None
@@ -368,6 +371,15 @@ class WorkflowPresentationController(QObject):
                             label.setMinimumWidth(min(120,label.fontMetrics().horizontalAdvance(label.text())+6))
                             label.setMinimumHeight(label.fontMetrics().height()+3)
         self.window.v9_shell.set_stage_header_visible(module not in {'viewer', 'composer', 'stylelab'})
+        cck8_active = self.window.is_cck8_active()
+        self.window.module_defaults.button.setVisible(not cck8_active)
+        if cck8_active:
+            self.navigation.hide()
+            self.window.v9_shell.set_workflow_controls(None)
+            self.window.v9_shell.stage_tools_container.hide()
+            self.window.v9_shell.stage_title_label.setText(tr('cck8_task'))
+            self.window._sync_shared_layout_editor()
+            return
         self.navigation.setVisible(module in self.bars)
         if module not in self.bars:
             if hasattr(self, 'scales'):
@@ -388,7 +400,7 @@ class WorkflowPresentationController(QObject):
         if module=='wb':
             canvas.zoom_controls.object_controls.setVisible(w._source_layout_context(module) is not None)
         self.window.v9_shell.set_workflow_controls(canvas.zoom_controls)
-        self.window.v9_shell.stage_title_label.setText(tr(f'v9_module_{module}'))
+        self.window.v9_shell.stage_title_label.setText('qPCR' if module == 'qpcr' else tr(f'v9_module_{module}'))
         footer = self.footers[module]
         step = self._step(module)
         history=getattr(w,'measurement_history',None)
@@ -406,6 +418,10 @@ class WorkflowPresentationController(QObject):
             source.installEventFilter(self)
             self._watched_actions.add(source)
         # Proxy the existing command once in the fixed footer; do not show two CTAs.
+        if module == "ihc":
+            d = self.window.data_panel
+            self._footer_sources.update((d.ihc_run_analysis_button, d.ihc_transwell.run_button,
+                                         d.ihc_scratch.run_button))
         if (source is not None and self.panels[module].isAncestorOf(source)
                 and source not in (self.window.fluoro_workspace.draw_square_button,
                                    self.window.fluoro_workspace.draw_circle_button,
@@ -452,7 +468,7 @@ class WorkflowPresentationController(QObject):
                 section.setExpanded(expanded);section.toggle.setVisible(not hidden)
             states.clear()
         footer.previous.setEnabled(step > 0)
-        footer.following.setEnabled(step < len(self.buttons[module]) - 1)
+        footer.following.setEnabled(step + 1 < len(self.buttons[module]) and self.buttons[module][step + 1].isEnabled())
         footer.retranslate()
         if hasattr(self.window, 'analysis_feedback'):
             self.window.analysis_feedback.sync()

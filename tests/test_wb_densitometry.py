@@ -10,7 +10,7 @@ from matplotlib.figure import Figure
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QColor, QImage, QPainter
 
-from core.densitometry import measure_densitometry
+from core.densitometry import InvalidLaneGeometry, density_result_has_collapsed_lanes, measure_densitometry
 from core.models import WesternBlotPanel
 from core.plotting import style_presets
 from core.plotting_densitometry import build_densitometry_figure
@@ -94,6 +94,28 @@ def _panel_data(target_path: Path, loading_path: Path, adjustments: dict | None 
             },
         ],
     }
+
+
+def test_densitometry_rejects_lane_anchors_compressed_into_part_of_the_strip(tmp_path) -> None:
+    path = _write_dark_band_strip(tmp_path / "blot.png", [70] * 14, width=1120)
+    data = _panel_data(path, path)
+    for strip in data["band_strips"]:
+        strip["crop_roi"]["w"] = 1120
+    data["annotations"] = {
+        "lane_labels": [str(i + 1) for i in range(14)],
+        "lane_anchors": [440 + i * 37 for i in range(14)],
+        "lane_anchor_width": 1120,
+    }
+    with pytest.raises(InvalidLaneGeometry):
+        measure_densitometry(data, "strip_2", 0)
+
+    data["annotations"]["lane_anchors"] = [40 + i * 80 for i in range(14)]
+    result = measure_densitometry(data, "strip_2", 0)
+    assert all(
+        [lane["roi"]["w"] for lane in measurement["lanes"]] == [80] * 14
+        for measurement in result["measurements"]
+    )
+    assert not density_result_has_collapsed_lanes(result)
 
 
 def test_densitometry_uses_raw_pixels_not_display_brightness_or_contrast(tmp_path) -> None:

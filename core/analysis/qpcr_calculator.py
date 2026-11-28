@@ -88,9 +88,10 @@ def _default_control_group(df: pd.DataFrame) -> str:
 
 def prepare_qpcr_import_options(dataframe: pd.DataFrame) -> dict[str, Any]:
     cleaned = _clean_qpcr(dataframe)
-    targets = [str(value) for value in dict.fromkeys(cleaned["target"].dropna().astype(str).tolist()) if value]
-    groups = [str(value) for value in dict.fromkeys(cleaned["group"].dropna().astype(str).tolist()) if value]
-    reference = _default_reference_gene(cleaned) if targets else ""
+    usable = cleaned.loc[~cleaned["excluded"]]
+    targets = [str(value) for value in usable["target"].dropna().unique() if value]
+    groups = [str(value) for value in usable["group"].dropna().unique() if value]
+    reference = _default_reference_gene(usable) if targets else ""
     return {
         "cleaned_data": dataframe_records(cleaned),
         "targets": targets,
@@ -106,7 +107,10 @@ def _clean_qpcr(
 ) -> pd.DataFrame:
     cleaned = df.copy()
     parsed = cleaned["sample"].apply(_parse_sample)
+    source_groups = cleaned["group"].fillna("").astype(str).str.strip() if "group" in cleaned else None
     cleaned[["group", "biological_replicate", "technical_replicate"]] = pd.DataFrame(parsed.tolist(), index=cleaned.index)
+    if source_groups is not None:
+        cleaned["group"] = source_groups.where(source_groups.ne(""), cleaned["group"])
     overrides = {str(sample): str(group).strip() for sample, group in dict(group_overrides or {}).items() if str(group).strip()}
     if overrides:
         cleaned["group"] = cleaned.apply(lambda row: overrides.get(str(row["sample"]), row["group"]), axis=1)
@@ -115,6 +119,15 @@ def _clean_qpcr(
     cleaned.loc[cleaned["ct"] > 35, "qc_flag"] = "ct_gt_35"
     cleaned.loc[cleaned["ct"] > 38, "qc_flag"] = "ct_gt_38"
     cleaned["excluded"] = cleaned["ct"].isna() | (cleaned["ct"] > 38)
+    if "task" in cleaned:
+        roles = cleaned["task"].fillna("").astype(str).str.strip().str.casefold().str.replace(r"[\s_-]+", "", regex=True)
+        controls = roles.isin({"ntc", "notemplatecontrol", "nrt", "nort", "rtminus", "standard", "std", "positivecontrol", "negativecontrol"})
+        cleaned.loc[controls, ["qc_flag", "excluded"]] = ["instrument_control", True]
+    missing_target = cleaned["target"].fillna("").eq("")
+    cleaned.loc[missing_target, ["qc_flag", "excluded"]] = ["missing_target", True]
+    if "instrument_excluded" in cleaned:
+        omitted = cleaned["instrument_excluded"].eq(True)
+        cleaned.loc[omitted, ["qc_flag", "excluded"]] = ["instrument_excluded", True]
     if included_samples is not None:
         cleaned.loc[~cleaned["sample"].astype(str).isin(included_samples), "excluded"] = True
     return cleaned
@@ -276,8 +289,8 @@ def analyze_qpcr_dataframe(
 ) -> QPCRAnalysisResult:
     cleaned = _clean_qpcr(dataframe, group_overrides=group_overrides, included_samples=included_samples)
     technical = _technical_average(cleaned)
-    resolved_reference = reference_gene or _default_reference_gene(cleaned)
-    resolved_control = control_group or _default_control_group(cleaned)
+    resolved_reference = reference_gene or _default_reference_gene(technical)
+    resolved_control = control_group or _default_control_group(technical)
     delta, skipped_control_targets = _delta_ct(technical, resolved_reference, resolved_control)
     plot = _plot_data(delta, error_bar)
     stats_payload = _statistics(delta, resolved_control)

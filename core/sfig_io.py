@@ -637,6 +637,7 @@ def _extract_archive_data(archive: ZipFile, source: Path) -> Path:
 
 def _remap_extracted_paths(project: Project, extract_root: Path) -> None:
     for panel in project.panels:
+        previous_image_path = panel.data.get("image_path")
         raw_copy_path = str(panel.data.get("raw_copy_path", "")).strip()
         if raw_copy_path:
             extracted_raw = extract_root / Path(raw_copy_path)
@@ -692,14 +693,30 @@ def _remap_extracted_paths(project: Project, extract_root: Path) -> None:
                 if extracted_image.is_file():
                     image["source_path"] = str(extracted_image)
         if str(panel.panel_type) == "western_blot":
+            path_map = {previous_image_path: panel.data.get("image_path")}
+            extracted_by_strip = {}
             for strip in panel.data.get("band_strips", []):
                 embedded_image_path = str(strip.get("embedded_image_path", "")).strip()
                 if not embedded_image_path:
                     continue
                 extracted_strip = extract_root / Path(embedded_image_path)
                 if extracted_strip.exists():
+                    path_map[strip.get("image_path")] = str(extracted_strip)
+                    extracted_by_strip[strip["strip_id"]] = (strip.get("image_path"), str(extracted_strip))
                     strip["resolved_image_path"] = str(extracted_strip)
                     strip["image_path"] = str(extracted_strip)
+            records = list(panel.data.get("crops", [])) + list(panel.data.get("wb_layout", {}).get("bands", []))
+            result = panel.data.get("densitometry") or {}
+            records.extend(result.get("source_snapshot", {}).get("strips", []))
+            for record in records:
+                old_path = record.get("image_path")
+                matching_strip = extracted_by_strip.get(record.get("strip_id"))
+                if matching_strip and old_path == matching_strip[0]:
+                    new_path = matching_strip[1]
+                else:
+                    new_path = path_map.get(old_path) if old_path else None
+                if new_path:
+                    record["image_path"] = new_path
 
 
 def load_project(path: str | Path) -> Project:

@@ -68,11 +68,11 @@ def test_update_requires_a_newer_stable_release_with_a_platform_installer():
         release('1.2.9', 'Windows_Setup.exe'),
         release('1.2.10', 'macOS_arm64.dmg'),
         release('1.2.10', 'macOS_arm64.dmg', prefix='macos'),
-        release('1.2.17', 'macOS_arm64.dmg', prefix='windows'),
+        release('1.2.17', 'macOS_arm64.dmg', 'Windows_Setup.exe', prefix='windows'),
         release('1.2.11', 'Windows_CPU_Setup.exe'),
         release('1.2.3', 'macOS_arm64.dmg', 'Windows_CPU_Setup.exe'),
     ]
-    for platform, version, prefix in (('darwin', '1.2.10', 'macos'), ('win32', '1.2.11', 'community')):
+    for platform, version, prefix in (('darwin', '1.2.17', 'windows'), ('win32', '1.2.17', 'windows')):
         assert welcome.newer_platform_release(releases, '1.2.4', platform) == (
             version, f'{welcome.PROJECT_URL}/releases/tag/{prefix}-v{version}',
         )

@@ -101,6 +101,8 @@ class QPCRPanel(BasePanel):
         parsed = parse_qpcr_file(source, instrument=instrument)  # type: ignore[arg-type]
         parsed_rows = dataframe_records(parsed.dataframe)
         options = prepare_qpcr_import_options(parsed.dataframe)
+        self.data.pop("processed_data", None)
+        self.data.pop("qpcr_layout", None)
         self.data.update(
             {
                 "raw_source": source.name,

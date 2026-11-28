@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import numpy as np
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QIcon, QImage, QImageWriter, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QShortcut
+from PyQt6.QtGui import QColor, QIcon, QImage, QImageReader, QImageWriter, QKeySequence, QPainter, QPainterPath, QPen, QPixmap, QShortcut
 from PyQt6.QtSvg import QSvgGenerator, QSvgRenderer
 from PyQt6.QtWidgets import (
     QFileDialog,
@@ -35,7 +35,14 @@ from PyQt6.QtWidgets import (
 )
 
 from core.constants import WB_STEP_CROP, WB_STEP_DENSITY, WB_STEP_EXPORT, WB_STEP_IMPORT, WB_STEP_LABELS, WB_STEP_LAYOUT, WB_STEP_STATS
-from core.densitometry import measure_densitometry, wb_measurement_strips, wb_measurement_inputs
+from core.densitometry import (
+    InvalidLaneGeometry,
+    density_result_has_collapsed_lanes,
+    measure_densitometry,
+    set_wb_density_lane_edges,
+    wb_measurement_inputs,
+    wb_measurement_strips,
+)
 from core.brightfield_statistics import (
     BRIGHTFIELD_AI_OBJECT_COUNT_LABEL,
     BRIGHTFIELD_SEGMENTED_REGION_COUNT_LABEL,
@@ -48,6 +55,7 @@ from core.brightfield_statistics import (
 from core.ihc_statistics import compute_ihc_statistics
 from core.plotting.histology_processing import histology_input_context
 from core.image_analysis.brightfield_guided import BRIGHTFIELD_PREVIEW_DEBOUNCE_MS
+from core.image_analysis.transwell import DEFAULT_TRANSWELL_ALGORITHM
 from core.style_preset_resolver import last_runtime_style_preset_status
 from core.measurement_freshness import (
     STATUS_I18N_KEYS,
@@ -338,7 +346,6 @@ class MainWindow(QMainWindow):
         self._project_path: Path | None = None
         self.active_module = "qpcr"
         self.wb_history = UndoManager(max_steps=50)
-        self._wb_selected_strip_index = 0
         self._active_wb_text_item: EditableMovableTextItem | None = None
         self._active_wb_line_item = None
         self._ihc_example_samples_by_image: dict[str, list[dict[str, object]]] = {}
@@ -383,6 +390,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "project_recovery"):
             self.project_recovery.note_session_ending()
         self._freshness_alive = False
+        self.measurement_preview.shutdown()
         self.analysis_feedback.timer.stop()
         self._analysis_job_service.shutdown()
         self._dispose_project_transient_caches(self.project)
@@ -569,6 +577,14 @@ class MainWindow(QMainWindow):
         self.data_panel.run_analysis_button.clicked.connect(self.run_qpcr_analysis)
         self.data_panel.copy_summary_button.clicked.connect(self.copy_analysis_summary)
         self.data_panel.ihc_run_analysis_button.clicked.connect(self.run_ihc_analysis)
+        self.data_panel.ihc_measure_task.currentIndexChanged.connect(self._choose_ihc_measurement_task)
+        transwell = self.data_panel.ihc_transwell
+        transwell.run_button.clicked.connect(self.run_transwell_measurement)
+        transwell.export_button.clicked.connect(self.export_transwell_measurements)
+        transwell.image_selected.connect(self.select_ihc_image)
+        transwell.algorithm.currentIndexChanged.connect(self._store_transwell_settings)
+        transwell.sensitivity.valueChanged.connect(self._store_transwell_settings)
+        transwell.minimum_area.valueChanged.connect(self._store_transwell_settings)
         self.data_panel.ihc_copy_table_button.clicked.connect(self.copy_ihc_results_table)
         self.data_panel.ihc_stats_run_button.clicked.connect(self.run_ihc_statistics)
         self.data_panel.ihc_copy_stats_button.clicked.connect(self.copy_ihc_statistics_table)
@@ -661,6 +677,9 @@ class MainWindow(QMainWindow):
         self.data_panel.wb_export_button.clicked.connect(self.export_active_figure)
         self.data_panel.files_dropped.connect(self.handle_external_files_dropped)
         self.data_panel.wb_apply_crop_button.clicked.connect(self.apply_wb_crop)
+        self.data_panel.wb_show_lane_labels.toggled.connect(self.set_wb_lane_labels_visible)
+        self.data_panel.wb_lane_edit.editingFinished.connect(self.update_wb_lane_labels)
+        self.data_panel.wb_lane_count_spin.editingFinished.connect(self.update_wb_lane_labels)
         self.data_panel.wb_roi_mode_button.clicked.connect(self.enable_wb_roi_mode)
         self.data_panel.wb_full_blot_button.clicked.connect(self.show_wb_full_blot)
         self.data_panel.wb_move_image_button.clicked.connect(self.enable_wb_move_mode)
@@ -746,6 +765,13 @@ class MainWindow(QMainWindow):
         self.qpcr_layout_workspace.to_composer_requested.connect(self.send_qpcr_plots_to_composer)
         self.data_panel.set_qpcr_layout_tools_panel(self.qpcr_layout_workspace.take_tools_panel())
         self.qpcr_workflow_panel = self._build_qpcr_workflow_panel()
+        from ui.panels.cck8_workspace import CCK8Workspace
+        from ui.widgets.measurement_task_selector import MeasurementTaskSelector
+        self.cck8_workspace = CCK8Workspace(self)
+        self.table_task = MeasurementTaskSelector()
+        self.table_task.addItem("qPCR", "qpcr")
+        self.table_task.addItem(tr("cck8_task"), "cck8")
+        self.table_task.currentIndexChanged.connect(self._change_table_task)
         self.wb_canvas = WBCanvas()
         from ui.widgets.canvas_view_controller import CanvasFontAction
         CanvasFontAction(self.data_panel.wb_text_font_combo.currentFontChanged, self.wb_canvas,
@@ -756,6 +782,9 @@ class MainWindow(QMainWindow):
         self.wb_canvas.files_dropped.connect(self.handle_external_files_dropped)
         self.wb_canvas.roi_selected.connect(self.set_wb_roi_from_canvas)
         self.wb_canvas.lane_anchor_selected.connect(self.set_wb_lane_anchor_from_canvas)
+        self.wb_canvas.density_edges_changed.connect(
+            lambda strip_id, edges: self.run_wb_densitometry(lane_edit=(strip_id, edges))
+        )
         self.wb_canvas.marker_anchor_selected.connect(self.set_wb_marker_anchor_from_canvas)
         self.wb_canvas.crop_rect_changed.connect(self.update_wb_crop_from_canvas)
         self.wb_canvas.crop_deleted.connect(self.delete_wb_crop_from_canvas)
@@ -792,6 +821,8 @@ class MainWindow(QMainWindow):
         self.fluoro_workspace.export_overlay_requested.connect(self.export_fluorescence_overlay_image)
         self.fluoro_workspace.layout_to_composer_requested.connect(self.send_fluorescence_layout_to_composer)
         self.ihc_workspace = IHCWorkspace(self.data_panel.take_ihc_context_panel())
+        from ui.controllers.scratch_assay_controller import ScratchAssayController
+        self.scratch_assay = ScratchAssayController(self)
         self.ihc_workspace.files_dropped.connect(self.import_ihc_images)
         self.ihc_workspace.import_requested.connect(self.import_active_module)
         self.ihc_workspace.remove_requested.connect(self.remove_selected_ihc_image)
@@ -803,7 +834,7 @@ class MainWindow(QMainWindow):
         self.brightfield_workspace = BrightfieldWorkspace(self.data_panel.take_brightfield_context_panel())
         self.data_panel.brightfield_segment_group.layout().insertWidget(0, self.brightfield_workspace.white_balance.widget)
         self.data_panel.ihc_import_group.layout().insertWidget(0, self.ihc_workspace.white_balance.widget)
-        self.data_panel.ihc_context_stack.widget(1).layout().insertWidget(0, self.ihc_workspace.white_balance.input_widget)
+        self.data_panel.ihc_measure_stack.widget(0).layout().insertWidget(0, self.ihc_workspace.white_balance.input_widget)
         for module in ('ihc', 'brightfield'):
             getattr(self, module + '_workspace').white_balance.processing_changed.connect(
                 lambda name=module: self._histology_processing_changed(name))
@@ -848,6 +879,7 @@ class MainWindow(QMainWindow):
         self.canvas_stack = CurrentPageStackedWidget()
         self.canvas_stack.addWidget(self.qpcr_preview_workspace)
         self.canvas_stack.addWidget(self.qpcr_layout_workspace)
+        self.canvas_stack.addWidget(self.cck8_workspace)
         self.canvas_stack.addWidget(self.wb_workspace)
         self.canvas_stack.addWidget(self.composer_workspace)
         self.canvas_stack.addWidget(self.fluoro_workspace)
@@ -878,6 +910,7 @@ class MainWindow(QMainWindow):
             on_preset_changed=lambda preset: self.set_active_module_journal_preset(preset),
         )
         self.v9_shell.right_layout.insertWidget(1, self.chart_kind_controls)
+        self.v9_shell.right_layout.insertWidget(2, self.table_task)
         self.setCentralWidget(self.v9_shell)
 
 
@@ -1035,6 +1068,15 @@ class MainWindow(QMainWindow):
 
     def _handle_analysis_busy_changed(self, key: str, busy: bool) -> None:
         normalized_key = str(key)
+        if normalized_key in ("transwell", "scratch"):
+            self.data_panel.ihc_measure_task.setEnabled(not busy)
+            if self.active_module == "ihc":
+                panel = self._active_ihc_panel()
+                if normalized_key == "scratch":
+                    self.scratch_assay.refresh(panel)
+                else:
+                    self._refresh_transwell_controls(panel)
+            return
         if normalized_key.startswith("import:"):
             self._handle_import_busy_changed(normalized_key, busy)
             if normalized_key == "import:ihc":
@@ -1535,6 +1577,98 @@ class MainWindow(QMainWindow):
     def run_ihc_analysis(self) -> None:
         self.ihc_analysis_controller.run_analysis()
 
+    def _choose_ihc_measurement_task(self, *_args) -> None:
+        if self.active_module != "ihc":
+            return
+        panel = self._active_ihc_panel()
+        task = self.data_panel.ihc_measure_task.currentData()
+        panel.data["ihc_measurement_task"] = task
+        self.data_panel.set_ihc_measurement_task(task)
+        self._set_ihc_example_click_mode(None)
+        self.set_ihc_workflow_step(1)
+        self.workflow_ui.schedule_sync()
+
+    def _store_transwell_settings(self, *_args) -> None:
+        if self.active_module == "ihc":
+            self._active_ihc_panel().data["transwell_settings"] = self.data_panel.ihc_transwell.settings()
+
+    def _refresh_transwell_controls(self, panel: IHCPanel) -> None:
+        results = panel.analysis.get("transwell_measurements", {})
+        self.data_panel.ihc_transwell.refresh(
+            panel.images(), results, str((panel.active_image() or {}).get("uid", "")),
+            self._analysis_job_service.is_busy("transwell"),
+        )
+
+    def run_transwell_measurement(self) -> None:
+        if self.active_module != "ihc":
+            return
+        service = self._analysis_job_service
+        if any(service.is_busy(key) for key in ("ihc", "import:ihc", "transwell", "scratch")):
+            self.statusBar().showMessage(tr("transwell_busy"), 4000)
+            return
+        panel = self._active_ihc_panel()
+        project = self.project
+        controls = self.data_panel.ihc_transwell
+        images = panel.images() if controls.scope.currentData() == "all" else [panel.active_image()]
+        sources = {str(image["uid"]): str(image["source_path"]) for image in images if image}
+        if not sources:
+            return
+        settings = controls.settings()
+
+        def work() -> dict:
+            from core.image_analysis.transwell import measure_transwell_image
+
+            return {uid: measure_transwell_image(path, **settings) for uid, path in sources.items()}
+
+        def is_current() -> bool:
+            if self.project is not project or panel not in project.panels:
+                return False
+            current = {str(image["uid"]): str(image["source_path"]) for image in panel.images()}
+            return all(current.get(uid) == path for uid, path in sources.items())
+
+        def apply(results: dict) -> None:
+            panel.analysis.setdefault("transwell_measurements", {}).update(results)
+            panel.append_audit("measure_transwell", str(len(results)))
+            if self.active_module == "ihc" and panel is self._active_ihc_panel():
+                self._refresh_ihc_preview(panel)
+                self.statusBar().showMessage(trf("transwell_complete", count=len(results)), 4000)
+
+        def fail(error: Exception) -> None:
+            log_path = log_exception("Transwell measurement failed", error)
+            QMessageBox.warning(self, tr("ihc_task_transwell"),
+                                trf("error_with_traceback", error=error, path=log_path))
+
+        service.start(key="transwell", work=work, on_success=apply, on_error=fail, is_current=is_current)
+
+    def export_transwell_measurements(self) -> None:
+        panel = self._active_ihc_panel()
+        results = panel.analysis.get("transwell_measurements", {})
+        measured = [(image, results[str(image["uid"])]) for image in panel.images() if str(image["uid"]) in results]
+        if not measured:
+            QMessageBox.information(self, tr("ihc_task_transwell"), tr("transwell_no_result"))
+            return
+        path, _ = QFileDialog.getSaveFileName(self, tr("export_results_csv"),
+                                             suggested_export_path("transwell_measurements.csv"), "CSV (*.csv)")
+        if not path:
+            return
+        target = Path(path)
+        if target.suffix.lower() != ".csv":
+            target = target.with_suffix(".csv")
+        try:
+            with target.open("w", encoding="utf-8-sig", newline="") as output:
+                writer = csv.writer(output)
+                writer.writerow(("image", "group", "cell_count", "stained_area_px", "field_area_px",
+                                 "stained_area_percent", "sensitivity", "min_area_px", "algorithm"))
+                for image, result in measured:
+                    writer.writerow((image.get("source_name", ""), image.get("group", ""), result["cell_count"],
+                                     result["stained_area_px"], result["field_area_px"],
+                                     f'{result["stained_area_percent"]:.4f}', result["sensitivity"],
+                                     result["min_area_px"], result.get("algorithm", DEFAULT_TRANSWELL_ALGORITHM)))
+        except OSError as error:
+            self._report_export_failure(tr("export_results_csv"), error)
+            return
+        remember_file_directory(target)
+
     def recalibrate_ihc_from_examples(self) -> None:
         self.ihc_analysis_controller.recalibrate_from_examples()
 
@@ -1744,6 +1878,8 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(80, self._refresh_active_canvas_layout)
 
     def _refresh_active_canvas_layout(self) -> None:
+        if self.is_cck8_active():
+            return
         if self.active_module == "composer":
             self.composer_canvas.recenter_canvas()
         elif self.active_module == "wb":
@@ -1781,6 +1917,8 @@ class MainWindow(QMainWindow):
         self.module_selector.retranslate()
         self.wb_canvas.retranslate()
         self.qpcr_layout_workspace.retranslate()
+        self.table_task.setItemText(self.table_task.findData("cck8"), tr("cck8_task"))
+        self.cck8_workspace.retranslate()
         self.composer_workspace.retranslate()
         self.chart_kind_controls.retranslate()
         self.fluoro_workspace.retranslate()
@@ -1808,7 +1946,8 @@ class MainWindow(QMainWindow):
             right_hide_button = self.v9_shell.findChild(QPushButton, "V9RightPanelHideButton")
             if right_hide_button is not None:
                 right_hide_button.setToolTip(tr("v9_hide_workflow"))
-            self.v9_shell.set_stage_title(tr(V9_STAGE_TITLE_KEYS.get(self.active_module, self.active_module)))
+            stage_key = "cck8_task" if self.is_cck8_active() else V9_STAGE_TITLE_KEYS.get(self.active_module, self.active_module)
+            self.v9_shell.set_stage_title(tr(stage_key))
             self.v9_shell.set_right_title(tr(V9_RIGHT_TITLE_KEYS.get(self.active_module, "tools")))
         if status_uses_default_copy:
             if self.active_module == "stylelab":
@@ -1824,6 +1963,8 @@ class MainWindow(QMainWindow):
             self._update_ihc_sensitivity_controls(self._active_ihc_panel())
 
     def _v9_stage_tools_for_module(self, module_id: str) -> list[tuple[str, object]]:
+        if module_id == "qpcr" and self.is_cck8_active():
+            return []
         fit = self._refresh_active_canvas_layout
         tools = {
             "qpcr": [
@@ -2087,15 +2228,18 @@ class MainWindow(QMainWindow):
                 self.v9_shell.restore_right_panel()
             del self._stylelab_previous_right_collapsed
         self.v9_shell.set_right_panel_available(True)
-        self.v9_shell.set_stage_title(tr(V9_STAGE_TITLE_KEYS.get(module_id, module_id)))
+        stage_key = "cck8_task" if self.is_cck8_active() else V9_STAGE_TITLE_KEYS.get(module_id, module_id)
+        self.v9_shell.set_stage_title(tr(stage_key))
         self.v9_shell.set_stage_tools(self._v9_stage_tools_for_module(module_id))
         self._sync_export_button_for_module(module_id)
         self.v9_shell.set_style_preset(self._active_module_journal_preset(module_id))
         right_title = tr(V9_RIGHT_TITLE_KEYS.get(module_id, "tools"))
+        self.table_task.setVisible(module_id == "qpcr")
 
         if module_id == "qpcr":
-            self._expand_right_workflow_widget(self.qpcr_workflow_panel)
-            self.v9_shell.set_right_widget(self.qpcr_workflow_panel, right_title)
+            workflow = self.cck8_workspace.side_panel if self.is_cck8_active() else self.qpcr_workflow_panel
+            self._expand_right_workflow_widget(workflow)
+            self.v9_shell.set_right_widget(workflow, right_title)
             self.data_panel.setVisible(False)
             return
         if module_id == "wb":
@@ -2127,6 +2271,14 @@ class MainWindow(QMainWindow):
         self.v9_shell.set_right_widget(self.style_sidebar, right_title)
         self.style_sidebar.setVisible(True)
         self.data_panel.setVisible(False)
+
+    def is_cck8_active(self) -> bool:
+        return self.active_module == "qpcr" and self.table_task.currentData() == "cck8"
+
+    def _change_table_task(self, _index: int) -> None:
+        if self.active_module == "qpcr":
+            self.set_module("qpcr")
+            self.workflow_ui.sync()
 
     def set_module(self, module_id: str) -> None:
         if hasattr(self,'layout_edit_controller'):self.layout_edit_controller.flush()
@@ -2165,6 +2317,16 @@ class MainWindow(QMainWindow):
             return
         content = localized_module_placeholder(module_id)
         self.data_panel.set_module(module_id)
+        if module_id == "qpcr":
+            panel = self._active_qpcr_panel()
+            if getattr(self, "_table_project_uuid", None) != self.project.project_uuid:
+                self._table_project_uuid = self.project.project_uuid
+                task = "cck8" if panel.data.get("cck8") and not panel.data.get("raw_rows") else "qpcr"
+                self.table_task.blockSignals(True)
+                self.table_task.setCurrentIndex(self.table_task.findData(task))
+                self.table_task.blockSignals(False)
+            if self.is_cck8_active():
+                self.cck8_workspace.bind_project()
         self._configure_v9_shell_for_module(module_id)
         if module_id in {"qpcr", "wb"}:
             self.data_panel.set_journal_preset(self._active_module_journal_preset(module_id))
@@ -2183,8 +2345,15 @@ class MainWindow(QMainWindow):
             self.composer_workspace.attach_chart_controls(self.chart_kind_controls)
         elif module_id == "wb":
             self.canvas_stack.setCurrentWidget(self.wb_workspace)
-            self.wb_canvas.set_panel(self._active_wb_panel())
-            self.set_wb_workflow_step(self.data_panel.wb_context_stack.currentIndex())
+            panel = self._active_wb_panel()
+            if self.wb_canvas.panel is not panel:
+                panel.restore_source_strip()
+                self.wb_history.clear()
+                self._pending_lane_edge_x = None
+                self._load_wb_annotation_controls(panel)
+                self._refresh_wb_ui(panel, render=False)
+            step = int(panel.data.get("wb_active_step", WB_STEP_IMPORT))
+            self.data_panel.set_wb_step(step)
         elif module_id == "fluoro":
             self.canvas_stack.setCurrentWidget(self.fluoro_workspace)
             fluoro_panel = self._active_fluoro_panel()
@@ -2247,6 +2416,9 @@ class MainWindow(QMainWindow):
             self._refresh_result_freshness_status()
             if hasattr(self, "analysis_state"):
                 self.analysis_state.restore_incoming("brightfield")
+        elif self.is_cck8_active():
+            self.canvas_stack.setCurrentWidget(self.cck8_workspace)
+            self.status_label.setText(tr("cck8_task"))
         else:
             self.show_qpcr_preview()
         self.canvas_stack.updateGeometry()
@@ -2257,6 +2429,8 @@ class MainWindow(QMainWindow):
     def _active_module_journal_preset(self, module_id: str | None = None) -> str:
         target_module = module_id or self.active_module
         if target_module == "qpcr":
+            if self.is_cck8_active():
+                return self.cck8_workspace.preset
             return str(self._active_qpcr_panel().style.get("preset", "Nature"))
         if target_module == "wb":
             return str(self._active_wb_panel().style.get("preset", "Nature"))
@@ -2274,6 +2448,9 @@ class MainWindow(QMainWindow):
         if not preset_name:
             return
         if self.active_module == "qpcr":
+            if self.is_cck8_active():
+                self.cck8_workspace.set_preset(preset_name)
+                return
             panel = self._active_qpcr_panel()
             panel.style["preset"] = preset_name
             panel.append_audit("set_journal_preset", preset_name)
@@ -2384,7 +2561,7 @@ class MainWindow(QMainWindow):
         mode_by_step = {
             WB_STEP_IMPORT: "move",
             WB_STEP_CROP: "roi",
-            WB_STEP_LABELS: "lane",
+            WB_STEP_LABELS: "move",
             WB_STEP_DENSITY: "move",
             WB_STEP_STATS: "move",
             WB_STEP_LAYOUT: "move",
@@ -2393,8 +2570,11 @@ class MainWindow(QMainWindow):
         panel = self._active_wb_panel()
         if int(panel.data.get("wb_active_step", WB_STEP_IMPORT)) != int(step_index):
             panel.data["wb_active_step"] = int(step_index)
-        if step_index == WB_STEP_IMPORT: panel.data['wb_crop_preview'] = False
-        elif step_index >= WB_STEP_LABELS: panel.data['wb_crop_preview'] = True
+        if step_index != WB_STEP_IMPORT or panel.data.get("image_data"):
+            panel.data["wb_crop_preview"] = step_index >= WB_STEP_LABELS
+        self._pending_lane_edge_x = None
+        if step_index == WB_STEP_LABELS and panel.data.get("image_data"):
+            panel.data.setdefault("annotations", {})["lane_labels"] = self.data_panel.wb_lane_labels_for_count()
         if step_index == WB_STEP_DENSITY:
             self._sync_wb_labels_for_density(panel)
         self.wb_canvas.set_mode(mode_by_step.get(step_index, "move"))
@@ -2406,15 +2586,12 @@ class MainWindow(QMainWindow):
         self.status_label.setText(self.data_panel.wb_step_hint.text())
         if step_index == WB_STEP_DENSITY:
             self._populate_wb_density_controls(panel)
-            existing = self._current_wb_density(panel)
-            self.data_panel.populate_wb_density_results(existing or {})
-            self._refresh_wb_density_chart(existing or {})
-            self.wb_canvas.set_density_overlay(existing)
+            self.refresh_wb_density_values()
         elif step_index == WB_STEP_STATS:
             self.data_panel.populate_wb_stats_controls(list(panel.data.get("densitometry_runs", [])) or ([panel.data["densitometry"]] if panel.data.get("densitometry") else []))
-            if panel.data.get("wb_statistics"):
-                self.data_panel.populate_wb_stats_results(panel.data["wb_statistics"])
-                self._refresh_wb_stats_chart(panel.data["wb_statistics"])
+            result = panel.data.get("wb_statistics", {})
+            self.data_panel.populate_wb_stats_results(result)
+            self._refresh_wb_stats_chart(result)
         elif step_index == WB_STEP_EXPORT:
             self.data_panel.populate_wb_export_items(panel.data)
         else:
@@ -2422,7 +2599,7 @@ class MainWindow(QMainWindow):
         self._sync_chart_kind_controls()
 
     def set_qpcr_workflow_step(self, step_index: int) -> None:
-        if self.active_module != "qpcr":
+        if self.active_module != "qpcr" or self.is_cck8_active():
             return
         self.data_panel.set_qpcr_step(step_index, emit_signal=False)
         if step_index == 2:
@@ -2532,7 +2709,14 @@ class MainWindow(QMainWindow):
         panel.style = deepcopy(state.get("style", {}))
         panel.export = deepcopy(state.get("export", {}))
         panel.modified_at = str(state.get("modified_at", panel.modified_at))
+        self._load_wb_annotation_controls(panel)
         self._refresh_wb_ui(panel)
+        if panel.data.get("wb_active_step") == WB_STEP_DENSITY:
+            self.refresh_wb_density_values()
+        elif panel.data.get("wb_active_step") == WB_STEP_STATS:
+            result = panel.data.get("wb_statistics", {})
+            self.data_panel.populate_wb_stats_results(result)
+            self._refresh_wb_stats_chart(result)
 
     def _record_wb_change(self, description: str, before: dict) -> None:
         after = self._capture_wb_state()
@@ -2576,10 +2760,16 @@ class MainWindow(QMainWindow):
                 lane_count = self.data_panel.wb_lane_count_spin.value()
             lane_labels = [f"Lane {index + 1}" for index in range(lane_count)]
         self.data_panel.populate_wb_density_controls(strip_info, lane_labels)
-        configured = panel.data.get('wb_layout', {}).get('loading_control_index')
-        if configured is not None and 0 <= int(configured) < len(strips):
-            combo = self.data_panel.wb_density_loading_ctrl_combo
-            combo.setCurrentIndex(combo.findData(strips[int(configured)]['strip_id']))
+        result = self._current_wb_density(panel)
+        loading_combo = self.data_panel.wb_density_loading_ctrl_combo
+        if result:
+            loading_combo.setCurrentIndex(loading_combo.findData(result["loading_control_strip_id"]))
+            reference_combo = self.data_panel.wb_density_reference_lane_combo
+            reference_combo.setCurrentIndex(reference_combo.findData(result["reference_lane_index"]))
+        else:
+            configured = panel.data.get("wb_layout", {}).get("loading_control_index")
+            if configured is not None and 0 <= int(configured) < len(strips):
+                loading_combo.setCurrentIndex(loading_combo.findData(str(strips[int(configured)]["strip_id"])))
 
     def _sync_wb_labels_for_density(self, panel: WesternBlotPanel) -> None:
         entered_lane_labels = self.data_panel.wb_lane_labels()
@@ -2633,22 +2823,18 @@ class MainWindow(QMainWindow):
                 mw_kda=str(band.get('mw_kda', '')), is_loading_ctrl=bool(band.get('is_loading_ctrl', False)))
                 for crop, band in zip(panel.data['crops'], bands)]
         loading_index = next((i for i,band in enumerate(bands) if band.get('is_loading_ctrl')), self.data_panel.wb_loading_control_combo.currentData())
-        if loading_index is not None: layout['loading_control_index'] = int(loading_index)
+        layout["loading_control_index"] = int(loading_index) if loading_index is not None else None
 
     def _editing_band_strips(self, panel: WesternBlotPanel) -> bool:
-        return len(panel.data.get("band_strips", [])) > 1 and not panel.data.get("crops")
+        return not panel.data.get("crops") and (
+            len(panel.data.get("band_strips", [])) > 1 or panel.data.get("wb_independent_strips", False)
+        )
 
     def _selected_wb_strip_index(self, panel: WesternBlotPanel) -> int | None:
         strips = panel.data.get("band_strips", [])
         if not strips:
             return None
-        table_index = self.data_panel.selected_wb_strip_index()
-        if table_index is not None:
-            self._wb_selected_strip_index = table_index
-        else:
-            self._wb_selected_strip_index = int(panel.data.get("selected_strip_index", self._wb_selected_strip_index))
-        self._wb_selected_strip_index = max(0, min(int(self._wb_selected_strip_index), len(strips) - 1))
-        return self._wb_selected_strip_index
+        return max(0, min(int(panel.data.get("selected_strip_index", len(strips) - 1)), len(strips) - 1))
 
     def import_active_module(self) -> None:
         try:
@@ -2703,11 +2889,14 @@ class MainWindow(QMainWindow):
             if self.active_module != "qpcr":
                 QMessageBox.information(self, tr("import"), tr("import_pipeline_later"))
                 return
+            if self.is_cck8_active():
+                self.cck8_workspace.choose_file()
+                return
             path, _ = QFileDialog.getOpenFileName(
                 self,
                 tr("import_qpcr_data_title"),
                 recent_directory(),
-                "qPCR data (*.csv *.tsv *.txt *.xlsx *.xls)",
+                "qPCR data (*.csv *.tsv *.txt *.xlsx *.xlsm *.xls)",
             )
             if not path:
                 return
@@ -2715,9 +2904,11 @@ class MainWindow(QMainWindow):
             panel = self._active_qpcr_panel()
             options = panel.load_qpcr_file(path, instrument=self.data_panel.instrument_combo.currentText())
             self.project.append_audit("import_qpcr_panel", Path(path).name)
+            self.data_panel.qpcr_group_table.setRowCount(0)
+            self.set_qpcr_workflow_step(0)
             self._refresh_qpcr_import_ui(panel, options)
             self.statusBar().showMessage(
-                trf("qpcr_import_status", name=Path(path).name),
+                trf("qpcr_import_review_status", name=Path(path).name, count=len(panel.data["raw_rows"])),
                 6000,
             )
         except Exception as exc:
@@ -2776,6 +2967,9 @@ class MainWindow(QMainWindow):
         snapshot_panel.apply_browser_scale_transfer(str(record.get("uid", "")), payload)
 
     def import_ihc_images(self, paths: list[str]) -> None:
+        if any(self._analysis_job_service.is_busy(key) for key in ("transwell", "scratch")):
+            self.statusBar().showMessage(tr("transwell_busy"), 4000)
+            return
         self._start_microscopy_import("ihc", paths, self._active_ihc_panel())
 
     def import_brightfield_images(self, paths: list[str]) -> None:
@@ -3180,6 +3374,8 @@ class MainWindow(QMainWindow):
         uid = str(active_image.get("uid", "")).strip()
         images = [image for image in panel.images() if str(image.get("uid", "")).strip() != uid]
         panel.data["ihc_images"] = images
+        panel.analysis.get("transwell_measurements", {}).pop(uid, None)
+        panel.analysis.get("scratch_measurements", {}).pop(uid, None)
         panel._dab_analysis_cache = {
             key: value
             for key, value in panel._dab_analysis_cache.items()
@@ -3223,17 +3419,12 @@ class MainWindow(QMainWindow):
     def import_wb_image(self, path: str) -> None:
         try:
             panel = self._active_wb_panel()
-            image_data = panel.import_full_blot(path)
+            panel.import_full_blot(path)
             self.project.append_audit("import_wb_full_blot", Path(path).name)
             self.wb_history.clear()
-            self._wb_selected_strip_index = max(0, len(panel.data.get("band_strips", [])) - 1)
-            # Establish the new image selection before controls can refresh the
-            # canvas; the previous table row must not override this import.
-            panel.data["selected_strip_index"] = self._wb_selected_strip_index
-            self.data_panel.populate_wb_strips(panel.data.get("band_strips", []), self._wb_selected_strip_index)
-            self.data_panel.configure_wb_image_bounds(int(image_data["width_px"]), int(image_data["height_px"]))
-            self.data_panel.wb_rotation_spin.setValue(float(panel.data.get("adjustments", {}).get("rotation", 0.0)))
-            self.data_panel.wb_fine_rotation_slider.setValue(0)
+            panel.data["selected_strip_index"] = len(panel.data["band_strips"]) - 1
+            panel.data.setdefault("wb_layout", {})["enabled"] = False
+            self._pending_lane_edge_x = None
             self._refresh_wb_ui(panel, show_full=True)
             self.statusBar().showMessage(
                 trf("imported_wb_status", name=Path(path).name),
@@ -3254,6 +3445,10 @@ class MainWindow(QMainWindow):
             self.data_panel.set_wb_step(WB_STEP_IMPORT)
 
     def _sync_ihc_controls_from_panel(self, panel: IHCPanel) -> None:
+        self.data_panel.set_ihc_measurement_task(panel.data.get("ihc_measurement_task", "ihc"))
+        self.data_panel.ihc_transwell.set_settings(panel.data.get("transwell_settings", {}))
+        self._refresh_transwell_controls(panel)
+        self.scratch_assay.refresh(panel)
         guided_state = dict(panel.data.get("guided_state", {}))
         self.data_panel.set_ihc_overlay_opacity(float(guided_state.get("overlay_opacity", 0.35)))
         self.data_panel.set_ihc_detection_sensitivity(panel.dab_auto_settings()["sensitivity"])
@@ -3690,6 +3885,36 @@ class MainWindow(QMainWindow):
         if status_message:
             self.statusBar().showMessage(status_message, 3000)
 
+    def _show_transwell_preview(self, panel: IHCPanel, active_image: dict, preview: QImage | None) -> None:
+        canvas = self.ihc_workspace.canvas
+        uid = str(active_image["uid"])
+        identity = f"transwell:{uid}"
+        same_image = canvas._preview_image_uid == identity
+        showing_original = same_image and canvas.has_overlay_pixmap() and canvas.current_preview_mode() == "original"
+        canvas.bind_preview_image(identity)
+        canvas.clear_roi_rect()
+        self.ihc_workspace.set_example_markers([])
+        self.ihc_workspace.set_roi_selection_enabled(False)
+        self.ihc_workspace.set_point_selection_enabled(False)
+        if preview is None:
+            preview = panel.source_qimage(uid)
+        name = str(active_image.get("source_name", ""))
+        canvas.set_pixmap(QPixmap.fromImage(preview), title=tr("ihc_task_transwell"), body=name, is_overlay=False)
+        result = panel.analysis.get("transwell_measurements", {}).get(uid)
+        if result is not None:
+            marked = preview.convertToFormat(QImage.Format.Format_RGB32)
+            radius = max(3, round(max(preview.width(), preview.height()) / 340))
+            painter = QPainter(marked)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(QColor("#173831"), max(1, radius / 3)))
+            painter.setBrush(QColor("#4FF1A4"))
+            for x, y in result["centers"]:
+                painter.drawEllipse(QPoint(x, y), radius, radius)
+            painter.end()
+            canvas.set_pixmap(QPixmap.fromImage(marked), title=tr("transwell_overlay"), body=name, is_overlay=True)
+            if showing_original:
+                canvas.show_original_preview()
+
     def _refresh_ihc_preview(
         self,
         panel: IHCPanel,
@@ -3706,6 +3931,14 @@ class MainWindow(QMainWindow):
             self.data_panel.ihc_roi_status_label.setText(tr("roi_whole_image"))
             self.status_label.setText(localized_module_placeholder("ihc")["status"])
             self._refresh_ihc_point_selection_state()
+            return
+        if self.ihc_workspace.current_step == 1 and panel.data.get("ihc_measurement_task") == "transwell":
+            self._refresh_transwell_controls(panel)
+            self._show_transwell_preview(panel, active_image, preview)
+            return
+        if self.ihc_workspace.current_step == 1 and panel.data.get("ihc_measurement_task") == "scratch":
+            self.scratch_assay.refresh(panel)
+            self.scratch_assay.show_preview(panel, active_image, preview)
             return
         image_uid = str(active_image.get("uid", ""))
         example_markers = self._ihc_example_samples_by_image.get(image_uid, [])
@@ -3832,6 +4065,8 @@ class MainWindow(QMainWindow):
             return
         panel = self._active_ihc_panel()
         normalized = max(0, min(int(step_index), len(self.data_panel.ihc_step_buttons) - 1))
+        if panel.data.get("ihc_measurement_task") in ("transwell", "scratch"):
+            normalized = min(normalized, 1)
         panel.data["active_step"] = normalized
         self.data_panel.set_ihc_step(normalized, emit_signal=False)
         self.ihc_workspace.set_step(normalized)
@@ -4140,6 +4375,9 @@ class MainWindow(QMainWindow):
 
     def export_ihc_overlay_image(self) -> None:
         panel = self._active_ihc_panel()
+        if panel.data.get("ihc_measurement_task") == "scratch":
+            self.scratch_assay.export_image()
+            return
         source = self._choose_export_image_source(
             has_original=panel.active_image() is not None,
             has_overlay=self._active_ihc_measurement(panel) is not None,
@@ -5391,7 +5629,7 @@ class MainWindow(QMainWindow):
 
     def run_qpcr_analysis(self) -> None:
         try:
-            if self.active_module != "qpcr":
+            if self.active_module != "qpcr" or self.is_cck8_active():
                 return
             panel = self._active_qpcr_panel()
             if not panel.data.get("raw_rows"):
@@ -5417,7 +5655,7 @@ class MainWindow(QMainWindow):
             )
 
     def show_qpcr_preview(self) -> None:
-        if self.active_module != "qpcr":
+        if self.active_module != "qpcr" or self.is_cck8_active():
             return
         self.data_panel.setVisible(False)
         self.qpcr_workflow_panel.setVisible(True)
@@ -5434,7 +5672,7 @@ class MainWindow(QMainWindow):
         self._sync_chart_kind_controls()
 
     def show_qpcr_layout(self) -> None:
-        if self.active_module != "qpcr":
+        if self.active_module != "qpcr" or self.is_cck8_active():
             return
         panel = self._active_qpcr_panel()
         self.qpcr_layout_workspace.set_panel(panel)
@@ -5589,9 +5827,8 @@ class MainWindow(QMainWindow):
                     self.data_panel.wb_contrast_spin.value(),
                     self.data_panel.wb_rotation_spin.value() + self.data_panel.wb_fine_rotation_slider.value() / 10.0,
                 )
-                panel.data['wb_crop_preview'] = True
-                self.wb_canvas.set_mode("move")
-                self._refresh_wb_ui(panel)
+                self.wb_canvas.set_mode("roi")
+                self._refresh_wb_ui(panel, show_full=True)
                 self._record_wb_change("Crop WB band strip", before)
                 self.statusBar().showMessage(tr("wb_strip_crop_recorded_status"), 3000)
                 return
@@ -5608,9 +5845,8 @@ class MainWindow(QMainWindow):
                 self.data_panel.wb_h_spin.value(),
                 protein=self.data_panel.wb_protein_edit.text().strip(),
             )
-            panel.data['wb_crop_preview'] = True
-            self.wb_canvas.set_mode("move")
-            self._refresh_wb_ui(panel)
+            self.wb_canvas.set_mode("roi")
+            self._refresh_wb_ui(panel, show_full=True)
             self._record_wb_change("Crop WB band", before)
             self.statusBar().showMessage(tr("wb_crop_recorded_status"), 3000)
         except Exception as exc:
@@ -5631,7 +5867,38 @@ class MainWindow(QMainWindow):
         self.wb_canvas.set_mode("roi")
         self._refresh_wb_ui(panel, show_full=True)
 
-    def _refresh_wb_ui(self, panel: WesternBlotPanel, show_full: bool = False) -> None:
+    def _load_wb_annotation_controls(self, panel: WesternBlotPanel) -> None:
+        annotations = panel.data.get("annotations", {})
+        labels = annotations.get("lane_labels") or panel.data.get("wb_layout", {}).get("lane_labels", [])
+        self.data_panel.wb_lane_count_spin.setValue(len(labels) or 6)
+        self.data_panel.wb_lane_edit.setText(", ".join(labels))
+        self.data_panel.wb_protein_edit.setText(next(iter(annotations.get("protein_labels", [])), ""))
+        self.data_panel.wb_marker_edit.setText(", ".join(annotations.get("markers", [])))
+
+    def set_wb_lane_labels_visible(self, visible: bool) -> None:
+        panel = self._active_wb_panel()
+        before = self._capture_wb_state()
+        panel.data.setdefault("annotations", {})["show_lane_labels"] = bool(visible)
+        self.wb_canvas.render()
+        self._record_wb_change("Change WB lane label visibility", before)
+
+    def update_wb_lane_labels(self) -> None:
+        if self.active_module != "wb" or self.data_panel.wb_context_stack.currentIndex() != WB_STEP_LABELS:
+            return
+        panel = self._active_wb_panel()
+        if not panel.data.get("image_data"):
+            return
+        annotations = panel.data.setdefault("annotations", {})
+        labels = self.data_panel.wb_lane_labels_for_count()
+        if annotations.get("lane_labels") == labels:
+            return
+        before = self._capture_wb_state()
+        annotations["lane_labels"] = labels
+        self._current_wb_density(panel)
+        self.wb_canvas.render()
+        self._record_wb_change("Edit WB lane labels", before)
+
+    def _refresh_wb_ui(self, panel: WesternBlotPanel, show_full: bool = False, *, render: bool = True) -> None:
         if show_full: panel.data['wb_crop_preview'] = False
         self._current_wb_density(panel)
         selected_index = self._selected_wb_strip_index(panel)
@@ -5641,8 +5908,13 @@ class MainWindow(QMainWindow):
         self.data_panel.populate_wb_strips(panel.data.get("band_strips", []), selected_index)
         self.data_panel.populate_wb_bands(self._wb_band_sources_for_ui(panel), panel.data.get("wb_layout", {}))
         self.data_panel.populate_wb_hierarchy(panel.data.get("wb_layout", {}).get("lane_hierarchy", {}), panel.data.get("wb_layout", {}).get("group_gaps", []))
-        self.wb_canvas.set_panel(panel)
-        if self._editing_band_strips(panel):
+        toggle = self.data_panel.wb_show_lane_labels
+        previously_blocked = toggle.blockSignals(True)
+        toggle.setChecked(bool(panel.data.get("annotations", {}).get("show_lane_labels", True)))
+        toggle.blockSignals(previously_blocked)
+        if render:
+            self.wb_canvas.set_panel(panel)
+        if selected_index is not None and not panel.data.get("crops"):
             self.sync_wb_strip_controls(panel)
         self.update_wb_context_labels(panel)
         badge = panel.analysis.get("integrity_badge", {})
@@ -5660,14 +5932,15 @@ class MainWindow(QMainWindow):
             self.data_panel.wb_image_properties_label.setText(tr("no_strip_selected"))
         else:
             strip = strips[index]
-            image_data = panel.data.get("image_data", {})
+            reader = QImageReader(str(strip.get("image_path", "")))
+            size = reader.size()
             roi = strip.get("crop_roi", {})
             self.data_panel.wb_image_properties_label.setText(
                 "\n".join(
                     [
                         f"File: {strip.get('original_source', '')}",
-                        f"Size: {image_data.get('width_px', '?')} x {image_data.get('height_px', '?')} px",
-                        f"Format: {image_data.get('original_format', '?')}",
+                        f"Size: {size.width()} x {size.height()} px" if size.isValid() else "Size: ?",
+                        f"Format: {bytes(reader.format()).decode('ascii', errors='ignore').upper() or '?'}",
                         f"Crop: {roi.get('w', '?')} x {roi.get('h', '?')} px",
                     ]
                 )
@@ -5736,14 +6009,16 @@ class MainWindow(QMainWindow):
         if self.active_module != "wb":
             return
         panel = self._active_wb_panel()
-        if not self._editing_band_strips(panel):
-            return
         selected = self.data_panel.selected_wb_strip_index()
         if selected is None:
             return
-        self._wb_selected_strip_index = selected
         panel.data["selected_strip_index"] = selected
+        self._pending_lane_edge_x = None
+        if self.data_panel.wb_context_stack.currentIndex() == WB_STEP_CROP:
+            panel.data["wb_crop_preview"] = False
+            self.wb_canvas.set_mode("roi")
         self.sync_wb_strip_controls(panel)
+        self.update_wb_context_labels(panel)
         self.wb_canvas.set_panel(panel)
 
     def sync_wb_strip_controls(self, panel: WesternBlotPanel | None = None) -> None:
@@ -5759,7 +6034,7 @@ class MainWindow(QMainWindow):
         strip = strips[index]
         image = QImage(str(strip.get("image_path", "")))
         roi = dict(strip.get("crop_roi", {}))
-        adjustments = dict(strip.get("adjustments", {}))
+        adjustments = strip.get("adjustments", {}) if self._editing_band_strips(panel) else panel.data.get("adjustments", {})
         widgets = [
             self.data_panel.wb_x_spin,
             self.data_panel.wb_y_spin,
@@ -5780,8 +6055,11 @@ class MainWindow(QMainWindow):
         self.data_panel.wb_h_spin.setValue(int(roi.get("h", image.height() if not image.isNull() else 1)))
         self.data_panel.wb_brightness_spin.setValue(int(adjustments.get("brightness", 0)))
         self.data_panel.wb_contrast_spin.setValue(int(adjustments.get("contrast", 0)))
-        self.data_panel.wb_rotation_spin.setValue(float(adjustments.get("rotation", 0.0)))
-        self.data_panel.wb_fine_rotation_slider.setValue(0)
+        rotation = float(adjustments.get("rotation", 0.0))
+        current_rotation = self.data_panel.wb_rotation_spin.value() + self.data_panel.wb_fine_rotation_slider.value() / 10.0
+        if abs(current_rotation - rotation) > 1e-6:
+            self.data_panel.wb_rotation_spin.setValue(rotation)
+            self.data_panel.wb_fine_rotation_slider.setValue(0)
         for widget in widgets:
             widget.blockSignals(False)
 
@@ -5806,7 +6084,7 @@ class MainWindow(QMainWindow):
             return
         before = self._capture_wb_state()
         panel.move_band_strip(index, direction)
-        self._wb_selected_strip_index = max(0, min(index + direction, len(panel.data.get("band_strips", [])) - 1))
+        panel.data["selected_strip_index"] = max(0, min(index + direction, len(panel.data.get("band_strips", [])) - 1))
         self._refresh_wb_ui(panel)
         self._record_wb_change("Reorder WB strip", before)
 
@@ -5824,7 +6102,8 @@ class MainWindow(QMainWindow):
         except IndexError:
             return
         panel.data["placed_strip_ids"] = [item for item in panel.data.get("placed_strip_ids", []) if item != strip_id]
-        self._wb_selected_strip_index = max(0, min(index, len(panel.data.get("band_strips", [])) - 1))
+        if panel.data["band_strips"]:
+            panel.data["selected_strip_index"] = min(index, len(panel.data["band_strips"]) - 1)
         self._refresh_wb_ui(panel)
         self._record_wb_change("Delete WB strip", before)
 
@@ -5853,7 +6132,6 @@ class MainWindow(QMainWindow):
         panel = self._active_wb_panel()
         if index < 0 or index >= len(panel.data.get("band_strips", [])):
             return
-        self._wb_selected_strip_index = index
         panel.data["selected_strip_index"] = index
         self.data_panel.wb_strip_table.selectRow(index)
         if action == "crop":
@@ -5870,8 +6148,7 @@ class MainWindow(QMainWindow):
         if action == "duplicate":
             before = self._capture_wb_state()
             panel.duplicate_band_strip(index)
-            self._wb_selected_strip_index = index + 1
-            panel.data["selected_strip_index"] = self._wb_selected_strip_index
+            panel.data["selected_strip_index"] = index + 1
             self._refresh_wb_ui(panel)
             self._record_wb_change("Duplicate WB strip", before)
 
@@ -5994,11 +6271,17 @@ class MainWindow(QMainWindow):
             return
         self.apply_wb_nature_layout(preview=False)
 
-    def run_wb_densitometry(self) -> None:
+    def run_wb_densitometry(self, *, lane_edit: tuple[str, list[int]] | None = None) -> None:
         if self.active_module != "wb":
             return
         panel = self._active_wb_panel()
-        self._sync_wb_labels_for_density(panel)
+        previous = self._current_wb_density(panel) if lane_edit else None
+        if lane_edit:
+            if previous is None:
+                self.wb_canvas.set_density_overlay(None)
+                return
+        else:
+            self._sync_wb_labels_for_density(panel)
         if not wb_measurement_strips(panel.data):
             QMessageBox.information(
                 self,
@@ -6033,37 +6316,60 @@ class MainWindow(QMainWindow):
             "Dark bands on light bg": "dark_on_light",
             "Bright bands on dark bg": "bright_on_dark",
         }
+        background_method = bg_method_map.get(self.data_panel.wb_density_bg_method_combo.currentText(), "local_edge")
+        polarity_mode = polarity_map.get(self.data_panel.wb_density_polarity_combo.currentText(), "auto")
+        if previous is not None:
+            loading_ctrl_id = previous["loading_control_strip_id"]
+            reference_lane_index = previous["reference_lane_index"]
+            background_method = previous["background_method"]
+            polarity_mode = previous["polarity_mode"]
+
+        before = self._capture_wb_state()
         try:
-            before = self._capture_wb_state()
+            if lane_edit is not None:
+                set_wb_density_lane_edges(panel.data, *lane_edit)
             result = measure_densitometry(
                 panel.data,
                 loading_control_strip_id=str(loading_ctrl_id),
                 reference_lane_index=int(reference_lane_index),
-                background_method=bg_method_map.get(self.data_panel.wb_density_bg_method_combo.currentText(), "local_edge"),
-                polarity_mode=polarity_map.get(self.data_panel.wb_density_polarity_combo.currentText(), "auto"),
+                background_method=background_method,
+                polarity_mode=polarity_mode,
             )
-            panel.data["densitometry"] = result
-            runs = list(panel.data.get("densitometry_runs", []))
-            runs.append(deepcopy(result))
-            panel.data["densitometry_runs"] = runs
-            panel.data.pop('wb_statistics',None)
-            self.data_panel.populate_wb_stats_controls(runs)
-            self.data_panel.populate_wb_stats_results({})
-            self.data_panel.wb_stats_summary_label.setText(tr('statistics_recalculate_required'))
-            self._refresh_wb_stats_chart({})
-            panel.append_audit("run_densitometry", f"ctrl={loading_ctrl_id}, ref_lane={reference_lane_index}")
-            self.data_panel.populate_wb_density_results(result)
-            self._refresh_wb_density_chart(result)
-            self.wb_canvas.set_density_overlay(result)
-            self._record_wb_change("Run WB densitometry", before)
-            self.statusBar().showMessage(tr("densitometry_complete_status"), 4000)
+        except InvalidLaneGeometry:
+            if lane_edit is not None:
+                self._restore_wb_state(before)
+            QMessageBox.information(self, tr("densitometry_title"), tr("wb_invalid_lane_geometry"))
+            return
         except Exception as exc:
+            if lane_edit is not None:
+                self._restore_wb_state(before)
             log_path = log_exception("WB densitometry failed", exc)
             QMessageBox.critical(
                 self,
                 tr("densitometry_failed_title"),
                 trf("error_with_traceback", error=exc, path=log_path),
             )
+            return
+
+        panel.data["densitometry"] = result
+        runs = list(panel.data.get("densitometry_runs", []))
+        if lane_edit is not None and runs:
+            runs[-1] = deepcopy(result)
+        else:
+            runs.append(deepcopy(result))
+        panel.data["densitometry_runs"] = runs
+        panel.data.pop("wb_statistics", None)
+        self.data_panel.populate_wb_stats_controls(runs)
+        self.data_panel.populate_wb_stats_results({})
+        self.data_panel.wb_stats_summary_label.setText(tr("statistics_recalculate_required"))
+        self._refresh_wb_stats_chart({})
+        if lane_edit is not None:
+            panel.append_audit("adjust_densitometry_boundary", lane_edit[0])
+        else:
+            panel.append_audit("run_densitometry", f"ctrl={loading_ctrl_id}, ref_lane={reference_lane_index}")
+        self.refresh_wb_density_values()
+        self._record_wb_change("Adjust WB density boundary" if lane_edit else "Run WB densitometry", before)
+        self.statusBar().showMessage(tr("densitometry_complete_status"), 4000)
 
     def copy_wb_densitometry_table(self) -> None:
         panel = self._active_wb_panel()
@@ -6233,8 +6539,10 @@ class MainWindow(QMainWindow):
 
     def _current_wb_density(self, panel):
         result = panel.data.get('densitometry')
-        if result and result.get('source_snapshot') != wb_measurement_inputs(panel.data):
+        if result and (result.get('source_snapshot') != wb_measurement_inputs(panel.data)
+                       or density_result_has_collapsed_lanes(result)):
             panel.data.pop('densitometry', None); panel.data.pop('wb_statistics', None)
+            self.data_panel.populate_wb_stats_results({})
             self.data_panel.populate_wb_density_results({}); self._refresh_wb_density_chart({})
             self.wb_canvas.set_density_overlay(None)
             return None
@@ -6976,10 +7284,7 @@ class MainWindow(QMainWindow):
             return
         panel.reset_to_original()
         self.wb_history.clear()
-        self.data_panel.wb_rotation_spin.setValue(0.0)
-        self.data_panel.wb_fine_rotation_slider.setValue(0)
-        self.data_panel.wb_brightness_spin.setValue(0)
-        self.data_panel.wb_contrast_spin.setValue(0)
+        self._load_wb_annotation_controls(panel)
         self._refresh_wb_ui(panel)
         self.statusBar().showMessage(tr("wb_reset_status"), 3500)
 
@@ -7024,7 +7329,13 @@ class MainWindow(QMainWindow):
             return
         panel = self._active_wb_panel()
         lane_count = self.data_panel.wb_lane_count_spin.value()
-        anchors = self.wb_canvas.detect_lane_centers(lane_count)
+        polarity = {
+            "Dark bands on light bg": "dark_on_light",
+            "Bright bands on dark bg": "bright_on_dark",
+        }.get(self.data_panel.wb_density_polarity_combo.currentText(), "auto")
+        anchors = self.wb_canvas.detect_lane_centers(
+            lane_count, self.data_panel.wb_density_loading_ctrl_combo.currentData(), polarity
+        )
         if len(anchors) != lane_count:
             QMessageBox.information(
                 self,
@@ -7125,21 +7436,26 @@ class MainWindow(QMainWindow):
 
     def _refresh_qpcr_import_ui(self, panel: QPCRPanel, options: dict) -> None:
         raw_rows = panel.data.get("cleaned_preview_rows", panel.data.get("raw_rows", []))
-        summary = str(panel.style.get("analysis_summary", ""))
+        body_key = "qpcr_imported_body" if len(options.get("targets", [])) >= 2 else "qpcr_import_preview_only"
+        summary = trf("qpcr_import_review_status", count=len(raw_rows),
+                      name=panel.data.get("sheet_name") or panel.data.get("raw_source", ""))
         self.data_panel.populate_qpcr(
             raw_rows,
             options.get("targets", []),
             options.get("groups", []),
-            summary,
+            f"{summary}\n{tr(body_key)}",
             suggested_reference=options.get("suggested_reference_gene"),
         )
         self.preview_canvas.clear_figure()
         bind_i18n(self.preview_canvas.title, "qpcr_imported_title")
-        bind_i18n(self.preview_canvas.body, "qpcr_imported_body")
+        bind_i18n(self.preview_canvas.body, body_key)
         self.style_sidebar.set_qpcr_statistics("Analysis not run yet.")
         self.status_label.setText(summary)
 
     def _refresh_qpcr_ui(self, panel: QPCRPanel) -> None:
+        if not panel.data.get("processed_data") and panel.data.get("import_options") is not None:
+            self._refresh_qpcr_import_ui(panel, panel.data["import_options"])
+            return
         raw_rows = panel.data.get("processed_data", {}).get("cleaned_data", panel.data.get("raw_rows", []))
         targets = list(dict.fromkeys([str(row["target"]) for row in panel.data.get("raw_rows", []) if row.get("target")]))
         groups = list(dict.fromkeys([str(row["group"]) for row in raw_rows if row.get("group")]))
@@ -7824,9 +8140,10 @@ class MainWindow(QMainWindow):
 
     def export_brightfield_image(self) -> None:
         panel = self._active_brightfield_panel()
+        measurement, _render = self._brightfield_overlay_export_source(panel)
         source = self._choose_export_image_source(
             has_original=panel.active_image() is not None,
-            has_overlay=self._active_brightfield_measurement(panel) is not None,
+            has_overlay=measurement is not None,
             default_overlay=self.brightfield_workspace.current_preview_mode() == "overlay",
         )
         if source is None:
@@ -7853,6 +8170,25 @@ class MainWindow(QMainWindow):
     def export_brightfield_overlay_image(self) -> None:
         self.export_brightfield_image()
 
+    def _brightfield_overlay_export_source(self, panel: BrightfieldPanel):
+        from core.image_browser import rgb_to_qimage
+
+        workbench = self.measurement_tasks['brightfield']
+        task = workbench.current_task()
+        controller = workbench.controllers.get(task)
+        if controller is not None:
+            return controller.current_result(), lambda: rgb_to_qimage(controller.overlay_rgb())
+        if task == 'cells':
+            image_uid = (panel.active_image() or {}).get('uid')
+            measurement = self.measurement_history.selected('brightfield', task)
+            if measurement is None:
+                measurements = panel.analysis.get('bright_round_cell_diameter_measurements', [])
+                measurement = next((row for row in reversed(measurements) if row.get('image_uid') == image_uid), None)
+            if measurement is not None:
+                return measurement, lambda: rgb_to_qimage(panel.render_bright_round_cell_overlay(measurement))
+        measurement = self._active_brightfield_measurement(panel)
+        return measurement, lambda: self._brightfield_overlay_qimage(panel, measurement)
+
     def export_brightfield_original_image_to_path(self, path: str | Path, *, adjusted: bool = False) -> Path:
         from ui.panels.brightfield_workspace import apply_brightfield_native_export_scale
 
@@ -7874,10 +8210,10 @@ class MainWindow(QMainWindow):
         from ui.panels.brightfield_workspace import apply_brightfield_native_export_scale
 
         panel = self._active_brightfield_panel()
-        measurement = self._active_brightfield_measurement(panel)
+        measurement, render = self._brightfield_overlay_export_source(panel)
         if measurement is None:
             raise ValueError("Run Brightfield analysis before exporting an overlay.")
-        overlay_image = self._brightfield_overlay_qimage(panel, measurement)
+        overlay_image = render()
         image_uid = str(measurement.get("image_uid", "")).strip()
         overlay_image = apply_brightfield_native_export_scale(
             overlay_image,
@@ -7893,11 +8229,13 @@ class MainWindow(QMainWindow):
         panel = self._active_fluoro_panel()
         image = panel.active_image() if panel is not None else None
         overlay_button = getattr(self.fluoro_workspace, "ai_overlay_preview_button", None)
+        canvas = self.fluoro_workspace.canvas
         prompt_and_export_fluorescence_image(
             self,
             panel,
             image,
             default_overlay=bool(overlay_button is not None and overlay_button.isChecked()),
+            overlay_painter=canvas.paint_segmentation_overlay if canvas.has_segmentation_overlay() else None,
         )
 
     def export_fluorescence_overlay_image(self) -> None:
@@ -7978,8 +8316,10 @@ class MainWindow(QMainWindow):
         image = panel.active_image()
         if image is None:
             raise ValueError("Run fluorescence measurement before exporting an overlay.")
+        canvas = self.fluoro_workspace.canvas
         payloads = render_fluorescence_export_payloads(
-            panel, image, source=SOURCE_OVERLAY, composition=COMPOSITION_MERGE
+            panel, image, source=SOURCE_OVERLAY, composition=COMPOSITION_MERGE,
+            overlay_painter=canvas.paint_segmentation_overlay if canvas.has_segmentation_overlay() else None,
         )
         return write_fluorescence_png(payloads[0][1], path)
 
@@ -8395,9 +8735,7 @@ class MainWindow(QMainWindow):
             ACTION_IMAGE: self._export_active_image,
             ACTION_FIGURE: self.export_active_figure,
             ACTION_TABLE_EXCEL: self._export_active_excel,
-            ACTION_TABLE_RESULTS_CSV: lambda: self._click_enabled_export_button(
-                self.data_panel.ihc_export_results_csv_button
-            ),
+            ACTION_TABLE_RESULTS_CSV: self._export_active_results_csv,
             ACTION_TABLE_STATS_CSV: self._export_active_stats_csv,
             ACTION_TABLE_AI_STATS_CSV: lambda: self._click_enabled_export_button(
                 self.data_panel.brightfield_export_ai_stats_csv_button
@@ -8412,6 +8750,17 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, tr("export_table"), tr(empty_key))
             return
         button.click()
+
+    def _export_active_results_csv(self) -> None:
+        if self.active_module == "ihc":
+            task = self._active_ihc_panel().data.get("ihc_measurement_task")
+            if task == "scratch":
+                self.scratch_assay.export()
+                return
+            if task == "transwell":
+                self.export_transwell_measurements()
+                return
+        self._click_enabled_export_button(self.data_panel.ihc_export_results_csv_button)
 
     def _export_active_excel(self) -> None:
         if self.active_module == "fluoro":
@@ -8485,10 +8834,19 @@ class MainWindow(QMainWindow):
             self._export_fluorescence_figure()
             return
         if self.active_module == "qpcr":
-            self._export_qpcr_figure()
+            if self.is_cck8_active():
+                self.cck8_workspace.export_figure()
+            else:
+                self._export_qpcr_figure()
             return
         if self.active_module == "ihc":
-            self._export_ihc_layout_figure()
+            task = self._active_ihc_panel().data.get("ihc_measurement_task")
+            if task == "transwell":
+                self.export_transwell_measurements()
+            elif task == "scratch":
+                self._export_active_image()
+            else:
+                self._export_ihc_layout_figure()
             return
         if self.active_module == "brightfield":
             self._export_brightfield_layout_figure()
@@ -8747,6 +9105,16 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, tr("export"), tr("export_stylelab_empty"))
             return
         menu = build_export_menu(self, self.active_module, self._export_menu_callbacks())
+        if (self.active_module == "ihc"
+                and self._active_ihc_panel().data.get("ihc_measurement_task") == "scratch"):
+            for action in menu.actions():
+                submenu = action.menu()
+                if submenu is not None:
+                    for child in submenu.actions():
+                        child.setVisible(child.data() == ACTION_TABLE_RESULTS_CSV)
+                    action.setVisible(any(child.isVisible() for child in submenu.actions()))
+                else:
+                    action.setVisible(action.data() == ACTION_IMAGE)
         button = None
         if hasattr(self, "v9_shell"):
             button = self.v9_shell._action_buttons.get("export")

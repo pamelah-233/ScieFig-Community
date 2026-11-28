@@ -42,7 +42,7 @@ def newer_platform_release(releases, current_version, platform):
             continue
         tag = release.get('tag_name')
         match = re.fullmatch(r'(community|macos|windows)-v([0-9]+\.[0-9]+\.[0-9]+)', tag) if isinstance(tag, str) else None
-        if not match or match[1] not in {'community', platform_tag}:
+        if not match:
             continue
         version = match[2]
         number = tuple(map(int, version.split('.')))

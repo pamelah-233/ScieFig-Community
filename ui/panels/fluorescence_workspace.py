@@ -1658,6 +1658,7 @@ class FluorescenceWorkspace(QWidget):
             self.panel,
             image,
             default_overlay=bool(overlay_button is not None and overlay_button.isChecked()),
+            overlay_painter=self.canvas.paint_segmentation_overlay if self.canvas.has_segmentation_overlay() else None,
         )
 
     def export_format(self) -> str:
@@ -2019,16 +2020,18 @@ class FluorescenceWorkspace(QWidget):
             self._fill_ai_assisted_results()
 
     def _fill_ai_assisted_results(self) -> None:
+        from core.plotting.object_overlay_labels import object_identifier
+
         image = self._active_image()
         rows = list(image.get("fluorescence_ai_assisted_measurements", [])) if image else []
-        detail_rows: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        detail_rows = []
         for result in rows:
-            for detected_object in result.get("object_table", []):
-                if isinstance(detected_object, dict):
-                    detail_rows.append((result, detected_object))
+            objects = [item for item in result.get("object_table", []) if isinstance(item, dict)]
+            for index, detected_object in enumerate(objects, 1):
+                detail_rows.append((result, detected_object, object_identifier(detected_object, index)))
 
         self.ai_results_table.setRowCount(len(detail_rows))
-        for row, (result, detected_object) in enumerate(detail_rows):
+        for row, (result, detected_object, identifier) in enumerate(detail_rows):
             has_snapshot = "measurement_scale_bar" in result
             scale = result.get("measurement_scale_bar") if has_snapshot else None
             um_text, um_excel = physical_area_text_and_excel(
@@ -2038,7 +2041,7 @@ class FluorescenceWorkspace(QWidget):
             )
             area_px = detected_object.get("area_px", 0)
             values = [
-                str(detected_object.get("object_id", row + 1)),
+                str(identifier),
                 str(result.get("channel_name", "")),
                 str(int(area_px)) if format_optional_fixed(area_px, 0) else "",
                 um_text,
@@ -3591,6 +3594,9 @@ class FluorescenceWorkspace(QWidget):
         image_uid: str,
         rows: list[dict],
     ) -> QImage | None:
+        from PyQt6.QtCore import QPointF, QRectF
+        from core.plotting.object_overlay_labels import object_center, object_identifier, object_number_path
+
         image = next((item for item in panel.images() if str(item.get("uid", "")) == str(image_uid)), None)
         if image is None or not rows:
             return None
@@ -3611,14 +3617,18 @@ class FluorescenceWorkspace(QWidget):
         painter = QPainter(review)
         pen_width = max(2, int(round(max(review.width(), review.height()) * 0.006)))
         painter.setPen(QPen(QColor("#FFD13B"), pen_width))
+        numbers = []
         for row in rows:
-            for spot in row.get("detected_spots", []):
+            for index, spot in enumerate(row.get("detected_spots", []), 1):
                 painter.drawRect(
                     int(spot.get("x", 0)),
                     int(spot.get("y", 0)),
                     max(1, int(spot.get("w", 1))),
                     max(1, int(spot.get("h", 1))),
                 )
+                center = object_center(spot)
+                if center is not None:
+                    numbers.append((object_identifier(spot, index), center))
         sample = image.get("sample_spot", {}).get("geometry", {})
         if sample:
             painter.setPen(QPen(QColor("#d97757"), pen_width))
@@ -3628,6 +3638,14 @@ class FluorescenceWorkspace(QWidget):
                 max(1, int(float(sample.get("w", 1)))),
                 max(1, int(float(sample.get("h", 1)))),
             )
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("#161616"), 1.4))
+        painter.setBrush(QColor("#ffffff"))
+        rect = QRectF(review.rect())
+        for identifier, center in numbers:
+            path = object_number_path(identifier, QPointF(*center), rect)
+            painter.strokePath(path, painter.pen())
+            painter.fillPath(path, painter.brush())
         painter.end()
         return review
 

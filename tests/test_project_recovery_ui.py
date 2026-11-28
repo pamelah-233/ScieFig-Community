@@ -112,6 +112,44 @@ def test_recovery_dialog_requires_explicit_choice_when_multiple():
     assert single.selected.title == "仅一份"
 
 
+def test_wb_recovery_restores_staging_selection_and_crop_step(tmp_path):
+    from core.constants import WB_STEP_CROP
+    from ui.main_window import MainWindow
+
+    app = _app()
+    source = MainWindow(resources_dir=ROOT / "resources")
+    recovered = MainWindow(resources_dir=ROOT / "resources")
+    controller = _attach_recovery(source, tmp_path)
+    try:
+        source.set_module("wb")
+        first_dir = tmp_path / "first"
+        first_dir.mkdir()
+        paths = [_write_png(first_dir / "first.png"), _write_png(tmp_path / "second.png")]
+        source.import_wb_images([str(path) for path in paths])
+        source.data_panel.set_wb_step(WB_STEP_CROP)
+        source.data_panel.wb_strip_table.selectRow(0)
+        source.analysis_state.capture_session()
+        snapshot = controller.store.capture_snapshot(source.project)
+        try:
+            controller.store.write_snapshot(snapshot)
+        finally:
+            snapshot.dispose()
+        draft = controller.store.list_drafts()[0]
+        for path in paths:
+            path.unlink()
+        target = _attach_recovery(recovered, tmp_path)
+        target._restore_draft(draft)
+        assert recovered.active_module == "wb"
+        assert recovered.data_panel.wb_context_stack.currentIndex() == WB_STEP_CROP
+        assert recovered.data_panel.wb_strip_table.rowCount() == 2
+        assert recovered.data_panel.selected_wb_strip_index() == 0
+        assert recovered.wb_canvas._strip_display_rects[0]["index"] == 0
+        assert recovered.wb_canvas.view.mode == "roi"
+    finally:
+        _close_window(app, recovered)
+        _close_window(app, source)
+
+
 def test_timer_and_background_job_write_dirty_project(tmp_path, monkeypatch):
     from ui.main_window import MainWindow
 

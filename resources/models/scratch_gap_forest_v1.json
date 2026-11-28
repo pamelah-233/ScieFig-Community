@@ -1,0 +1,22 @@
+{
+  "method": "scratch_pixel_forest_v1",
+  "status": "preview_requires_boundary_review",
+  "working_longest_edge": 768,
+  "trees": 16,
+  "maximum_depth": 8,
+  "features": 12,
+  "training_originals": 94,
+  "training_pixels": 149930,
+  "training_sources": [
+    "BBBC019v2: TScratch, Melanoma, SN15, HEK293, MDCK development subset",
+    "Mariotto 2026 public dataset: selected validation subset"
+  ],
+  "source_urls": [
+    "https://bbbc.broadinstitute.org/BBBC019",
+    "https://zenodo.org/records/21779854"
+  ],
+  "attribution": "BBBC019v2: Petros Komoutsakos, Isaac P. Witz, Ilan Tsarfay and Assaf Zaritsky; CC BY 3.0. Additional originals: Mariotto 2026 public dataset, Zenodo 21779854.",
+  "evaluation_note": "Inspected regression images; not a blind generalization claim. Closed and crossing fields may be misidentified.",
+  "area_definition": "Area enclosed by outer wound boundaries, including isolated cells inside.",
+  "width_definition": "Mean complete cross-section width perpendicular to the principal wound direction."
+}

@@ -195,6 +195,8 @@ def _band_layout_objects(panel: WesternBlotPanel, layout: Mapping[str, Any], con
 
 
 def _lane_label_objects(panel: WesternBlotPanel, layout: Mapping[str, Any], context_hash: str) -> list[LayoutObject]:
+    if not panel.data.get("annotations", {}).get("show_lane_labels", True):
+        return []
     return [
         _text_object(
             panel,

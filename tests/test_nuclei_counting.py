@@ -23,6 +23,28 @@ def test_dapi_count_uses_native_channel_and_separates_touching_nuclei():
     assert not count(np.zeros_like(image),stain='dapi')['nuclei']
 
 
+def test_dapi_watershed_keeps_one_mottled_large_nucleus_and_separate_small_nuclei():
+    count = nuclear_api()
+    y, x = np.mgrid[:160, :220]
+    angle = np.arctan2(y - 72, x - 61)
+    large_nucleus = np.hypot(x - 61, y - 72) < 28 + 2 * np.cos(angle * 9)
+    small_centers = [(145, 45), (182, 74), (164, 100)]
+    small_nuclei = np.zeros_like(large_nucleus)
+    for cx, cy in small_centers:
+        small_nuclei |= np.hypot(x - cx, y - cy) < 4
+    rng = np.random.default_rng(54)
+    foreground = large_nucleus * (2300 + 1400 * rng.normal(size=y.shape)) + small_nuclei * 3000
+    image = (100 + ndi.gaussian_filter(foreground, .5) + rng.normal(0, 30, y.shape)).clip(0).astype(np.uint16)
+
+    result = count(image, stain='dapi', diameter_px=9, min_area_px=8, max_area_px=5000)
+    rows = result['nuclei']
+    assert len(rows) == 4
+    assert sorted(row['area_px'] for row in rows)[-1] > 2000
+    assert all(8 <= row['area_px'] < 100 for row in rows if row['center_x_px'] > 100)
+    assert sorted((round(row['center_x_px']), round(row['center_y_px'])) for row in rows) == sorted([(61, 72), *small_centers])
+    assert set(np.unique(result['labels'])) - {0} == {row['object_id'] for row in rows}
+
+
 def test_he_separation_roi_and_cellpose_parameters(monkeypatch):
     count=nuclear_api()
     image=np.full((60,100,3),[240,150,185],np.uint8)
@@ -205,7 +227,6 @@ def round_he_example(centers,*,white=False):
 
 def test_round_he_hollow_nuclear_body_is_one_complete_object():
     from core.image_analysis import nuclei_counting as api
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1'), 'Round/pale-core detection is not implemented'
     image=round_he_example([(60,60)]);before=image.copy()
     result=api.count_nuclei(image,stain='he',method='he_round',diameter_px=12,min_area_px=8,max_area_px=300)
     assert len(result['nuclei'])==1
@@ -216,7 +237,6 @@ def test_round_he_hollow_nuclear_body_is_one_complete_object():
 
 def test_round_he_keeps_touching_rings_separate():
     from core.image_analysis import nuclei_counting as api
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1')
     image=round_he_example([(55,60),(69,60)])
     result=api.count_nuclei(image,stain='he',method='he_round',diameter_px=12,min_area_px=8,max_area_px=300)
     assert len(result['nuclei'])==2
@@ -224,7 +244,6 @@ def test_round_he_keeps_touching_rings_separate():
 
 def test_round_he_rejects_white_void_without_dropping_small_real_nucleus():
     from core.image_analysis import nuclei_counting as api
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1')
     image=round_he_example([(45,60)],white=True)
     real=round_he_example([(110,60)])
     image[:,80:]=real[:,80:]
@@ -236,7 +255,6 @@ def test_round_he_rejects_white_void_without_dropping_small_real_nucleus():
 def test_round_he_does_not_fill_the_whole_muscle_fiber():
     from core.image_analysis import nuclei_counting as api
     from skimage.color import hed2rgb
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1')
     y,x=np.mgrid[:120,:160];r=np.sqrt((x-80)**2+(y-60)**2)
     stains=np.zeros((120,160,3));stains[...,1]=.035
     stains[...,0]=.09*np.exp(-((r-35)**2)/.8)

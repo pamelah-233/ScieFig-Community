@@ -192,6 +192,8 @@ def test_independent_myotube_entry_results_review_and_exports(myotube_window,tmp
     def worker(image,**settings):
         calls.append(image.copy());return labels,{'model':'cyto3'}
     monkeypatch.setattr(cellpose_backend,'run_cellpose_labels',worker)
+    if module=='brightfield':
+        c.controls.method.setCurrentIndex(c.controls.method.findData('cyto3'))
     c.controls.entry.setChecked(True);c.controls.diameter.setValue(80);c.run();wait_myotube_job(w,c)
     result=c.current_result();assert result is not None,c.controls.summary.text()
     assert result['type']=='myotube_measurement' and result['modality']==module

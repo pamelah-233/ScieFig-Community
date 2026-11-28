@@ -140,6 +140,8 @@ def classify_fiber_nuclei(fiber_labels, nuclear_labels=None, *, nuclei=None, per
 
 
 def nuclear_overlay(rgb, result):
+    from core.plotting.object_overlay_labels import draw_raster_number, object_center
+
     output = np.asarray(rgb, np.uint8).copy()
     for row in result.get('fibers', []):
         contour = np.asarray(row['contour'], np.int32).reshape(-1, 1, 2)
@@ -154,4 +156,6 @@ def nuclear_overlay(rgb, result):
         if row.get('classification')!='excluded' and not result.get('signal_classification',{}).get('stale'):
             color=dict(negative=(160,160,160),weak_positive=(255,190,20),strong_positive=(40,255,80)).get(row.get('signal_class'),color)
         cv2.drawContours(output, [np.asarray(row['contour'], np.int32).reshape(-1, 1, 2)], -1, color, 1)
+    for row in result.get('nuclei', []):
+        draw_raster_number(output, row.get('object_id'), object_center(row), above=True)
     return output

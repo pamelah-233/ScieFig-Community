@@ -56,7 +56,7 @@ from core.statistics import STAT_TESTS
 from core.utils.i18n import bind_i18n, retranslate_bound_widgets, retranslate_combo, tr, trf
 from core.utils.image_formats import COMPOSER_IMAGE_SUFFIXES, WB_IMAGE_SUFFIXES, dropped_image_paths
 from ui.widgets.reliability_banner import ReliabilityBanner
-from ui.widgets.measurement_excel_export import EXCEL_VALUE_ROLE, measurement_excel_button
+from ui.widgets.measurement_excel_export import EXCEL_NUMBER_FORMAT_ROLE, EXCEL_VALUE_ROLE, measurement_excel_button
 from ui.widgets.current_page_stack import CurrentPageStackedWidget
 from ui.widgets.workflow_presentation import WorkflowDisclosure
 from ui.widgets.calibration_controls import action_grid
@@ -657,11 +657,12 @@ class DataInputPanel(QFrame):
         self.wb_integrity_label = QLabel("Integrity badge unavailable")
         self.wb_integrity_label.setWordWrap(True)
 
-        self.preview_table = QTableWidget(0, 4)
-        self.preview_table.setHorizontalHeaderLabels(["Sample", "Target", "Ct", "QC"])
+        self.preview_table = QTableWidget(0, 5)
+        self.preview_table.setHorizontalHeaderLabels(["Well", "Sample", "Target", "Cq", "QC"])
+        self.preview_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.preview_table.setMinimumHeight(320)
         self.preview_table.setMaximumHeight(16777215)
-        self.preview_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.preview_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.preview_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.preview_table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.summary = QLabel("")
@@ -920,19 +921,28 @@ class DataInputPanel(QFrame):
         ihc_layout_group_layout.addWidget(self.ihc_export_summary_json_button)
         ihc_layout_group_layout.addWidget(self.ihc_outputs_status_label)
 
+        from ui.widgets.measurement_task_selector import MeasurementTaskSelector
+        from ui.widgets.scratch_controls import ScratchControls
+        from ui.widgets.transwell_controls import TranswellControls
+        self.ihc_measure_task = MeasurementTaskSelector()
+        for task in ("ihc", "transwell", "scratch"):
+            self.ihc_measure_task.addItem(tr(f"ihc_task_{task}"), task)
+        self.ihc_measure_stack = CurrentPageStackedWidget(compact=True)
+        self.ihc_measure_stack.addWidget(self._wrap_context_page(
+            self.ihc_measure_actions_group, self.ihc_roi_group,
+            self.ihc_threshold_calibration, self.ihc_results_group,
+        ))
+        self.ihc_transwell = TranswellControls()
+        self.ihc_measure_stack.addWidget(self.ihc_transwell)
+        self.ihc_scratch = ScratchControls()
+        self.ihc_measure_stack.addWidget(self.ihc_scratch)
         self.ihc_context_stack = CurrentPageStackedWidget(compact=True)
         self.ihc_context_stack.addWidget(self._wrap_context_page(self.ihc_import_group))
-        self.ihc_context_stack.addWidget(
-            self._wrap_context_page(
-                self.ihc_measure_actions_group,
-                self.ihc_roi_group,
-                self.ihc_threshold_calibration,
-                self.ihc_results_group,
-            )
-        )
+        self.ihc_context_stack.addWidget(self._wrap_context_page(self.ihc_measure_stack))
         self.ihc_context_stack.addWidget(self._wrap_context_page(self.ihc_stats_group))
         self.ihc_context_stack.addWidget(self._wrap_context_page(self.ihc_layout_group))
         ihc_context_layout.addWidget(self.ihc_step_nav, 0)
+        ihc_context_layout.addWidget(self.ihc_measure_task, 0)
         ihc_context_layout.addWidget(self.ihc_active_image_combo, 0)
         ihc_context_layout.addWidget(self.ihc_context_stack, 1)
         self.set_ihc_step(0, emit_signal=False)
@@ -1738,12 +1748,11 @@ class DataInputPanel(QFrame):
         alignment_layout = QVBoxLayout(alignment_group)
         alignment_layout.addWidget(self.wb_lane_anchor_button)
         alignment_layout.addWidget(self.wb_auto_lane_button)
-        alignment_layout.addWidget(self.wb_marker_anchor_button)
         alignment_layout.addWidget(self.wb_clear_anchors_button)
         alignment_tip = bind_i18n(QLabel(),'wb_anchor_instruction')
         alignment_tip.setWordWrap(True)
         alignment_layout.addWidget(alignment_tip)
-        crop_layout.addWidget(alignment_group)
+        crop_layout.addWidget(self.wb_marker_anchor_button)
         crop_layout.addStretch(1)
 
         labels_page = QWidget()
@@ -1752,9 +1761,13 @@ class DataInputPanel(QFrame):
         lane_form = QFormLayout()
         lane_form.addRow(self._i18n_form_label("total_lanes"), self.wb_lane_count_spin)
         lane_form.addRow(self._i18n_form_label("labels"), self.wb_lane_edit)
+        self.wb_show_lane_labels = bind_i18n(QCheckBox(), "wb_show_lane_labels")
+        self.wb_show_lane_labels.setChecked(True)
+        lane_form.addRow(self.wb_show_lane_labels)
         lane_group = bind_i18n(QGroupBox(), "lane_setup", "title")
         lane_group.setLayout(lane_form)
         labels_layout.addWidget(lane_group)
+        labels_layout.addWidget(alignment_group)
         labels_layout.addWidget(action_grid((self.wb_add_group_level_button,self.wb_add_condition_row_button)))
         labels_layout.addWidget(self.wb_group_levels_edit)
         labels_layout.addWidget(self.wb_condition_rows_edit)
@@ -1811,6 +1824,16 @@ class DataInputPanel(QFrame):
         stats_layout.addWidget(self.wb_pairing_button)
         stats_layout.addWidget(self.wb_stats_result_table)
         stats_layout.addWidget(self.wb_stats_summary_label)
+        self._wb_stats_comparisons_export_table = QTableWidget(self)
+        self._wb_stats_comparisons_export_table.hide()
+        self.wb_stats_export_excel_button = measurement_excel_button(
+            self,
+            [("Groups", self.wb_stats_result_table, (1, 2, 3)),
+             ("Comparisons", self._wb_stats_comparisons_export_table, (3,))],
+            "WB_statistics.xlsx",
+        )
+        self.wb_stats_export_excel_button.setEnabled(False)
+        stats_layout.addWidget(self.wb_stats_export_excel_button)
         stats_layout.addWidget(self.wb_stats_add_to_layout_button)
         stats_layout.addWidget(self.wb_stats_chart_toggle)
         stats_layout.addWidget(self.wb_stats_chart_container)
@@ -2065,7 +2088,7 @@ class DataInputPanel(QFrame):
         )
         self.wb_stats_group_table.setHorizontalHeaderLabels([tr("lane"), tr("group"), tr("include")])
         self.wb_export_item_table.setHorizontalHeaderLabels([tr("export"), tr("item"), tr("format")])
-        self.preview_table.setHorizontalHeaderLabels([tr("sample"), tr("target"), tr("ct"), tr("qc")])
+        self.preview_table.setHorizontalHeaderLabels([tr("qpcr_well"), tr("sample"), tr("qpcr_target_channel"), "Ct / Cq / Cp", tr("qc")])
         self.ihc_results_table.setHorizontalHeaderLabels(
             [tr("image"), tr("group"), tr("positive_area_percent"), tr("mean_intensity"), tr("h_score")]
         )
@@ -2388,6 +2411,10 @@ class DataInputPanel(QFrame):
         retranslate_bound_widgets(self)
         retranslate_bound_widgets(self.wb_context_stack)
         retranslate_bound_widgets(self.ihc_context_stack)
+        for index, task in enumerate(("ihc", "transwell", "scratch")):
+            self.ihc_measure_task.setItemText(index, tr(f"ihc_task_{task}"))
+        self.ihc_transwell.retranslate()
+        self.ihc_scratch.retranslate()
         retranslate_bound_widgets(self.brightfield_context_stack)
         for label,key,defaults in (
             (self.wb_density_qc_label,'no_measurements_yet',('No measurements yet.','尚无测量结果。')),
@@ -2547,6 +2574,15 @@ class DataInputPanel(QFrame):
         self._sync_qpcr_export_action_visibility(index)
         if emit_signal:
             self.qpcr_step_changed.emit(index)
+
+    def set_ihc_measurement_task(self, task: str) -> None:
+        index = max(0, self.ihc_measure_task.findData(task))
+        previous_block = self.ihc_measure_task.blockSignals(True)
+        self.ihc_measure_task.setCurrentIndex(index)
+        self.ihc_measure_task.blockSignals(previous_block)
+        self.ihc_measure_stack.setCurrentIndex(index)
+        for button in self.ihc_step_buttons[2:]:
+            button.setEnabled(index == 0)
 
     def set_ihc_step(self, index: int, emit_signal: bool = True) -> None:
         index = max(0, min(index, len(self.ihc_step_buttons) - 1))
@@ -2848,13 +2884,14 @@ class DataInputPanel(QFrame):
         self.reference_combo.blockSignals(False)
         self.control_combo.blockSignals(False)
 
-        rows = raw_rows[:8]
-        self.preview_table.setRowCount(len(rows))
-        for row_index, row in enumerate(rows):
+        self.run_analysis_button.setEnabled(len(targets) >= 2 and bool(groups))
+        self.preview_table.setRowCount(len(raw_rows))
+        for row_index, row in enumerate(raw_rows):
             values = [
+                row.get("well", ""),
                 row.get("sample", ""),
-                row.get("target", ""),
-                row.get("ct", ""),
+                row.get("target") or (f"[{row['channel']}]" if row.get("channel") else ""),
+                row.get("ct_raw", row.get("ct", "")),
                 row.get("qc_flag", ""),
             ]
             for column_index, value in enumerate(values):
@@ -3799,42 +3836,52 @@ class DataInputPanel(QFrame):
     def populate_wb_bands(self, crops: list[dict], layout: dict | None = None) -> None:
         layout = layout or {}
         bands = layout.get("bands", [])
-        loading_control_index = layout.get("loading_control_index")
+        def band_id(band: dict) -> str:
+            return str(band.get("strip_id") or band.get("crop_id") or "")
+
+        by_id = {band_id(band): band for band in bands if band_id(band)}
+        configured_loading = layout.get("loading_control_index")
+        configured_id = band_id(bands[configured_loading]) if (
+            isinstance(configured_loading, int) and 0 <= configured_loading < len(bands)
+        ) else ""
+        old_row = self.wb_loading_control_combo.currentData()
+        old_item = self.wb_band_table.item(old_row, 0) if old_row is not None else None
+        previous_id = old_item.toolTip() if old_item is not None else ""
+
         self.wb_band_table.blockSignals(True)
         self.wb_band_table.setColumnCount(4)
         self.wb_band_table.setHorizontalHeaderLabels(
             [tr("number_sign"), tr("protein"), tr("mw_kda"), tr("loading_ctrl")]
         )
-        self.wb_band_table.setRowCount(max(len(crops), len(bands)))
-        for row in range(self.wb_band_table.rowCount()):
-            crop = crops[row] if row < len(crops) else {}
-            band = bands[row] if row < len(bands) else {}
-            band_id = str(crop.get("crop_id", band.get("crop_id", f"crop_{row + 1}")))
+        self.wb_band_table.setRowCount(len(crops))
+        loading_row = None
+        for row, crop in enumerate(crops):
+            identifier = band_id(crop)
+            legacy_band = bands[row] if row < len(bands) and not band_id(bands[row]) else {}
+            band = by_id.get(identifier, legacy_band)
             protein = str(band.get("protein", crop.get("protein", "")))
             mw = str(band.get("mw_kda", ""))
             band_item = QTableWidgetItem(str(row + 1))
-            band_item.setToolTip(band_id)
+            band_item.setToolTip(identifier)
             band_item.setFlags(band_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.wb_band_table.setItem(row, 0, band_item)
             self.wb_band_table.setItem(row, 1, QTableWidgetItem(protein))
             self.wb_band_table.setItem(row, 2, QTableWidgetItem(mw))
+            configured = identifier == configured_id if configured_id else row == configured_loading
             checkbox = QCheckBox()
-            checkbox.setChecked(loading_control_index == row or bool(band.get("is_loading_ctrl", False)))
+            checkbox.setChecked(configured or bool(band.get("is_loading_ctrl", False)))
             self.wb_band_table.setCellWidget(row, 3, checkbox)
+            if configured or (configured_loading is None and previous_id and identifier == previous_id):
+                loading_row = row
         self.wb_band_table.blockSignals(False)
         self.wb_loading_control_combo.blockSignals(True)
-        current = self.wb_loading_control_combo.currentIndex()
         self.wb_loading_control_combo.clear()
         self.wb_loading_control_combo.addItem("None", None)
         for row in range(self.wb_band_table.rowCount()):
-            label = self.wb_band_table.item(row, 1).text() if self.wb_band_table.item(row, 1) else ""
+            label = self.wb_band_table.item(row, 1).text()
             self.wb_loading_control_combo.addItem(f"Band {row + 1}" + (f" - {label}" if label else ""), row)
-        configured_loading = layout.get("loading_control_index")
-        if configured_loading is not None:
-            index = self.wb_loading_control_combo.findData(configured_loading)
-            self.wb_loading_control_combo.setCurrentIndex(max(index, 0))
-        elif 0 <= current < self.wb_loading_control_combo.count():
-            self.wb_loading_control_combo.setCurrentIndex(current)
+        if loading_row is not None:
+            self.wb_loading_control_combo.setCurrentIndex(self.wb_loading_control_combo.findData(loading_row))
         self.wb_loading_control_combo.blockSignals(False)
         self._set_combo_text(self.wb_lane_position_combo, str(layout.get("lane_label_position", "top")))
         self._set_combo_text(self.wb_protein_side_combo, str(layout.get("protein_label_side", "right")))
@@ -3849,13 +3896,15 @@ class DataInputPanel(QFrame):
             image_name = str(strip.get("original_source") or Path(str(strip.get("image_path", ""))).name)
             protein = str(strip.get("protein_name", ""))
             roi = dict(strip.get("crop_roi", {}))
-            cropped = bool(roi and int(roi.get("w", 0)) > 0 and int(roi.get("h", 0)) > 0)
+            pixmap = QPixmap(str(strip.get("image_path", "")))
+            cropped = bool(roi and not pixmap.isNull() and
+                           (roi.get("x", 0), roi.get("y", 0), roi.get("w"), roi.get("h")) !=
+                           (0, 0, pixmap.width(), pixmap.height()))
             status = ("★ " if strip_id in placed else "") + ("✓" if cropped else "")
             strip_item = QTableWidgetItem(status or "-")
             strip_item.setFlags(strip_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             image_item = QTableWidgetItem(image_name)
             image_item.setFlags(image_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            pixmap = QPixmap(str(strip.get("image_path", "")))
             if not pixmap.isNull():
                 if cropped:
                     pixmap = pixmap.copy(int(roi.get("x", 0)), int(roi.get("y", 0)), int(roi.get("w", pixmap.width())), int(roi.get("h", pixmap.height())))
@@ -4015,9 +4064,30 @@ class DataInputPanel(QFrame):
         for row, group in enumerate(groups):
             self.wb_stats_result_table.setItem(row, 0, QTableWidgetItem(str(group.get("group", ""))))
             self.wb_stats_result_table.setItem(row, 1, QTableWidgetItem(str(group.get("n", ""))))
-            self.wb_stats_result_table.setItem(row, 2, QTableWidgetItem(f"{float(group.get('mean', 0.0)):.3f}"))
-            self.wb_stats_result_table.setItem(row, 3, QTableWidgetItem(f"{float(group.get('sem', 0.0)):.3f}"))
-        labels = [f"{item.get('group1')} vs {item.get('group2')}: {item.get('label')}" for item in result.get("comparisons", [])]
+            for col, key in ((2, "mean"), (3, "sem")):
+                value = float(group.get(key, 0.0))
+                value_item = QTableWidgetItem(f"{value:.3f}")
+                value_item.setData(EXCEL_VALUE_ROLE, value)
+                self.wb_stats_result_table.setItem(row, col, value_item)
+        comparisons = result.get("comparisons", [])
+        export_table = self._wb_stats_comparisons_export_table
+        export_table.setColumnCount(5)
+        export_table.setHorizontalHeaderLabels(
+            [f'{tr("group")} 1', f'{tr("group")} 2', tr("test"), "p", tr("wb_stats_significance")]
+        )
+        export_table.setRowCount(len(comparisons))
+        for row, comparison in enumerate(comparisons):
+            for col, key in enumerate(("group1", "group2", "test", "p_value", "label")):
+                value = comparison.get(key)
+                if col == 3:
+                    item = QTableWidgetItem()
+                    item.setData(EXCEL_VALUE_ROLE, value)
+                    item.setData(EXCEL_NUMBER_FORMAT_ROLE, "0.000E+00")
+                else:
+                    item = QTableWidgetItem(str(value or ""))
+                export_table.setItem(row, col, item)
+        self.wb_stats_export_excel_button.setEnabled(bool(groups or comparisons))
+        labels = [f"{item.get('group1')} vs {item.get('group2')}: {item.get('label')}" for item in comparisons]
         labels.extend(tr(message) for message in result.get('warnings',[]))
         self.wb_stats_summary_label.setText("; ".join(labels) if labels else tr("no_comparison_available"))
 

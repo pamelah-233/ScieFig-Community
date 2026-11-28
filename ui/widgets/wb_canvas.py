@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from core.constants import WB_STEP_DENSITY
-from core.densitometry import wb_measurement_strips
+from core.constants import WB_STEP_CROP, WB_STEP_DENSITY, WB_STEP_LABELS
+from core.densitometry import detect_strip_lane_centers, qimage_to_gray_numpy, wb_measurement_strips
 
 from pathlib import Path
 from io import BytesIO
@@ -71,6 +71,42 @@ def _is_layout_annotation_item(item: QGraphicsItem) -> bool:
     return hasattr(item, "style_payload") or item.data(0) == "wb_layout_line"
 
 
+class WBDensityRow:
+    def __init__(self, strip_id: str, display: QRectF, scale: float, boxes: list, values: list) -> None:
+        self.strip_id = strip_id
+        self.display = display
+        self.scale = scale
+        self.boxes = boxes
+        self.values = values
+        self.group = boxes[0].parentItem()
+        rects = [box.rect() for box in boxes]
+        self.edges = [self.pixel_x(rects[0].left())] + [self.pixel_x(rect.right()) for rect in rects]
+        self.width = round(display.width() / scale)
+
+    def pixel_x(self, x: float) -> int:
+        return round((x - self.display.left()) / self.scale)
+
+    def edge_at(self, local: QPointF, tolerance: float) -> int | None:
+        if not self.display.top() <= local.y() <= self.display.bottom():
+            return None
+        index = min(range(len(self.edges)), key=lambda i: abs(self.edge_x(i) - local.x()))
+        return index if abs(self.edge_x(index) - local.x()) <= tolerance else None
+
+    def edge_x(self, index: int) -> float:
+        return self.display.left() + self.edges[index] * self.scale
+
+    def move_edge(self, index: int, x: float) -> None:
+        lower = self.edges[index - 1] + 1 if index > 0 else 0
+        upper = self.edges[index + 1] - 1 if index + 1 < len(self.edges) else self.width
+        self.edges[index] = max(lower, min(upper, self.pixel_x(x)))
+        for lane in (index - 1, index):
+            if 0 <= lane < len(self.boxes):
+                rect = self.boxes[lane].rect()
+                rect.setLeft(self.edge_x(lane))
+                rect.setRight(self.edge_x(lane + 1))
+                self.boxes[lane].setRect(rect)
+
+
 class WBGraphicsView(CanvasGraphicsView):
     files_dropped = pyqtSignal(list)
     roi_selected = pyqtSignal(QRectF)
@@ -80,6 +116,7 @@ class WBGraphicsView(CanvasGraphicsView):
     reorder_selected_crop_requested = pyqtSignal(int)
     strip_dropped = pyqtSignal(int)
     context_action_requested = pyqtSignal(str)
+    density_edges_changed = pyqtSignal(str, list)
 
     def __init__(self, scene: QGraphicsScene, parent=None) -> None:
         super().__init__(scene, parent)
@@ -97,6 +134,9 @@ class WBGraphicsView(CanvasGraphicsView):
         self._space_pressed = False
         self._panning = False
         self._last_pan_pos = QPoint()
+        self.density_rows: list[WBDensityRow] = []
+        self._density_drag: tuple[WBDensityRow, int, float, int] | None = None
+        self.viewport().setMouseTracking(True)
 
     def set_mode(self, mode: str) -> None:
         self.mode = mode
@@ -141,9 +181,33 @@ class WBGraphicsView(CanvasGraphicsView):
             return
         super().dropEvent(event)
 
+    def _density_edge_at(self, position: QPoint) -> tuple[WBDensityRow, int] | None:
+        scene_pos = self.mapToScene(position)
+        for row in self.density_rows:
+            local = row.group.mapFromScene(scene_pos)
+            nearby = row.group.mapFromScene(self.mapToScene(position + QPoint(6, 0)))
+            index = row.edge_at(local, abs(nearby.x() - local.x()))
+            if index is not None:
+                return row, index
+        return None
+
+    def clear_density_rows(self) -> None:
+        self._density_drag = None
+        self.density_rows.clear()
+        self.viewport().unsetCursor()
+
     def mousePressEvent(self, event) -> None:
         if handle_canvas_pan_press(self, event):
             return
+        if event.button() == Qt.MouseButton.LeftButton:
+            position = _event_viewport_point(event)
+            hit = self._density_edge_at(position)
+            if hit is not None:
+                row, index = hit
+                offset = row.group.mapFromScene(self.mapToScene(position)).x() - row.edge_x(index)
+                self._density_drag = (row, index, offset, row.edges[index])
+                event.accept()
+                return
         if event.button() == Qt.MouseButton.LeftButton and self.mode in {"roi", "lane", "marker", "text_select"}:
             point = _event_viewport_point(event)
             if self.mode == "text_select" and not isinstance(self.itemAt(point), QGraphicsTextItem):
@@ -165,6 +229,18 @@ class WBGraphicsView(CanvasGraphicsView):
     def mouseMoveEvent(self, event) -> None:
         if handle_canvas_pan_move(self, event):
             return
+        position = _event_viewport_point(event)
+        if self._density_drag is not None:
+            row, index, offset, original = self._density_drag
+            row.move_edge(index, row.group.mapFromScene(self.mapToScene(position)).x() - offset)
+            for value in row.values:
+                value.setVisible(row.edges[index] == original)
+            event.accept()
+            return
+        if self._density_edge_at(position) is not None:
+            self.viewport().setCursor(Qt.CursorShape.SizeHorCursor)
+        else:
+            self.viewport().unsetCursor()
         if self.mode in {"roi", "text_select"} and self._press_scene_pos is not None:
             current_pos = self.mapToScene(_event_viewport_point(event))
             if self._roi_rect_item is not None:
@@ -175,6 +251,18 @@ class WBGraphicsView(CanvasGraphicsView):
 
     def mouseReleaseEvent(self, event) -> None:
         if handle_canvas_pan_release(self, event):
+            return
+        if event.button() == Qt.MouseButton.LeftButton and self._density_drag is not None:
+            row, index, offset, original = self._density_drag
+            self._density_drag = None
+            scene_pos = self.mapToScene(_event_viewport_point(event))
+            row.move_edge(index, row.group.mapFromScene(scene_pos).x() - offset)
+            if row.edges[index] != original:
+                self.density_edges_changed.emit(row.strip_id, row.edges)
+            else:
+                for value in row.values:
+                    value.show()
+            event.accept()
             return
         if event.button() == Qt.MouseButton.LeftButton and self._press_scene_pos is not None:
             release_pos = self.mapToScene(_event_viewport_point(event))
@@ -589,6 +677,7 @@ class BandCropRectItem(QGraphicsRectItem):
 
 
 class WBCanvas(SceneCanvasOwnerMixin, QWidget):
+    density_edges_changed = pyqtSignal(str, list)
     files_dropped = pyqtSignal(list)
     roi_selected = pyqtSignal(QRectF)
     lane_anchor_selected = pyqtSignal(float)
@@ -617,6 +706,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         self.view = WBGraphicsView(self.scene, self)
         self.view.setObjectName("WBCanvasView")
         self.view.files_dropped.connect(self.files_dropped)
+        self.view.density_edges_changed.connect(self.density_edges_changed)
         self.view.roi_selected.connect(self.roi_selected)
         self.view.lane_anchor_selected.connect(self.lane_anchor_selected)
         self.view.marker_anchor_selected.connect(self.marker_anchor_selected)
@@ -786,6 +876,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
              bool(layout.get('stats_plot',{}).get('enabled') and data.get('wb_statistics',{}).get('plot_data')),
              tuple(data.get('placed_strip_ids',[])),int(data.get('selected_strip_index',0)) if step < 3 else None))
         self.view.clear_selection_draft()
+        self.view.clear_density_rows()
         self.scene.clear()
         self._group = None
         self._stats_group = None
@@ -798,7 +889,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
             self._render_statistics_only_layout()
         elif self.panel is None or not self.panel.data.get("image_data"):
             self._add_ui_text('wb_canvas_import',canvas_hint=True)
-        elif self.panel.data.get("wb_layout", {}).get("enabled") and step != WB_STEP_DENSITY:
+        elif layout.get("enabled") and step not in {WB_STEP_CROP, WB_STEP_LABELS, WB_STEP_DENSITY}:
             self._render_nature_layout()
         else:
             self._render_editor()
@@ -853,6 +944,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         self.scene.clearSelection()
 
     def _clear_density_overlay(self) -> None:
+        self.view.clear_density_rows()
         for item in self._density_overlay_items:
             if item.scene() is self.scene:
                 self.scene.removeItem(item)
@@ -871,6 +963,8 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
                 continue
             display = QRectF(entry["display_rect"])
             scale = float(entry.get('display_scale', 1.))
+            boxes = []
+            values = []
             for lane in measurement.get("lanes", []):
                 roi = dict(lane.get("roi", {}))
                 rect = QRectF(
@@ -885,7 +979,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
                 rect_item.setBrush(QColor(100, 150, 255, 40))
                 rect_item.setZValue(120)
                 self._group.addToGroup(rect_item)
-                self._density_overlay_items.append(rect_item)
+                boxes.append(rect_item)
 
                 fold = lane.get(self._density_value_key)
                 text_value = "N/A"
@@ -901,11 +995,15 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
                 text.setZValue(121)
                 text.setPos(rect.center().x() - text.boundingRect().width() / 2, rect.top() - text.boundingRect().height() - 2)
                 self._group.addToGroup(text)
-                self._density_overlay_items.append(text)
+                values.append(text)
+            self._density_overlay_items.extend(boxes + values)
+            if boxes:
+                self.view.density_rows.append(WBDensityRow(entry["strip_id"], display, scale, boxes, values))
 
     def scene_roi_to_source_roi(self, rect: QRectF) -> tuple[int, int, int, int] | None:
         if (self._group is None or self.panel is None or self._strip_display_rects
-                or self.panel.data.get("wb_layout", {}).get("enabled")):
+                or (self.panel.data.get("wb_layout", {}).get("enabled")
+                    and self.panel.data.get("wb_active_step") != WB_STEP_CROP)):
             return None
         local = self._group.mapFromScene(QRectF(rect)).boundingRect()
         image_data = self.panel.data.get("image_data", {})
@@ -941,38 +1039,14 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         local = self._group.mapFromScene(QPointF(0, scene_y))
         return max(0.0, local.y())
 
-    def detect_lane_centers(self, lane_count: int) -> list[float]:
+    def detect_lane_centers(self, lane_count: int, reference_strip_id: str | None = None, polarity: str = "auto") -> list[float]:
         if self.panel is None or lane_count <= 0:
             return []
-        image, offset_x = self._analysis_image_with_offset()
-        if image.isNull() or image.width() < lane_count:
+        image, offset_x = self._analysis_image_with_offset(reference_strip_id)
+        if image.isNull():
             return []
-        width = image.width()
-        height = image.height()
-        projection: list[float] = []
-        for x in range(width):
-            score = 0.0
-            for y in range(height):
-                color = image.pixelColor(x, y)
-                luminance = 0.299 * color.red() + 0.587 * color.green() + 0.114 * color.blue()
-                score += 255.0 - luminance
-            projection.append(score / max(height, 1))
-
-        smoothed = self._smooth_projection(projection, max(3, width // 120))
-        candidates = self._projection_peak_candidates(smoothed)
-        if not candidates:
-            return []
-
-        min_distance = max(4, width // max(lane_count * 3, 1))
-        selected: list[int] = []
-        for index in sorted(candidates, key=lambda item: smoothed[item], reverse=True):
-            if all(abs(index - existing) >= min_distance for existing in selected):
-                selected.append(index)
-            if len(selected) == lane_count:
-                break
-        if len(selected) != lane_count:
-            return []
-        return [float(index + offset_x) for index in sorted(selected)]
+        centers = detect_strip_lane_centers(qimage_to_gray_numpy(image), lane_count, polarity)
+        return [center + offset_x for center in centers]
 
     def _render_editor(self) -> None:
         if self.panel is not None and self.panel.data.get('wb_crop_preview', int(self.panel.data.get('wb_active_step', 0)) >= 2):
@@ -1023,6 +1097,8 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         lane_count = int(hierarchy.get("total_lanes") or len(lane_labels) or 0)
         if lane_count and len(lane_labels) != lane_count:
             lane_labels = lane_labels[:lane_count] + [str(index + 1) for index in range(len(lane_labels), lane_count)]
+        if not self.panel.data.get("annotations", {}).get("show_lane_labels", True):
+            lane_labels = []
         lane_positions = self._layout_lane_positions(band_width, lane_count, layout.get("group_gaps", []))
         content_width = self._layout_content_width(band_width, layout.get("group_gaps", []))
         hierarchy_height = self._lane_hierarchy_height(hierarchy, bool(lane_labels and layout.get("lane_label_position", "top") == "top"))
@@ -1158,7 +1234,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
             y += image.height()*scale + gap
             max_width = max(max_width, aligned_width)
         annotations = self.panel.data.get('annotations', {})
-        labels = annotations.get('lane_labels', [])
+        labels = annotations.get("lane_labels", []) if annotations.get("show_lane_labels", True) else []
         anchors = annotations.get('lane_anchors', [])
         for i, title in enumerate(labels):
             x = anchors[i]*aligned_width/float(annotations.get('lane_anchor_width') or aligned_width) if i < len(anchors) else (i+.5)*aligned_width/max(1,len(labels))
@@ -1189,7 +1265,9 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
             return
         index = max(0, min(int(self.panel.data.get("selected_strip_index", len(strips) - 1)), len(strips) - 1))
         strip = strips[index]
-        image = self._source_display_image_for_path(strip.get("image_path"), adjustments=strip.get("adjustments"))
+        independent = len(strips) > 1 or self.panel.data.get("wb_independent_strips", False)
+        adjustments = strip.get("adjustments") if independent else self.panel.data.get("adjustments")
+        image = self._source_display_image_for_path(strip.get("image_path"), adjustments=adjustments)
         if image.isNull():
             self._add_ui_text('wb_render_strip_error')
             return
@@ -1207,13 +1285,16 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
             }
         )
         roi = strip.get("crop_roi", {})
-        if roi:
+        if roi and roi != self._strip_display_rects[-1]["source_roi"]:
             rect = QGraphicsRectItem(QRectF(float(roi.get("x", 0)), float(roi.get("y", 0)), float(roi.get("w", 1)), float(roi.get("h", 1))))
             rect.setPen(QPen(QColor("#E07A5F"), 1.2, Qt.PenStyle.DashLine))
             rect.setBrush(QColor(224, 122, 95, 24))
             rect.setZValue(50)
             self._group.addToGroup(rect)
-        self._set_group_move_enabled(self.view.mode == "move")
+        if independent:
+            self._set_group_move_enabled(self.view.mode == "move")
+        else:
+            self._apply_group_transform(image.width(), image.height())
 
     def _apply_group_transform(self, width: int, height: int) -> None:
         if self.panel is None or self._group is None:
@@ -1244,26 +1325,6 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._view_controller.handle_resize()
-
-    def _smooth_projection(self, projection: list[float], radius: int) -> list[float]:
-        smoothed: list[float] = []
-        for index in range(len(projection)):
-            start = max(0, index - radius)
-            end = min(len(projection), index + radius + 1)
-            smoothed.append(sum(projection[start:end]) / max(end - start, 1))
-        return smoothed
-
-    def _projection_peak_candidates(self, projection: list[float]) -> list[int]:
-        if len(projection) < 3:
-            return []
-        mean = sum(projection) / len(projection)
-        variance = sum((value - mean) ** 2 for value in projection) / len(projection)
-        threshold = mean + variance**0.5 * 0.35
-        candidates = []
-        for index in range(1, len(projection) - 1):
-            if projection[index] >= threshold and projection[index] >= projection[index - 1] and projection[index] >= projection[index + 1]:
-                candidates.append(index)
-        return candidates
 
     def _record_group_position(self, x: float, y: float) -> None:
         if self.panel is None or self._group is None:
@@ -1488,20 +1549,24 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
             )
         return sources
 
-    def _analysis_image_with_offset(self) -> tuple[QImage, int]:
+    def _analysis_image_with_offset(self, reference_strip_id: str | None) -> tuple[QImage, int]:
         if self.panel is None:
             return QImage(), 0
         if self.panel.data.get('wb_crop_preview'):
             strips = wb_measurement_strips(self.panel.data)
             if strips:
-                strip = strips[0]; image = self._source_display_image_for_path(strip['image_path'], adjustments=strip.get('adjustments'))
+                strip = next((item for item in strips if item["strip_id"] == reference_strip_id), strips[0])
+                image = QImage(str(strip.get("image_path", "")))
+                if image.isNull():
+                    return image, 0
                 roi = strip.get('crop_roi', {})
                 image = self._transform_cropped_strip(image.copy(int(roi.get('x',0)),int(roi.get('y',0)),int(roi.get('w',image.width())),int(roi.get('h',image.height()))),strip.get('adjustments', {}))
                 if self._strip_display_rects:
                     width = round(max(r['display_rect'].width() for r in self._strip_display_rects))
                     image = image.scaledToWidth(width, Qt.TransformationMode.SmoothTransformation)
                 return image, 0
-        source = self._source_display_image(self.panel)
+        source_path = getattr(self.panel, "raw_source_path", None) or self.panel.data.get("image_path")
+        source = QImage(str(source_path or ""))
         crops = self.panel.data.get("crops", [])
         if not crops:
             return source, 0
@@ -1514,7 +1579,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         if self.panel is None:
             return
         annotations = self.panel.data.get("annotations", {})
-        lane_labels = annotations.get("lane_labels", [])
+        lane_labels = annotations.get("lane_labels", []) if annotations.get("show_lane_labels", True) else []
         lane_anchors = annotations.get("lane_anchors", [])
         for index, label in enumerate(lane_labels):
             if index >= len(lane_anchors):

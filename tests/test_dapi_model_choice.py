@@ -21,7 +21,7 @@ def test_fluoro_defaults_to_small_nucleus_watershed(qt_application):
     assert controls.method.findData(METHOD) >= 0
     params = controls.parameters()
     assert controls.method.itemData(0) == params['method'] == 'watershed'
-    assert (params['diameter_px'], params['min_area_px'], params['max_area_px']) == (9, 8, 300)
+    assert (params['diameter_px'], params['min_area_px'], params['max_area_px']) == (9, 8, 5000)
     controls.set_parameters(dict(method='cellpose_cyto3',diameter_px=25,min_area_px=50,max_area_px=2000))
     assert controls.parameters()['cellpose_input'] == 'tile_normalization'
     controls.diameter.setValue(31)

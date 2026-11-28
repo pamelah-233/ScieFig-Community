@@ -175,6 +175,10 @@ def _overlay_objects(record: dict) -> list[dict]:
 
 
 def paint_fluorescence_ai_overlay(overlay_image: QImage, image_record: dict | list | None, *, channel_index: int | None = None) -> QImage:
+    from PyQt6.QtCore import QPointF, QRectF
+    from PyQt6.QtGui import QGuiApplication
+    from core.plotting.object_overlay_labels import object_center, object_identifier, object_number_path
+
     if isinstance(image_record, list):
         records = [dict(record) for record in image_record if isinstance(record, dict)]
         if channel_index is not None:
@@ -185,6 +189,7 @@ def paint_fluorescence_ai_overlay(overlay_image: QImage, image_record: dict | li
     painted = QImage(overlay_image)
     painter = QPainter(painted)
     painter.setBrush(Qt.BrushStyle.NoBrush)
+    numbers = []
     color_cycle = [
         QColor("#FFD13B"),
         QColor("#22D7E6"),
@@ -195,7 +200,10 @@ def paint_fluorescence_ai_overlay(overlay_image: QImage, image_record: dict | li
     for record_index, record in enumerate(records):
         color = color_cycle[record_index % len(color_cycle)]
         painter.setPen(QPen(color, 2))
-        for detected_object in _overlay_objects(record):
+        for index, detected_object in enumerate(_overlay_objects(record), 1):
+            center = object_center(detected_object)
+            if center is not None:
+                numbers.append((object_identifier(detected_object, index), center))
             path = QPainterPath()
             drew = False
             contours = detected_object.get("review_contours_px")
@@ -236,6 +244,15 @@ def paint_fluorescence_ai_overlay(overlay_image: QImage, image_record: dict | li
             width = max(1, int(detected_object.get("bbox_x_max", 0) or 0) - x)
             height = max(1, int(detected_object.get("bbox_y_max", 0) or 0) - y)
             painter.drawRect(x, y, width, height)
+    if numbers and isinstance(QGuiApplication.instance(), QGuiApplication):
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("#161616"), 1.4))
+        painter.setBrush(QColor("#ffffff"))
+        rect = QRectF(painted.rect())
+        for identifier, center in numbers:
+            path = object_number_path(identifier, QPointF(*center), rect)
+            painter.strokePath(path, painter.pen())
+            painter.fillPath(path, painter.brush())
     painter.end()
     return painted
 
@@ -275,7 +292,7 @@ def _apply_scale(image: QImage, image_record: dict, channel_index: int | None = 
     return apply_fluorescence_native_export_scale(image, image_record, target_id=target)
 
 
-def render_fluorescence_export_payloads(panel, image_record: dict, *, source: str, composition: str) -> list[tuple[str, QImage]]:
+def render_fluorescence_export_payloads(panel, image_record: dict, *, source: str, composition: str, overlay_painter=None) -> list[tuple[str, QImage]]:
     if source not in (SOURCE_ORIGINAL,SOURCE_OVERLAY,SOURCE_UNADJUSTED):
         raise ValueError(f'Unknown fluorescence image source: {source}')
     if composition not in (COMPOSITION_MERGE,COMPOSITION_CHANNELS,COMPOSITION_BOTH):
@@ -304,12 +321,15 @@ def render_fluorescence_export_payloads(panel, image_record: dict, *, source: st
                 channel['display_max'] = channel.get('auto_contrast_max', channel.get('display_max',1))
     else:
         channels = _styled_channels(panel, image_record)
-    if source == SOURCE_OVERLAY and not fluorescence_has_measurement_overlay(image_record):
+    if source == SOURCE_OVERLAY and overlay_painter is None and not fluorescence_has_measurement_overlay(image_record):
         raise ValueError("Run fluorescence measurement before exporting an overlay.")
 
     def finish(image: QImage, channel_index: int | None = None) -> QImage:
         if source == SOURCE_OVERLAY:
-            image = paint_fluorescence_ai_overlay(image, image_record, channel_index=channel_index)
+            if overlay_painter is None:
+                image = paint_fluorescence_ai_overlay(image, image_record, channel_index=channel_index)
+            else:
+                image = overlay_painter(image, channel_index)
         return _apply_scale(image, image_record, channel_index)
 
     if composition in (COMPOSITION_CHANNELS,COMPOSITION_BOTH):
@@ -366,8 +386,10 @@ def export_fluorescence_images(
     source: str,
     composition: str,
     confirm_overwrite=None,
+    overlay_painter=None,
 ) -> list[Path]:
-    payloads = render_fluorescence_export_payloads(panel, image_record, source=source, composition=composition)
+    payloads = render_fluorescence_export_payloads(panel, image_record, source=source, composition=composition,
+                                                   overlay_painter=overlay_painter)
     base = Path(apply_native_png_suffix(str(base_path)))
     planned = [(fluorescence_export_path(base, token, composition), image) for token, image in payloads]
     if confirm_overwrite is not None and not confirm_overwrite([path for path, _image in planned]):
@@ -395,11 +417,12 @@ def prompt_and_export_fluorescence_image(
     default_overlay: bool = False,
     get_save_path=None,
     confirm_overwrite=None,
+    overlay_painter=None,
 ) -> list[Path] | None:
     choice = choose_fluorescence_image_export(
         parent,
         has_original=panel is not None and image_record is not None,
-        has_overlay=fluorescence_has_measurement_overlay(image_record),
+        has_overlay=overlay_painter is not None or fluorescence_has_measurement_overlay(image_record),
         default_overlay=default_overlay,
         allow_separate_channels=rgb_interpretation_mode(image_record) != RGB_COMPOSITE_MODE,
     )
@@ -429,6 +452,7 @@ def prompt_and_export_fluorescence_image(
             source=source,
             composition=composition,
             confirm_overwrite=overwrite,
+            overlay_painter=overlay_painter,
         )
     except (ValueError, OSError) as exc:
         _show_export_failure(parent, exc)

@@ -354,6 +354,7 @@ def test_ai_assisted_measurements_feed_fluoro_statistics_controls(tmp_path) -> N
     workspace.set_step(2)
     workspace.measure_mode_buttons["ai_assisted"].click()
 
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
     app.processEvents()
 
@@ -385,6 +386,7 @@ def test_ai_assisted_distribution_plots_can_be_added_to_layout(tmp_path) -> None
     workspace.measure_mode_buttons["ai_assisted"].click()
 
     _select_fluoro_image(workspace, str(first["uid"]))
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
     _select_fluoro_image(workspace, str(second["uid"]))
     workspace.ai_run_button.click()
@@ -479,6 +481,7 @@ def test_fluorescence_frequency_plot_generation_selects_visible_layout_plot(tmp_
     workspace.set_step(2)
     workspace.measure_mode_buttons["ai_assisted"].click()
     _select_fluoro_image(workspace, str(first["uid"]))
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
     _select_fluoro_image(workspace, str(second["uid"]))
     workspace.ai_run_button.click()
@@ -507,6 +510,7 @@ def test_fluorescence_add_plot_to_layout_respects_frequency_line_chart_mode(tmp_
     workspace.set_step(2)
     workspace.measure_mode_buttons["ai_assisted"].click()
     _select_fluoro_image(workspace, str(first["uid"]))
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
     _select_fluoro_image(workspace, str(second["uid"]))
     workspace.ai_run_button.click()
@@ -536,6 +540,7 @@ def test_fluorescence_frequency_chart_mode_prioritizes_chart_preview(tmp_path) -
     workspace.set_step(2)
     workspace.measure_mode_buttons["ai_assisted"].click()
     _select_fluoro_image(workspace, str(first["uid"]))
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
     _select_fluoro_image(workspace, str(second["uid"]))
     workspace.ai_run_button.click()
@@ -564,6 +569,7 @@ def test_fluorescence_frequency_chart_uses_sample_key_after_ai_statistics_run(tm
     _select_fluoro_image(workspace, str(first["uid"]))
     workspace.ai_channel_list.clearSelection()
     workspace.ai_channel_list.item(0).setSelected(True)
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
     _select_fluoro_image(workspace, str(second["uid"]))
     workspace.ai_channel_list.clearSelection()
@@ -591,6 +597,7 @@ def test_fluorescence_refresh_results_rescales_existing_ai_area_measurements(tmp
     workspace.measure_mode_buttons["ai_assisted"].click()
     workspace.ai_channel_list.clearSelection()
     workspace.ai_channel_list.item(0).setSelected(True)
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
 
     record = panel.analysis["fluorescence_ai_assisted_measurements"][0]
@@ -632,6 +639,7 @@ def test_fluorescence_frequency_plot_to_composer_uses_high_dpi_record_render(tmp
     window.fluoro_workspace.set_step(2)
     window.fluoro_workspace.measure_mode_buttons["ai_assisted"].click()
     _select_fluoro_image(window.fluoro_workspace, str(first["uid"]))
+    window.fluoro_workspace.ai_backend_combo.setCurrentIndex(window.fluoro_workspace.ai_backend_combo.findData("local_heuristic"))
     window.fluoro_workspace.ai_run_button.click()
     _wait_for_fluoro_analysis(app, window, "ai")
     _select_fluoro_image(window.fluoro_workspace, str(second["uid"]))
@@ -820,6 +828,7 @@ def test_split_sample_spot_count_uses_channel_from_clicked_image(tmp_path) -> No
     workspace.set_panel(panel)
     workspace.set_step(2)
     workspace.measure_mode_buttons["spot_count"].click()
+    workspace.count_algorithm_combo.setCurrentIndex(workspace.count_algorithm_combo.findData("traditional"))
 
     channel_items = [item for item in workspace.canvas._image_items if item.data(0) == "fluoro_image_channel"]
     second_rect = channel_items[1].sceneBoundingRect().adjusted(3, 3, -3, -3)
@@ -1001,6 +1010,7 @@ def test_count_results_accumulate_and_selection_restores_overlay(tmp_path, modif
     workspace.set_panel(panel)
     workspace.set_step(2)
     workspace.measure_mode_buttons["spot_count"].click()
+    workspace.count_algorithm_combo.setCurrentIndex(workspace.count_algorithm_combo.findData("traditional"))
 
     workspace._add_drawn_roi("sample_spot", {"x": 3, "y": 2, "w": 5, "h": 4, "source_channel_index": 0})
     first_uuid = panel.analysis["object_counts"][0]["count_uuid"]
@@ -1076,6 +1086,7 @@ def test_measure_result_controls_delete_and_clear_count_rows_in_ui(tmp_path) -> 
     workspace.set_panel(panel)
     workspace.set_step(2)
     workspace.measure_mode_buttons["spot_count"].click()
+    workspace.count_algorithm_combo.setCurrentIndex(workspace.count_algorithm_combo.findData("traditional"))
     workspace._add_drawn_roi("sample_spot", {"x": 3, "y": 2, "w": 5, "h": 4, "source_channel_index": 0})
     first_uuid = panel.analysis["object_counts"][0]["count_uuid"]
     workspace._add_drawn_roi("sample_spot", {"x": 10, "y": 8, "w": 2, "h": 2, "source_channel_index": 1})
@@ -1147,6 +1158,7 @@ def test_sample_spot_count_opens_review_image_dialog(tmp_path) -> None:
     workspace.set_panel(panel)
     workspace.set_step(2)
     workspace.measure_mode_buttons["spot_count"].click()
+    workspace.count_algorithm_combo.setCurrentIndex(workspace.count_algorithm_combo.findData("traditional"))
 
     workspace._add_drawn_roi("sample_spot", {"x": 3, "y": 2, "w": 5, "h": 4, "source_channel_index": 1})
 

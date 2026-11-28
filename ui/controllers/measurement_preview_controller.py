@@ -4,6 +4,7 @@ from PyQt6.QtGui import QPixmap
 
 from core.image_browser import rgb_to_qimage
 from core.measurement_review_adapter import measurement_identity
+from core.plotting.object_overlay_labels import object_identifier
 
 
 def preview_objects(record, *, color=None):
@@ -28,7 +29,7 @@ def preview_objects(record, *, color=None):
                      'peripheral': '#FFBE14', 'outside': '#46B4FF',
                      'uncertain': '#FF3CC8'}.get(row.get('signal_class', row.get('classification')), shade)
         result.append(dict(row, contour_points_px=points, overlay_color=shade,
-                           object_id=row.get('object_id', row.get('id'))))
+                           object_id=object_identifier(row)))
     return result
 
 
@@ -83,6 +84,11 @@ class MeasurementPreviewController(QObject):
             self._suspended = False
             self.schedule()
         return False
+
+    def shutdown(self):
+        self.window.removeEventFilter(self)
+        self._suspended = True
+        self._timer.stop()
 
     def _brightfield_refreshed(self, mode, has_overlay):
         if not has_overlay:
@@ -162,7 +168,7 @@ class MeasurementPreviewController(QObject):
                     return
                 records = self._controller_records(controller, result) if result is not None else []
                 if records:
-                    workspace.canvas.show_ai_assisted_overlay(records)
+                    workspace.canvas.show_ai_assisted_overlay(records, show_numbers=task != 'count_ratio')
                     workspace.canvas.active_measurement_overlay_uuid = task+':'+str(result.get('measurement_uuid', ''))
                 else:
                     workspace.canvas.clear_measurement_overlay()
@@ -183,7 +189,7 @@ class MeasurementPreviewController(QObject):
                 workspace.canvas.clear_measurement_overlay()
             elif task=='line_profile':workspace.canvas.show_profile_overlay(result)
             else:
-                workspace.canvas.show_ai_assisted_overlay(result.get('outlines',[]))
+                workspace.canvas.show_ai_assisted_overlay(result.get('outlines',[]), show_numbers=False)
                 workspace.canvas.active_measurement_overlay_uuid='colocalization:'+result['measurement_uuid']
             return
         key = {'spot_count': 'object_counts', 'ai_assisted': 'fluorescence_ai_assisted_measurements',
@@ -212,6 +218,23 @@ class MeasurementPreviewController(QObject):
         if getattr(controller, 'kind', None) in {'fusion', 'count_ratio'}:
             if not controller.is_fresh(result):
                 return []
+            if controller.kind == 'fusion':
+                output = []
+                snapshots = result.get('source_snapshots', {})
+                for source_key, source_id_key, number_key, color in (
+                    ('fibers', 'source_fiber_id', 'fiber_id', '#22D7E6'),
+                    ('nuclei', 'source_nucleus_id', 'object_id', '#FFBE14'),
+                ):
+                    source = snapshots.get(result.get('source_measurements', {}).get(source_key))
+                    if source is None:
+                        continue
+                    numbers = {row.get(source_id_key): row[number_key] for row in result.get(source_key, [])}
+                    objects = preview_objects(source, color=color)
+                    for row in objects:
+                        row['overlay_number'] = numbers.get(row['object_id'])
+                    output.append(dict(channel_index=source.get('channel_index', 0), object_table=objects,
+                                       ai_measurement_uuid=result['measurement_uuid']))
+                return output
             return [dict(channel_index=source.get('channel_index', 0), object_table=preview_objects(source, color=color),
                          ai_measurement_uuid=result['measurement_uuid'])
                     for source, color in zip(result.get('source_snapshots', {}).values(), ('#22D7E6', '#FFBE14'))]

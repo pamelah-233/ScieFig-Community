@@ -175,6 +175,39 @@ def test_wb_canvas_roi_selection_records_crop(tmp_path) -> None:
     app.processEvents()
 
 
+def test_wb_crop_each_selected_strip_before_alignment(tmp_path, qt_application) -> None:
+    window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
+    window.set_module("wb")
+    paths = [_write_test_blot(tmp_path / f"strip_{i}.png", 240 + i * 60, 120) for i in range(2)]
+    window.import_wb_images([str(path) for path in paths])
+    window.data_panel.set_wb_step(WB_STEP_CROP)
+    panel = window._active_wb_panel()
+    for index, x in enumerate((20, 30)):
+        window.data_panel.wb_strip_table.selectRow(index)
+        assert window.wb_canvas.view.mode == "roi"
+        assert window.wb_canvas._strip_display_rects[0]["index"] == index
+        window.set_wb_roi_from_canvas(QRectF(x, 10, 150, 40))
+        assert panel.data["band_strips"][index]["crop_roi"] == {"x": x, "y": 10, "w": 150, "h": 40}
+        assert not panel.data["wb_crop_preview"]
+    window.data_panel.wb_lane_count_spin.setValue(2)
+    window.data_panel.wb_lane_edit.setText("Lane A, Lane B")
+    panel.set_annotations(["Lane A", "Lane B"], [], [], lane_anchors=[38, 113])
+    panel.data["annotations"]["lane_anchor_width"] = 150
+    window.data_panel.set_wb_step(WB_STEP_LABELS)
+    assert len(window.wb_canvas._strip_display_rects) == 2
+
+    def drawn_labels():
+        return {item.toPlainText() for item in window.wb_canvas.scene.items() if isinstance(item, QGraphicsTextItem)}
+
+    assert {"Lane A", "Lane B"} <= drawn_labels()
+    window.data_panel.wb_show_lane_labels.click()
+    assert {"Lane A", "Lane B"}.isdisjoint(drawn_labels())
+    assert panel.data["annotations"]["lane_anchors"] == [38, 113]
+    assert panel.data["annotations"]["lane_anchor_width"] == 150
+    window.data_panel.wb_show_lane_labels.click()
+    assert {"Lane A", "Lane B"} <= drawn_labels()
+
+
 @pytest.mark.parametrize("count,batch", [(1, False), (3, False), (3, True)])
 def test_wb_first_crop_after_import_uses_displayed_image(tmp_path, desktop_screen, count, batch) -> None:
     from PyQt6.QtTest import QTest
@@ -765,7 +798,7 @@ def test_wb_phase2_lane_labels_fill_and_strips_normalize_width(tmp_path) -> None
     app.processEvents()
 
 
-def test_wb_phase2_labels_panel_is_reorganized_with_alignment_in_crop() -> None:
+def test_wb_alignment_tools_follow_crop_in_labels_step() -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -778,12 +811,13 @@ def test_wb_phase2_labels_panel_is_reorganized_with_alignment_in_crop() -> None:
     from PyQt6.QtWidgets import QGroupBox
 
     crop_titles = {group.title() for group in crop_page.findChildren(QGroupBox)}
-    assert "Alignment" in crop_titles
+    assert "Alignment" not in crop_titles
 
     window.data_panel.set_wb_step(WB_STEP_LABELS)
     labels_page = window.data_panel.wb_context_stack.currentWidget()
     label_titles = {group.title() for group in labels_page.findChildren(QGroupBox)}
-    assert {"Strip Metadata", "Lane Setup", "Options"}.issubset(label_titles)
+    assert {"Alignment", "Strip Metadata", "Lane Setup", "Options"}.issubset(label_titles)
+    assert labels_page.isAncestorOf(window.data_panel.wb_show_lane_labels)
     assert window.data_panel.wb_protein_edit.parentWidget() is not labels_page
     assert window.data_panel.wb_marker_edit.parentWidget() is not labels_page
     assert window.data_panel.wb_band_table.columnCount() == 4

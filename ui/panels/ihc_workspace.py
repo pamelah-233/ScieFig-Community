@@ -16,6 +16,7 @@ from ui.layout_adapters.ihc_layout_adapter import apply_ihc_layout_objects, ihc_
 from ui.panels.brightfield_workspace import measurement_preview_length_label, measurement_preview_line_px, paint_committed_measurement_scale
 from ui.widgets.layout_editor_canvas import LayoutEditorCanvas
 from ui.widgets.preview_canvas import PreviewCanvas, SelectableImageLabel
+from ui.widgets.scratch_controls import ScratchImageLabel
 
 SCALE_BAR_COLOR_OPTIONS = [
     ("Black", "#111111"),
@@ -53,6 +54,7 @@ def ihc_dropped_paths(mime_data) -> list[str]:
 
 class IHCPreviewCanvas(PreviewCanvas):
     preview_mode_changed = pyqtSignal(str, bool)
+    scratch_boundaries_changed = pyqtSignal(list)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -77,6 +79,7 @@ class IHCPreviewCanvas(PreviewCanvas):
             return
         if self.image_label is not None:
             self.image_label.clear_selection_draft()
+            self.image_label.set_scratch_result(None)
         self._preview_image_uid = uid
         self._view_controller.set_content_identity(("image",uid))
         self._original_pixmap = None
@@ -108,13 +111,14 @@ class IHCPreviewCanvas(PreviewCanvas):
             self.figure_canvas.deleteLater()
             self.figure_canvas = None
         if self.image_label is None:
-            self.image_label = SelectableImageLabel()
+            self.image_label = ScratchImageLabel()
             self.image_label.selection_enabled = self._roi_selection_enabled
             self.image_label.point_selection_enabled = self._point_selection_enabled
             self.image_label.roi_selected.connect(self.roi_selected)
             self.image_label.point_selected.connect(self.point_selected)
             self.image_label.line_selected.connect(self.line_selected)
             self.image_label.line_dragged.connect(self.line_dragged)
+            self.image_label.scratch_boundaries_changed.connect(self.scratch_boundaries_changed)
             self.paper_layout.addWidget(self.image_label, 1)
             self.image_label.installEventFilter(self)
         return self.image_label
@@ -358,6 +362,7 @@ class IHCWorkspace(QWidget):
     point_selected = pyqtSignal(QPoint)
     layout_requested = pyqtSignal()
     layout_to_composer_requested = pyqtSignal()
+    measurement_calibration_changed = pyqtSignal()
 
     def __init__(self, ihc_context_panel: QWidget, parent=None) -> None:
         super().__init__(parent)
@@ -678,6 +683,7 @@ class IHCWorkspace(QWidget):
         self.panel.update_measurement_scale_bar(str(image['uid']), **updates)
         self._sync_calibration_controls()
         self._refresh_layout_after_scale_bar_change()
+        self.measurement_calibration_changed.emit()
 
     def _apply_current_calibration(self) -> None:
         image = self.panel.active_image() if self.panel else None
@@ -710,6 +716,7 @@ class IHCWorkspace(QWidget):
         self.canvas.set_measurement_scale_bar(scale)
         self._sync_calibration_controls()
         self._refresh_layout_after_scale_bar_change()
+        self.measurement_calibration_changed.emit()
 
     def _preview_measurement_scale_line(self, line: dict) -> None:
         image = self.panel.active_image() if self.panel else None

@@ -11,10 +11,10 @@ from core.utils.i18n import tr
 
 
 MODULES = (
-    ("qpcr", "qPCR", "module-qpcr.svg"),
+    ("qpcr", "Tables", "module-qpcr.svg"),
     ("wb", "WB", "module-wb.svg"),
     ("fluoro", "Fluorescence", "module-fluoro.svg"),
-    ("ihc", "IHC", "module-ihc.svg"),
+    ("ihc", "Assays", "module-ihc.svg"),
     ("brightfield", "Brightfield", "module-brightfield.svg"),
     ("viewer", "Image Browser", "module-viewer.svg"),
     ("composer", "Composer", "module-composer.svg"),
@@ -22,7 +22,7 @@ MODULES = (
 )
 
 COMPACT_LABELS = {
-    "qpcr": "v9_module_qpcr",
+    "qpcr": "v9_module_qpcr_compact",
     "wb": "v9_module_wb",
     "fluoro": "v9_module_fluoro_compact",
     "ihc": "v9_module_ihc",

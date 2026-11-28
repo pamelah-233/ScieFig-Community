@@ -245,6 +245,15 @@ def test_all_workbench_tables_readable_in_both_languages(window):
             assert table.alternatingRowColors()
             assert table.verticalHeader().defaultSectionSize() >= 30
             assert table.horizontalScrollMode() == QAbstractItemView.ScrollMode.ScrollPerPixel
+            if table is window.cck8_workspace.table:
+                header = table.horizontalHeader()
+                for col in (0, 1):
+                    assert header.sectionResizeMode(col) == QHeaderView.ResizeMode.Stretch
+                for col in (2, 3, 4):
+                    assert header.sectionResizeMode(col) == QHeaderView.ResizeMode.Fixed
+                    label = table.horizontalHeaderItem(col).text()
+                    assert table.columnWidth(col) >= header.fontMetrics().horizontalAdvance(label) + 8
+                continue
             if table.columnCount() > 3:
                 for col in range(table.columnCount()):
                     if table.isColumnHidden(col):

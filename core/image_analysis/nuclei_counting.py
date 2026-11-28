@@ -117,6 +117,38 @@ def _he_watershed_labels(signal, diameter_px, min_area_px, sensitivity, settings
     return watershed(-smooth, markers, mask=foreground).astype(np.int32)
 
 
+def _dapi_watershed_labels(signal, diameter_px, min_area_px, sensitivity):
+    from skimage.feature import peak_local_max
+    from skimage.filters import threshold_otsu
+    from skimage.morphology import h_maxima
+    from skimage.segmentation import watershed
+
+    smooth = ndi.gaussian_filter(signal, .85)
+    foreground = smooth > float(threshold_otsu(smooth)) / sensitivity
+    components, _ = ndi.label(foreground)
+    sizes = np.bincount(components.ravel())
+    foreground &= sizes[components] >= min_area_px
+    markers = np.zeros(signal.shape, np.int32)
+    if not foreground.any():
+        return markers
+
+    distance = ndi.distance_transform_edt(foreground).astype(np.float32)
+    seed_distance = ndi.gaussian_filter(distance, .65)
+    # Require a valley between adjacent seeds. Scale its depth to foreground
+    # thickness so large mottled nuclei need stronger separation than small nuclei.
+    radius = float(np.quantile(distance[foreground], .8))
+    prominence = min(max(.72, diameter_px * .38), max(.72, radius * .23, diameter_px * .06))
+    summits, _ = ndi.label(h_maxima(seed_distance, prominence), structure=np.ones((3, 3)))
+    peaks = peak_local_max(seed_distance, labels=foreground,
+                           min_distance=max(2, round(diameter_px * .45)), exclude_border=False)
+    if len(peaks):
+        summit_ids, indices = np.unique(summits[tuple(peaks.T)], return_index=True)
+        # Count each connected summit once, even when it has a flat top.
+        selected = peaks[indices[summit_ids > 0]]
+        markers[tuple(selected.T)] = np.arange(1, len(selected) + 1)
+    return watershed(-distance, markers, mask=foreground)
+
+
 def count_nuclei(image, *, stain, method='watershed', diameter_px=17., min_area_px=8,
                  max_area_px=2000, roi_mask=None, sensitivity=1., he_settings=None, local_he_settings=None,
                  cellpose_input='raw', measurement_source=None, he_pale_settings=None, weak_recovery=False):
@@ -175,23 +207,8 @@ def count_nuclei(image, *, stain, method='watershed', diameter_px=17., min_area_
             labels = _he_watershed_labels(signal, diameter_px, min_area_px, sensitivity, settings)
             provenance['version'] = 'he_local_contrast_v1'
         else:
-            from skimage.feature import peak_local_max
-            from skimage.filters import threshold_otsu
-            from skimage.segmentation import watershed
-
-            smooth = ndi.gaussian_filter(signal, .65)
-            threshold = float(threshold_otsu(smooth)) / sensitivity
-            foreground = smooth > threshold
-            components, _ = ndi.label(foreground)
-            sizes = np.bincount(components.ravel())
-            foreground &= sizes[components] >= min_area_px
-            distance = ndi.distance_transform_edt(foreground)
-            peaks = peak_local_max(ndi.gaussian_filter(distance, .7), labels=foreground,
-                                   min_distance=max(2, round(diameter_px*.45)), exclude_border=False)
-            markers = np.zeros(signal.shape, np.int32)
-            if len(peaks):
-                markers[tuple(peaks.T)] = np.arange(1, len(peaks)+1)
-            labels = watershed(-distance, markers, mask=foreground).astype(np.int32)
+            labels = _dapi_watershed_labels(signal, diameter_px, min_area_px, sensitivity)
+            provenance['version'] = 'dapi_watershed_v2'
     else:
         raise ValueError('Unknown nuclear counting method.')
     if weak_recovery and np.any(labels):

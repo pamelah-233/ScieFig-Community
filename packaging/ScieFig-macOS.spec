@@ -13,7 +13,7 @@ datas += [(str(root / 'LICENSES'), 'THIRD_PARTY_LICENSES/ScieFig-Models'),
 for source in ('engine.py', 'preview.py'):
     # The existing engine binder checks these files before importing modules.
     datas.append((str(root / 'ui/local_style_extraction' / source), 'ui/local_style_extraction'))
-binaries, hidden = [], ['czifile', 'nd2', 'openpyxl', 'tifffile', 'Vision',
+binaries, hidden = [], ['czifile', 'nd2', 'openpyxl', 'xlrd', 'tifffile', 'Vision',
                        'matplotlib.backends.backend_svg', 'matplotlib.backends.backend_pdf']
 for package in ('nd2', 'openpyxl', 'pymupdf', 'fontTools', 'imagecodecs'):
     package_data, package_binaries, package_hidden = collect_all(package)

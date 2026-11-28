@@ -128,14 +128,15 @@ def test_module_empty_canvases_have_localized_titles_and_specific_instructions(e
         assert canvas.body.text() == i18n.tr(f'canvas_{module}_empty')
 
 
-def test_qpcr_title_preserves_lowercase_q_and_layout_hint_translates_in_place(empty_window, qt_application):
+def test_table_sidebar_and_qpcr_layout_hint_translate_in_place(empty_window, qt_application):
     w = empty_window
     for language in ('zh', 'en', 'zh'):
         w.switch_language(language)
         w.set_module('qpcr')
         qt_application.processEvents()
         title = w.v9_shell.right_panel_title
-        assert title.text().startswith('qPCR')
+        assert title.text() == i18n.tr('v9_right_qpcr')
+        assert w.table_task.itemText(w.table_task.findData('qpcr')).startswith('qPCR')
         assert title.font().capitalization() == QFont.Capitalization.MixedCase
         w.qpcr_layout_workspace.canvas.refresh()
         hints = [item for item in w.qpcr_layout_workspace.canvas.scene.items() if hasattr(item, 'toPlainText')]
