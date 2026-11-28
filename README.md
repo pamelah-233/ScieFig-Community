@@ -44,7 +44,9 @@ The Mac package includes runtimes and offline models, with CPU or Apple GPU sele
 - **表格分析 / Table analysis**：支持更多 qPCR 仪器结果表，并将明确分组的 CCK-8 吸光度数据直接汇总成图。 / Import more qPCR result layouts and plot grouped CCK-8 absorbance data.
 - **分割复核 / Segmentation review**：明场和荧光的叠加图标出结果表编号，支持按图像原始尺寸导出。DAPI 默认分割减少单个核内的重复切分。 / Brightfield and fluorescence overlays carry result-table IDs and export at native dimensions. DAPI segmentation reduces splitting within individual nuclei.
 
-![Transwell 检测标记与划痕测量边界 / Transwell markers and scratch boundaries on simulated images](docs/showcase/1.2.6/assays.png)
+![实图上的 Transwell 检测标记与划痕测量边界 / Transwell markers and scratch boundaries on experimental images](docs/showcase/1.2.6/assays.png)
+
+**图像来源 / Image credits**：左图为 Xia 等（2023）Fig. 4C 的侵袭实验原图 `T-1 241.tif`；右图为 Mariotto 等（2026）划痕数据集的 `Snap-58_209.png`。图像按比例缩放，标记和边界由 ScieFig 添加。 / Left: Xia et al. (2023), original invasion field for Fig. 4C. Right: Mariotto et al. (2026), scratch assay image. Images were resized for display, and ScieFig added markers and boundaries. [Transwell 论文 / Article](https://doi.org/10.1371/journal.pone.0291693) · [Transwell 原始数据 / Raw data](https://doi.org/10.6084/m9.figshare.24114909.v1) · [划痕数据集 / Scratch dataset](https://doi.org/10.5281/zenodo.21779854) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ![DAPI 分割复核 / DAPI segmentation comparison on simulated nuclei](docs/showcase/1.2.6/dapi.png)
 
