@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
     QGraphicsTextItem,
     QGraphicsView,
     QMenu,
+    QStyleOptionGraphicsItem,
     QVBoxLayout,
     QWidget,
 )
@@ -80,6 +81,7 @@ from ui.widgets.editable_text_item import (
 )
 
 PREVIEW_TARGET_WIDTH = 820.0
+SEGMENTATION_CHANNEL_ROLE = 64
 LAYOUT_TARGET_WIDTH = 720.0
 FLUOR_HANDLE_SIZE_PX = 8.0
 FLUOR_RESIZE_HANDLES = ("nw", "n", "ne", "e", "se", "s", "sw", "w")
@@ -116,6 +118,13 @@ def _line_profile_distance_series(row: dict[str, Any]) -> tuple[list[float], str
     if isinstance(px, (list, tuple)) and px:
         return [float(value) for value in px], "px"
     return [], "px"
+
+
+class _ObjectNumberItem(QGraphicsPathItem):
+    def paint(self, painter, option, widget=None):
+        path = self.path()
+        painter.strokePath(path, self.pen())
+        painter.fillPath(path, self.brush())
 
 
 class ImageCoordinateMapper:
@@ -1950,20 +1959,26 @@ class FluorescenceCanvas(SceneCanvasOwnerMixin, QWidget):
         if sample_geometry:
             sample = self._rect_overlay_from_image_geometry(mapper, sample_geometry, QColor("#d97757"), "fluoro_count_sample_overlay")
             overlays.append(sample)
-        for spot in result.get("detected_spots", []):
+        for index, spot in enumerate(result.get("detected_spots", []), 1):
             if spot.get('review_contours_px'):
                 spot_item = self._ai_object_overlay_item(mapper, dict(spot), QColor('#FFD13B'))
                 spot_item.setData(0, 'fluoro_count_spot_overlay')
             else:
                 spot_item = self._rect_overlay_from_image_geometry(mapper, dict(spot), QColor("#FFD13B"), "fluoro_count_spot_overlay")
             overlays.append(spot_item)
+            number = self._object_number_overlay_item(mapper, spot, fallback=index)
+            if number is not None:
+                number.setData(1, result.get("count_uuid", ""))
+                overlays.append(number)
+        for graphic in overlays:
+            graphic.setData(SEGMENTATION_CHANNEL_ROLE, channel_index)
         self._measurement_overlay_items = overlays
         self._measurement_overlay_item = overlays[0] if overlays else None
         self.active_measurement_overlay_uuid = str(result.get("count_uuid", ""))
         self.set_measurement_overlay_visible(True)
         self.measurement_overlay_changed.emit(bool(overlays))
 
-    def show_ai_assisted_overlay(self, records: list[dict[str, Any]]) -> None:
+    def show_ai_assisted_overlay(self, records: list[dict[str, Any]], *, show_numbers: bool = True) -> None:
         self.clear_measurement_overlay()
         overlays: list[QGraphicsItem] = []
         color_cycle = [
@@ -1980,13 +1995,18 @@ class FluorescenceCanvas(SceneCanvasOwnerMixin, QWidget):
                 continue
             mapper = ImageCoordinateMapper(item, self._analysis_image_shape())
             color = color_cycle[record_index % len(color_cycle)]
-            for detected_object in record.get("object_table", []):
-                if not isinstance(detected_object, dict):
-                    continue
+            start = len(overlays)
+            objects = [row for row in record.get("object_table", []) if isinstance(row, dict)]
+            for index, detected_object in enumerate(objects, 1):
                 object_item = self._ai_object_overlay_item(mapper, detected_object, QColor(detected_object.get('overlay_color', color)))
                 object_item.setData(1, record.get("ai_measurement_uuid", ""))
                 object_item.setData(2, detected_object.get("object_id", ""))
                 overlays.append(object_item)
+                if show_numbers:
+                    number = self._object_number_overlay_item(mapper, detected_object, fallback=index)
+                    if number is not None:
+                        number.setData(1, record.get("ai_measurement_uuid", ""))
+                        overlays.append(number)
                 # Muscle-tube metrics use source-pixel geometry just like the
                 # outline, so zooming or moving its parent image stays aligned.
                 for points,marker,line_color in (
@@ -2003,11 +2023,67 @@ class FluorescenceCanvas(SceneCanvasOwnerMixin, QWidget):
                     line_item.setData(1,record.get('ai_measurement_uuid',''))
                     line_item.setData(2,detected_object.get('object_id',''))
                     overlays.append(line_item)
+            if show_numbers:
+                for graphic in overlays[start:]:
+                    graphic.setData(SEGMENTATION_CHANNEL_ROLE, channel_index)
         self._measurement_overlay_items = overlays
         self._measurement_overlay_item = overlays[0] if overlays else None
         self.active_measurement_overlay_uuid = "fluorescence_ai_assisted" if overlays else None
         self.set_measurement_overlay_visible(True)
         self.measurement_overlay_changed.emit(bool(overlays))
+
+    def _object_number_overlay_item(self, mapper, row, *, fallback=None):
+        from core.plotting.object_overlay_labels import object_center, object_identifier, object_number_path
+
+        identifier = row.get("overlay_number", object_identifier(row, fallback))
+        center = object_center(row)
+        if identifier is None or center is None:
+            return None
+        bounds = mapper.pixmap_item.boundingRect()
+        path = object_number_path(identifier, mapper.image_px_to_local_pos(center), bounds)
+        if path.isEmpty():
+            return None
+        item = _ObjectNumberItem(path, mapper.pixmap_item)
+        item.setBrush(QBrush(QColor("#ffffff")))
+        pen = QPen(QColor("#161616"), 1.4)
+        pen.setCosmetic(True)
+        item.setPen(pen)
+        item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        item.setZValue(516)
+        item.setData(0, "measurement_object_number")
+        item.setData(2, identifier)
+        return item
+
+    def has_segmentation_overlay(self) -> bool:
+        return any(item.data(SEGMENTATION_CHANNEL_ROLE) is not None for item in self._measurement_overlay_items)
+
+    def paint_segmentation_overlay(self, image: QImage, channel_index: int | None = None) -> QImage:
+        """Paint the current result at source resolution, independent of zoom and pan."""
+        painted = QImage(image)
+        painter = QPainter(painted)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        option = QStyleOptionGraphicsItem()
+        try:
+            for item in sorted(self._measurement_overlay_items, key=lambda graphic: graphic.zValue()):
+                channel = item.data(SEGMENTATION_CHANNEL_ROLE)
+                if channel is None or (channel_index is not None and channel != channel_index):
+                    continue
+                parent = item.parentItem()
+                bounds = parent.boundingRect()
+                if bounds.isEmpty():
+                    continue
+                transform, invertible = item.itemTransform(parent)
+                if not invertible:
+                    continue
+                painter.save()
+                painter.scale(image.width() / bounds.width(), image.height() / bounds.height())
+                painter.translate(-bounds.left(), -bounds.top())
+                painter.setWorldTransform(transform, True)
+                item.paint(painter, option)
+                painter.restore()
+        finally:
+            painter.end()
+        return painted
 
     def _ai_object_overlay_item(self, mapper: ImageCoordinateMapper, detected_object: dict[str, Any], color: QColor) -> QGraphicsItem:
         if detected_object.get('review_contours_px'):

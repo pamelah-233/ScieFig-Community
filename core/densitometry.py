@@ -6,22 +6,52 @@ from math import isnan
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImage, QTransform
+from scipy.ndimage import gaussian_filter1d
+from scipy.signal import find_peaks
 
 
 SATURATION_PIXEL_VALUE = 255
 SATURATION_FRACTION_THRESHOLD = 0.35
 LOW_SIGNAL_DENSITY_THRESHOLD = 20.0
 NEGATIVE_DENSITY_TOLERANCE = -100.0
+MIN_LANE_COVERAGE = 0.62
+
+
+class InvalidLaneGeometry(ValueError):
+    """Lane anchors cannot safely partition the cropped strip."""
+
+
+def lane_centers_fit_strip(centers: list[float], width: int) -> bool:
+    if not centers or width < len(centers):
+        return False
+    positions = np.asarray(centers, dtype=float)
+    gaps = np.diff(positions)
+    if not np.isfinite(positions).all() or positions[0] < 0 or positions[-1] >= width or np.any(gaps < 1):
+        return False
+    return len(centers) < 3 or float(np.mean(gaps)) >= MIN_LANE_COVERAGE * (width / len(centers))
+
+
+def density_result_has_collapsed_lanes(result: dict) -> bool:
+    """Recognize old measurements whose first and last ROIs absorbed the edges."""
+    if result.get("lane_boundary_method") == "interband_minimum":
+        return False
+    for measurement in result.get("measurements", []):
+        widths = [lane.get("roi", {}).get("w", 0) for lane in measurement.get("lanes", [])]
+        if len(widths) >= 3 and all(widths):
+            if np.mean(widths[1:-1]) + 1 < MIN_LANE_COVERAGE * np.mean(widths):
+                return True
+    return False
 
 
 def wb_measurement_strips(panel_data: dict) -> list[dict]:
     """The same ordered, cropped sources for measurement and canvas review."""
     crops = panel_data.get('crops', [])
     if crops:
-        return [dict(strip_id=crop['crop_id'], protein_name=crop.get('protein', ''),
-                     image_path=crop.get('image_path') or panel_data.get('image_path'),
-                     crop_roi=dict(crop['roi']),
-                     adjustments=crop.get('adjustments', panel_data.get('adjustments', {}))) for crop in crops]
+        return [dict(strip_id=crop["crop_id"], protein_name=crop.get("protein", ""),
+                     image_path=crop.get("image_path") or panel_data.get("image_path"),
+                     crop_roi=crop["roi"],
+                     adjustments=crop.get("adjustments", panel_data.get("adjustments", {})),
+                     density_lane_edges=crop.get("density_lane_edges")) for crop in crops]
     strips = list(panel_data.get('band_strips', []))
     placed = panel_data.get('placed_strip_ids', [])
     if placed:
@@ -30,13 +60,50 @@ def wb_measurement_strips(panel_data: dict) -> list[dict]:
     return strips
 
 
+def _strip_geometry(strip: dict) -> dict:
+    adjustments = strip.get("adjustments", {})
+    return {key: adjustments.get(key, default) for key, default in
+            (("rotation", 0), ("flip_horizontal", False), ("flip_vertical", False))}
+
+
+def _lane_edge_context(panel_data: dict, strip: dict) -> dict:
+    annotations = panel_data.get("annotations", {})
+    return dict(crop_roi=strip.get("crop_roi", {}), geometry=_strip_geometry(strip),
+                lane_count=len(annotations.get("lane_labels", [])),
+                lane_anchors=annotations.get("lane_anchors", []),
+                lane_anchor_width=annotations.get("lane_anchor_width"))
+
+
+def _manual_lane_edges(panel_data: dict, strip: dict) -> list[int]:
+    saved = strip.get("density_lane_edges") or {}
+    return saved["edges"] if saved.get("context") == _lane_edge_context(panel_data, strip) else []
+
+
+def set_wb_density_lane_edges(panel_data: dict, strip_id: str, edges: list[int]) -> None:
+    from copy import deepcopy
+
+    strip = next(strip for strip in wb_measurement_strips(panel_data) if str(strip["strip_id"]) == strip_id)
+    crops = panel_data.get("crops", [])
+    id_key = "crop_id" if crops else "strip_id"
+    source = next(item for item in (crops or panel_data.get("band_strips", [])) if str(item[id_key]) == strip_id)
+    source["density_lane_edges"] = dict(edges=list(edges), context=deepcopy(_lane_edge_context(panel_data, strip)))
+
+
 def wb_measurement_inputs(panel_data: dict) -> dict:
     from copy import deepcopy
-    return deepcopy(dict(strips=[dict(strip_id=s['strip_id'], image_path=str(s.get('image_path', '')),
-        crop_roi=s.get('crop_roi', {}), protein_name=s.get('protein_name', ''),
-        geometry={k:s.get('adjustments', {}).get(k, 0 if k == 'rotation' else False)
-                  for k in ('rotation','flip_horizontal','flip_vertical')}) for s in wb_measurement_strips(panel_data)],
-        lanes={k:panel_data.get('annotations', {}).get(k) for k in ('lane_labels','lane_anchors','lane_anchor_width')}))
+
+    strips = []
+    for strip in wb_measurement_strips(panel_data):
+        entry = dict(strip_id=strip["strip_id"], image_path=str(strip.get("image_path", "")),
+                     crop_roi=strip.get("crop_roi", {}), protein_name=strip.get("protein_name", ""),
+                     geometry=_strip_geometry(strip))
+        manual = _manual_lane_edges(panel_data, strip)
+        if manual:
+            entry["density_lane_edges"] = manual
+        strips.append(entry)
+    annotations = panel_data.get("annotations", {})
+    return deepcopy(dict(strips=strips, lanes={key: annotations.get(key) for key in
+                    ("lane_labels", "lane_anchors", "lane_anchor_width")}))
 
 
 def qimage_to_gray_numpy(image: QImage) -> np.ndarray:
@@ -109,6 +176,35 @@ def local_edge_background(lane_roi: np.ndarray, edge_fraction: float = 0.1) -> f
     return float(np.mean(edge_pixels))
 
 
+def detect_strip_lane_centers(gray: np.ndarray, lane_count: int, polarity: str = "auto") -> list[float]:
+    """Find distinct bands of the requested count on a cropped WB strip."""
+    if not gray.size or lane_count < 1 or gray.shape[1] < 4 * lane_count:
+        return []
+    width = gray.shape[1]
+    pitch = width / lane_count
+    if polarity == "auto":
+        polarity = detect_polarity(gray)
+    projection = gray.mean(axis=0)
+    if polarity == "dark_on_light":
+        projection = -projection
+    profile = gaussian_filter1d(projection, max(1.0, 0.13 * pitch))
+    # Smooth over texture within a band and require peaks to be separated on the
+    # scale of a lane. Prominence allows weak bands beside strong ones.
+    peaks, _ = find_peaks(
+        profile,
+        distance=max(1.0, 0.55 * pitch),
+        prominence=max(0.18, 0.025 * float(np.ptp(profile))),
+        width=max(1.0, 0.16 * pitch),
+    )
+    centers = peaks.astype(float).tolist()
+    if len(centers) != lane_count or not lane_centers_fit_strip(centers, width):
+        return []
+    gaps = np.diff(peaks)
+    if gaps.size and np.max(gaps) > 1.65 * np.median(gaps):
+        return []
+    return centers
+
+
 def rolling_ball_background(gray: np.ndarray, radius: int = 50) -> np.ndarray:
     """Approximate rolling-ball background with a numpy box filter."""
     radius = max(1, int(radius))
@@ -150,6 +246,34 @@ def compute_lane_boundaries(lane_centers_x: list[float], strip_width: int) -> li
     return boundaries
 
 
+def _refine_lane_boundaries(pixels: np.ndarray, centers: list[float]) -> list[tuple[int, int]]:
+    width = pixels.shape[1]
+    bounds = compute_lane_boundaries(centers, width)
+    if len(bounds) < 2:
+        return bounds
+
+    pitch = float(np.median(np.diff(centers)))
+    profile = gaussian_filter1d(pixels.mean(axis=0), max(1.0, 0.055 * pitch))
+    low, high = np.percentile(profile, (10, 95))
+    contrast = max(0.2, 0.035 * (high - low))
+    valleys, _ = find_peaks(-profile, prominence=contrast)
+    nominal = [bounds[0][0]] + [right for _, right in bounds]
+    edges = nominal.copy()
+    for index in range(1, len(nominal) - 1):
+        edge = nominal[index]
+        # Keep each search window between its neighbors to preserve lane order.
+        lane_spacing = centers[index] - centers[index - 1]
+        radius = 0.46 * min(edge - nominal[index - 1], nominal[index + 1] - edge, lane_spacing, pitch)
+        candidates = valleys[np.abs(valleys - edge) <= radius]
+        if candidates.size:
+            # Prefer a nearby valley when several have nearly the same signal.
+            costs = profile[candidates] + (contrast / max(radius, 1)) * np.abs(candidates - edge)
+            best = int(candidates[np.argmin(costs)])
+            if profile[edge] - profile[best] > contrast:
+                edges[index] = best
+    return list(zip(edges, edges[1:]))
+
+
 def measure_densitometry(
     panel_data: dict,
     loading_control_strip_id: str,
@@ -168,6 +292,8 @@ def measure_densitometry(
     if not lane_labels:
         lane_count = len(lane_centers) if lane_centers else 1
         lane_labels = [f"Lane {index + 1}" for index in range(lane_count)]
+    if lane_centers and len(lane_centers) != len(lane_labels):
+        raise InvalidLaneGeometry("Lane anchor count does not match the labels.")
     measurements = []
     loading_measurement = None
     for strip in strips:
@@ -195,16 +321,17 @@ def measure_densitometry(
             effective_lane_centers = [center*pixels.shape[1]/float(anchor_width) for center in lane_centers]
         elif lane_centers and panel_data.get('crops'):
             effective_lane_centers = [center-float(strip['crop_roi'].get('x', 0)) for center in lane_centers]
-        boundaries = compute_lane_boundaries(effective_lane_centers, pixels.shape[1])
-        if len(boundaries) != len(lane_labels):
-            boundaries = compute_lane_boundaries(
-                [(index + 0.5) * pixels.shape[1] / max(len(lane_labels), 1) for index in range(len(lane_labels))],
-                pixels.shape[1],
-            )
+        if not lane_centers_fit_strip(effective_lane_centers, pixels.shape[1]):
+            raise InvalidLaneGeometry("Lane centers are outside the cropped strip or cover too little of it.")
+        manual = _manual_lane_edges(panel_data, strip)
+        if manual and len(manual) == len(lane_labels) + 1 and all(
+            0 <= left < right <= pixels.shape[1] for left, right in zip(manual, manual[1:])
+        ):
+            boundaries = list(zip(manual, manual[1:]))
+        else:
+            boundaries = _refine_lane_boundaries(pixels, effective_lane_centers)
         background_image = rolling_ball_background(pixels, rolling_ball_radius) if background_method == "rolling_ball" else None
         strip_qc_flags = []
-        if len(boundaries) != len(lane_labels):
-            strip_qc_flags.append("lane_count_mismatch")
 
         lanes = []
         for lane_index, (x0, x1) in enumerate(boundaries[: len(lane_labels)]):
@@ -292,6 +419,7 @@ def measure_densitometry(
         "background_method": background_method,
         "polarity_mode": polarity_mode,
         "measurement_basis": "raw_cropped",
+        "lane_boundary_method": "interband_minimum",
         "source_snapshot": wb_measurement_inputs(panel_data),
         "global_qc_flags": [],
         "measurements": measurements,

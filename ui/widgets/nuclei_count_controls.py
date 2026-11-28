@@ -152,7 +152,7 @@ class NucleiCountControls(QWidget):
             method=params.get('method',self.method.itemData(0))
             cyto=method in ('cellpose_cyto3','cellpose_cyto3_dapi_reviewed_v1')
             if method=='watershed':
-                defaults=dict(diameter_px=9,min_area_px=8,max_area_px=300)
+                defaults=dict(diameter_px=9,min_area_px=8,max_area_px=5000)
             else:
                 defaults=dict(diameter_px=25 if cyto else 17,min_area_px=50 if cyto else 8,max_area_px=2000)
             params={**defaults,'method':method,'cellpose_input':'tile_normalization' if cyto else 'raw',**params}

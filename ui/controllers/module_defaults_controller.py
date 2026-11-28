@@ -95,6 +95,9 @@ class ModuleDefaultsController(QObject):
                     image=w._active_brightfield_panel().active_image()
                     if image:image['myotube_method']=deck.controllers['myotube'].controls.method.currentData()
                 if module=='ihc':
+                    if w._active_ihc_panel().data.get('ihc_measurement_task') == 'transwell':
+                        w.data_panel.ihc_transwell.set_settings({})
+                        w._store_transwell_settings()
                     w.data_panel.set_ihc_overlay_opacity(w.data_panel.ihc_overlay_opacity())
                     w.update_ihc_detection_sensitivity()
             elif module=='wb':

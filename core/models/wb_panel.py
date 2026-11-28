@@ -46,7 +46,31 @@ class WesternBlotPanel(BasePanel):
             "compression": "unknown",
             "source_pixel_unit": "px",
         }
+        self.restore_source_strip()
         band_strips = list(self.data.get("band_strips", []))
+        crops = self.data.get("crops", [])
+        if crops:
+            full_source = str(self._default_source_path() or "")
+            cropped_paths = {str(crop.get("image_path") or full_source) for crop in crops}
+            sources = {str(item.get("image_path")): item for item in band_strips}
+            cropped_strips = []
+            for crop in crops:
+                path = str(crop.get("image_path") or full_source)
+                cropped_strips.append({
+                    **sources.get(path, {}),
+                    "strip_id": crop["crop_id"],
+                    "image_path": path,
+                    "original_source": crop.get("source_image") or Path(path).name,
+                    "protein_name": crop.get("protein", ""),
+                    "crop_roi": deepcopy(crop["roi"]),
+                    "adjustments": deepcopy(crop.get("adjustments", {})),
+                    "density_lane_edges": deepcopy(crop.get("density_lane_edges")),
+                })
+            band_strips = cropped_strips + [
+                strip for strip in band_strips if str(strip.get("image_path")) not in cropped_paths
+            ]
+            self.data["crops"] = []
+            self.data.pop("placed_strip_ids", None)
         next_strip_number = 1
         for existing in band_strips:
             digits = "".join(ch for ch in str(existing.get("strip_id", "")).split("_")[-1] if ch.isdigit())
@@ -69,6 +93,8 @@ class WesternBlotPanel(BasePanel):
             },
         }
         band_strips.append(strip)
+        if len(band_strips) > 1:
+            self.data["wb_independent_strips"] = True
         self.data.update(
             {
                 "raw_source": source.name,
@@ -121,6 +147,22 @@ class WesternBlotPanel(BasePanel):
         self.analysis["integrity_badge"] = self._build_integrity_badge()
         self.append_audit("import_wb_full_blot", source.name)
         return image_data
+
+    def restore_source_strip(self) -> None:
+        """Expose the raw source in staging for older projects without strip records."""
+        image_data = self.data.get("image_data", {})
+        path = self._default_source_path()
+        if self.data.get("band_strips") or not image_data or not path:
+            return
+        self.data["band_strips"] = [{
+            "strip_id": "strip_1",
+            "image_path": str(path),
+            "image_hash": image_data.get("original_hash", ""),
+            "original_source": image_data.get("original_source") or Path(path).name,
+            "protein_name": Path(image_data.get("original_source") or path).stem,
+            "crop_roi": {"x": 0, "y": 0, "w": image_data["width_px"], "h": image_data["height_px"]},
+            "adjustments": deepcopy(self.data.get("adjustments", {})),
+        }]
 
     def set_crop_roi(self, x: int, y: int, width: int, height: int, protein: str = "") -> dict:
         image_data = self.data.get("image_data", {})
@@ -241,6 +283,14 @@ class WesternBlotPanel(BasePanel):
             raise IndexError("Band strip index out of range.")
         removed = strips.pop(index)
         self.data["band_strips"] = self._renumber_band_strips(strips)
+        if not strips:
+            self.raw_source_path = None
+            for key in ("raw_source", "raw_hash", "raw_copy_path", "image_path", "image_data",
+                        "selected_strip_index", "wb_independent_strips", "crops", "annotations", "placed_strip_ids"):
+                self.data.pop(key, None)
+            self.data.setdefault("wb_layout", {})["bands"] = []
+        else:
+            self.data.setdefault("wb_independent_strips", True)
         self.data.setdefault("wb_layout", {})["enabled"] = False
         self.append_audit("delete_wb_band_strip", str(removed.get("strip_id", index)))
 
@@ -290,6 +340,7 @@ class WesternBlotPanel(BasePanel):
     ) -> dict:
         current = dict(self.data.get("annotations", {}))
         annotations = {
+            **current,
             "lane_labels": [label for label in lane_labels if label],
             "protein_labels": [label for label in protein_labels if label],
             "markers": [marker for marker in markers if marker],
@@ -466,7 +517,15 @@ class WesternBlotPanel(BasePanel):
             "lane_hierarchy": {},
             "group_gaps": [],
         }
-        self.data["band_strips"] = []
+        self.restore_source_strip()
+        for strip in self.data.get("band_strips", []):
+            size = QImageReader(str(strip.get("image_path", ""))).size()
+            if size.isValid():
+                strip["crop_roi"] = {"x": 0, "y": 0, "w": size.width(), "h": size.height()}
+            strip["adjustments"] = {
+                "brightness": 0, "contrast": 0, "rotation": 0.0,
+                "flip_horizontal": False, "flip_vertical": False,
+            }
         self.analysis["integrity_badge"] = self._build_integrity_badge()
         self.append_audit("reset_wb_to_original", "crops, annotations, layout and display adjustments cleared")
 
@@ -660,7 +719,7 @@ class WesternBlotPanel(BasePanel):
                         painter.drawLine(x_start, y_line, x_end, y_line)
                         painter.drawLine(x_start, y_line, x_start, y_line + 4)
                         painter.drawLine(x_end, y_line, x_end, y_line + 4)
-        if lane_count:
+        if lane_count and self.data.get("annotations", {}).get("show_lane_labels", True):
             for index, label in enumerate(lane_labels):
                 x = lane_positions[index]
                 painter.drawText(x - 24, 18, 48, 16, int(Qt.AlignmentFlag.AlignCenter), str(label))

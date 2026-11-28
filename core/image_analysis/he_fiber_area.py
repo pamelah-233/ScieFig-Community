@@ -234,7 +234,15 @@ def render_he_fiber_area_overlay(
     )
     boundaries = segmentation.find_boundaries(label_array, mode="thick")
     rendered[boundaries] = color_array
-    return np.ascontiguousarray(np.clip(np.rint(rendered), 0, 255).astype(np.uint8))
+    overlay = np.ascontiguousarray(np.clip(np.rint(rendered), 0, 255).astype(np.uint8))
+    if selected.any():
+        from core.plotting.object_overlay_labels import draw_raster_number
+
+        # The per-fiber area table enumerates the same regionprops order.
+        _, centroids = _areas_and_centroids(label_array)
+        for number, (y, x) in enumerate(centroids, 1):
+            draw_raster_number(overlay, number, (x, y))
+    return overlay
 
 
 def _prepare_approved_he_fiber_score(rgb: np.ndarray) -> tuple[np.ndarray, float]:

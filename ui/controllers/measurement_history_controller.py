@@ -86,7 +86,10 @@ class MeasurementHistoryController(QObject):
     def sync_visibility(self,module,step):
         stages={'qpcr':1,'wb':3,'ihc':1,'fluoro':2,'brightfield':2}
         for name,view in {**self.views,**self.fixed_views}.items():
-            view.setVisible(name==module and step==stages[name])
+            visible = name == module and step == stages[name]
+            if name == 'ihc':
+                visible = visible and self.window.data_panel.ihc_measure_task.currentData() == 'ihc'
+            view.setVisible(visible)
 
     def schedule(self,*_args):
         if not self._updating:self._timer.start(0)

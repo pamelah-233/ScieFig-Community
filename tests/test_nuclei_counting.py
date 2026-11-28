@@ -23,6 +23,28 @@ def test_dapi_count_uses_native_channel_and_separates_touching_nuclei():
     assert not count(np.zeros_like(image),stain='dapi')['nuclei']
 
 
+def test_dapi_watershed_keeps_one_mottled_large_nucleus_and_separate_small_nuclei():
+    count = nuclear_api()
+    y, x = np.mgrid[:160, :220]
+    angle = np.arctan2(y - 72, x - 61)
+    large_nucleus = np.hypot(x - 61, y - 72) < 28 + 2 * np.cos(angle * 9)
+    small_centers = [(145, 45), (182, 74), (164, 100)]
+    small_nuclei = np.zeros_like(large_nucleus)
+    for cx, cy in small_centers:
+        small_nuclei |= np.hypot(x - cx, y - cy) < 4
+    rng = np.random.default_rng(54)
+    foreground = large_nucleus * (2300 + 1400 * rng.normal(size=y.shape)) + small_nuclei * 3000
+    image = (100 + ndi.gaussian_filter(foreground, .5) + rng.normal(0, 30, y.shape)).clip(0).astype(np.uint16)
+
+    result = count(image, stain='dapi', diameter_px=9, min_area_px=8, max_area_px=5000)
+    rows = result['nuclei']
+    assert len(rows) == 4
+    assert sorted(row['area_px'] for row in rows)[-1] > 2000
+    assert all(8 <= row['area_px'] < 100 for row in rows if row['center_x_px'] > 100)
+    assert sorted((round(row['center_x_px']), round(row['center_y_px'])) for row in rows) == sorted([(61, 72), *small_centers])
+    assert set(np.unique(result['labels'])) - {0} == {row['object_id'] for row in rows}
+
+
 def test_he_separation_roi_and_cellpose_parameters(monkeypatch):
     count=nuclear_api()
     image=np.full((60,100,3),[240,150,185],np.uint8)

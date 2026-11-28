@@ -5,7 +5,7 @@ from PyQt6.QtCore import Qt, QRectF, QEvent, QAbstractTableModel, QModelIndex
 from PyQt6.QtGui import QColor, QPixmap, QPainter, QPen, QBrush, QPainterPath
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTabWidget, QTableView, QTableWidget, QTableWidgetItem, QHeaderView, QWidget, QSplitter, QComboBox, QPushButton
 from core.utils.i18n import tr
-from ui.widgets.fluoro_canvas import ImageCoordinateMapper
+from ui.widgets.fluoro_canvas import ImageCoordinateMapper, SEGMENTATION_CHANNEL_ROLE
 
 
 class SpatialOverview(QWidget):
@@ -272,6 +272,10 @@ def draw_spatial_overlay(canvas, result, mode, selected_id):
             outline(row.get('cell_contour_points_px'), '#9e9e9e', 'spatial_cell_boundary')
             outline(row.get('contour_points_px'), '#62b9ff', 'spatial_nuclear_boundary')
         else: outline(row.get('contour_points_px'), shade, 'spatial_phenotype')
+        number = canvas._object_number_overlay_item(mapper, row)
+        if number is not None:
+            number.setData(1, result['measurement_uuid'])
+            overlays.append(number)
     chosen = next((r for r in result['object_table'] if r['object_id'] == selected_id), None)
     if chosen is not None:
         scale = result['parameters'].get('pixel_size_xy') or (1., 1.)
@@ -309,6 +313,8 @@ def draw_spatial_overlay(canvas, result, mode, selected_id):
             path.addEllipse(QRectF(mapper.image_px_to_local_pos((x-rx,y-ry)), mapper.image_px_to_local_pos((x+rx,y+ry))))
         graphic = QGraphicsPathItem(path, item); pen = QPen(QColor('#ffffff'), 1.5, Qt.PenStyle.DashLine); pen.setCosmetic(True)
         graphic.setPen(pen); graphic.setZValue(515); graphic.setAcceptedMouseButtons(Qt.MouseButton.NoButton); overlays.append(graphic)
+    for graphic in overlays:
+        graphic.setData(SEGMENTATION_CHANNEL_ROLE, result.get('channel_index'))
     canvas._measurement_overlay_items = overlays; canvas._measurement_overlay_item = overlays[0] if overlays else None
     canvas.active_measurement_overlay_uuid = 'spatial:'+result['measurement_uuid']
     canvas.set_measurement_overlay_visible(True); canvas.measurement_overlay_changed.emit(bool(overlays))

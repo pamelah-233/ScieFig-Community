@@ -1001,6 +1001,7 @@ def test_count_results_accumulate_and_selection_restores_overlay(tmp_path, modif
     workspace.set_panel(panel)
     workspace.set_step(2)
     workspace.measure_mode_buttons["spot_count"].click()
+    workspace.count_algorithm_combo.setCurrentIndex(workspace.count_algorithm_combo.findData("traditional"))
 
     workspace._add_drawn_roi("sample_spot", {"x": 3, "y": 2, "w": 5, "h": 4, "source_channel_index": 0})
     first_uuid = panel.analysis["object_counts"][0]["count_uuid"]

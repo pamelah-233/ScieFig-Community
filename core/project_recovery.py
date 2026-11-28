@@ -123,20 +123,32 @@ def _maybe_pin(value: object, pin_dir_factory, extract_root: Path | None) -> str
     return str(destination)
 
 
-def _pin_mapping(mapping: dict[str, Any], pin_dir_factory, extract_root: Path | None) -> None:
+def _pin_mapping(
+    mapping: dict[str, Any],
+    pin_dir_factory,
+    extract_root: Path | None,
+    pinned_paths: dict[str, str | None] | None = None,
+) -> None:
     for key in _PATH_KEYS:
         if key not in mapping:
             continue
-        pinned = _maybe_pin(mapping.get(key), pin_dir_factory, extract_root)
+        value = mapping.get(key)
+        path_key = str(value or "")
+        if pinned_paths is not None and path_key in pinned_paths:
+            pinned = pinned_paths[path_key]
+        else:
+            pinned = _maybe_pin(value, pin_dir_factory, extract_root)
+            if pinned_paths is not None:
+                pinned_paths[path_key] = pinned
         if pinned is not None:
             mapping[key] = pinned
     for value in mapping.values():
         if isinstance(value, dict):
-            _pin_mapping(value, pin_dir_factory, extract_root)
+            _pin_mapping(value, pin_dir_factory, extract_root, pinned_paths)
         elif isinstance(value, list):
             for item in value:
                 if isinstance(item, dict):
-                    _pin_mapping(item, pin_dir_factory, extract_root)
+                    _pin_mapping(item, pin_dir_factory, extract_root, pinned_paths)
 
 
 def _live_fluorescence_array(panel: Any, image_uid: str) -> np.ndarray | None:
@@ -189,7 +201,9 @@ def _pin_panel_assets(panel: Any, pin_dir_factory, extract_root: Path | None) ->
     if pinned is not None:
         panel.raw_source_path = Path(pinned)
     if isinstance(panel.data, dict):
-        _pin_mapping(panel.data, pin_dir_factory, extract_root)
+        # WB measurement snapshots and their strips must retain the same image path.
+        pinned_paths = {} if str(panel.panel_type) == "western_blot" else None
+        _pin_mapping(panel.data, pin_dir_factory, extract_root, pinned_paths)
 
 
 def _dispose_owned_project(project: Project, pin_dir: tempfile.TemporaryDirectory | None) -> None:

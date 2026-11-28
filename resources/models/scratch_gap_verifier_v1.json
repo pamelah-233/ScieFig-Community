@@ -1,0 +1,20 @@
+{
+  "method": "scratch_pixel_forest_v2",
+  "role": "Verify the central region; preserve the primary model's accepted boundaries.",
+  "primary_model": "scratch_gap_forest_v1.npz",
+  "primary_metadata": "scratch_gap_forest_v1.json",
+  "verification_model": "scratch_gap_verifier_v1.npz",
+  "training_originals": 94,
+  "sample_pool": 368000,
+  "trees": 16,
+  "maximum_depth": 10,
+  "features": 12,
+  "per_tree_bootstrap": "60000 samples per class, with replacement",
+  "sampling_weights": {"stable_false_positive_cell": 8, "stable_false_negative_gap": 3, "other": 1},
+  "hard_negative_samples": 9666,
+  "hard_positive_samples": 6616,
+  "training_split": "Development originals and annotations only; audit masks excluded.",
+  "verification": "Sample at most2048 points in the half of the candidate furthest from its margins; withhold measurement if more than10% are classified as cells.",
+  "evaluation": "On the inspected160original+7synthetic regression corpus, negative errors fell from1/13 to0/13. Ten other original images and one narrow synthetic changed to uncertain. Not a blind generalization claim.",
+  "limitations": "Conservative preview. Some open, faint or invaded wounds are withheld; boundaries still require visual review."
+}

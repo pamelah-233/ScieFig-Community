@@ -244,7 +244,10 @@ def test_derived_measurements_preview_saved_objects_and_hide_stale_results(previ
     result = c.current_result()
     assert result is not None, c.controls.summary.text()
     ws = w.fluoro_workspace
-    assert len(ws.canvas._measurement_overlay_items) == (2 if task=='phenotype' else 3)
+    overlays = ws.canvas._measurement_overlay_items
+    assert sum(item.data(0) == 'fluoro_ai_object_overlay' for item in overlays) == (2 if task == 'phenotype' else 3)
+    numbers = sorted(item.data(2) for item in overlays if item.data(0) == 'measurement_object_number')
+    assert numbers == {'phenotype': [1, 2], 'count_ratio': [], 'fusion': [1, 1, 2]}[task]
     assert ws.ai_overlay_preview_button.isEnabled()
     ws.ai_original_preview_button.click();c.sync();QTest.qWait(40)
     assert not any(item.isVisible() for item in ws.canvas._measurement_overlay_items)

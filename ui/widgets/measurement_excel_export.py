@@ -9,6 +9,7 @@ from core.utils.i18n import bind_i18n, tr, trf
 from core.utils.recent_directory import recent_directory, remember_file_directory
 
 EXCEL_VALUE_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+EXCEL_NUMBER_FORMAT_ROLE = int(Qt.ItemDataRole.UserRole) + 2
 
 
 def _write_table(sheet, table: QTableWidget, numeric_columns: tuple[int, ...]) -> None:
@@ -41,7 +42,7 @@ def _write_table(sheet, table: QTableWidget, numeric_columns: tuple[int, ...]) -
             if isinstance(value, str):
                 cell.data_type = "s"
             elif isinstance(value, float):
-                cell.number_format = "0.############"
+                cell.number_format = item.data(EXCEL_NUMBER_FORMAT_ROLE) or "0.############"
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = sheet.dimensions
     sheet.row_dimensions[1].height = 32
