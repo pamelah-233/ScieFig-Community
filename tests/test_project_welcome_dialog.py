@@ -46,7 +46,10 @@ def test_welcome_is_shown_on_each_launch_without_opening_browser(qt_application,
     try:
         for _ in range(2):
             welcome.schedule_project_welcome(parent, Path(__file__).resolve().parents[1]/'resources')
-            QTest.qWait(280)
+            for _ in range(100):
+                if parent.project_welcome_dialog.isVisible():
+                    break
+                QTest.qWait(25)
             assert parent.project_welcome_dialog.isVisible()
             parent.project_welcome_dialog.reject()
         assert urls == []
