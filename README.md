@@ -37,6 +37,17 @@ The Mac package includes runtimes and offline models, with CPU or Apple GPU sele
 
 [Windows 1.2.5 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/windows-v1.2.5) · [macOS 1.2.5 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/macos-v1.2.5) · [1.2.4 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.4) · [使用说明 / Getting started](docs/GETTING_STARTED.md) · [历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases)
 
+## 1.2.6 更新 / What's new in 1.2.6
+
+- **Western blot**：可手动调整泳道定量边界，切换绝对灰度与归一化值，并导出 Excel 统计结果。 / Edit lane boundaries, switch between absolute and normalized values, and export statistics to Excel.
+- **实验测定 / Assays**：保留 IHC，新增 Transwell 计数及划痕宽度、面积测量。划痕边界可手动调整及导出。 / The workbench includes IHC, Transwell counting, and scratch width and area measurements with editable, exportable boundaries.
+- **表格分析 / Table analysis**：支持更多 qPCR 仪器结果表，并将明确分组的 CCK-8 吸光度数据直接汇总成图。 / Import more qPCR result layouts and plot grouped CCK-8 absorbance data.
+- **分割复核 / Segmentation review**：明场和荧光的叠加图标出结果表编号，支持按图像原始尺寸导出。DAPI 默认分割减少单个核内的重复切分。 / Brightfield and fluorescence overlays carry result-table IDs and export at native dimensions. DAPI segmentation reduces splitting within individual nuclei.
+
+![Transwell 检测标记与划痕测量边界 / Transwell markers and scratch boundaries on simulated images](docs/showcase/1.2.6/assays.png)
+
+![DAPI 分割复核 / DAPI segmentation comparison on simulated nuclei](docs/showcase/1.2.6/dapi.png)
+
 ## 1.2.4 更新 / What's new in 1.2.4
 
 - **ND2 导入修复 / ND2 import fix**：修复部分 ND2 导入后卡住或崩溃，Windows 安装包补齐旧版 ND2 所需的 JPEG 2000 解码器。 / Fixed freezes and crashes when opening some ND2 images; Windows installers now include the legacy JPEG 2000 decoder.
