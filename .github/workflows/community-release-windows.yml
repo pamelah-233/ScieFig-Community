@@ -2,7 +2,7 @@ name: Windows release
 
 on:
   push:
-    tags: ['community-v*']
+    tags: ['community-v1.2.2']
 
 permissions:
   contents: write
