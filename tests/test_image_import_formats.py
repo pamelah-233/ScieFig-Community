@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PIL import Image
 from PyQt6.QtCore import QMimeData, QUrl
-from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtGui import QColor
 import pytest
 
 from core.models import BrightfieldPanel, ExternalImagePanel, FluorescencePanel, IHCPanel, WesternBlotPanel
@@ -11,10 +12,8 @@ from ui.panels.placeholder_panel import dropped_file_paths
 from core.utils.image_formats import BRIGHTFIELD_IMAGE_SUFFIXES, COMPOSER_IMAGE_SUFFIXES, IHC_IMAGE_SUFFIXES, WB_IMAGE_SUFFIXES
 
 
-def _write_raster(path: Path) -> Path:
-    image = QImage(48, 32, QImage.Format.Format_RGB32)
-    image.fill(QColor("#33aaee"))
-    assert image.save(str(path))
+def _write_raster(path: Path, color: str = "#33aaee") -> Path:
+    Image.new("RGB", (48, 32), color).save(path)
     return path
 
 
@@ -108,10 +107,7 @@ def test_ihc_import_accepts_common_raster_formats(tmp_path, suffix: str) -> None
 
 @pytest.mark.parametrize("suffix", [".ome.tif", ".ome.tiff"])
 def test_ihc_import_accepts_ome_tiff_raster_names(tmp_path, suffix: str) -> None:
-    path = tmp_path / f"ihc{suffix}"
-    image = QImage(48, 32, QImage.Format.Format_RGB32)
-    image.fill(QColor("#8a4a1c"))
-    assert image.save(str(path), "TIFF")
+    path = _write_raster(tmp_path / f"ihc{suffix}", "#8a4a1c")
     panel = IHCPanel(panel_id=f"IHC{suffix}")
 
     record = panel.import_image(path, group="Tumor")
@@ -174,10 +170,7 @@ def test_brightfield_import_accepts_common_raster_formats(tmp_path, suffix: str)
 
 @pytest.mark.parametrize("suffix", [".ome.tif", ".ome.tiff"])
 def test_brightfield_import_accepts_ome_tiff_raster_names(tmp_path, suffix: str) -> None:
-    path = tmp_path / f"brightfield{suffix}"
-    image = QImage(48, 32, QImage.Format.Format_RGB32)
-    image.fill(QColor("#c64828"))
-    assert image.save(str(path), "TIFF")
+    path = _write_raster(tmp_path / f"brightfield{suffix}", "#c64828")
     panel = BrightfieldPanel(panel_id=f"Brightfield{suffix}")
 
     record = panel.import_image(path, group="Control", stain_type="Oil Red O")
