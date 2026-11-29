@@ -39,7 +39,7 @@ Name=ScieFig
 Exec=sciefig %f
 Icon=sciefig
 Terminal=false
-Categories=Science;Education;
+Categories=Science;
 MimeType=application/x-sciefig-project;
 EOF
 cat > "$package/usr/share/mime/packages/sciefig.xml" <<'EOF'

@@ -7,7 +7,7 @@ export DEBIAN_FRONTEND=noninteractive
 if ! apt-get update -qq; then
   case "$VERSION_ID" in
     24.10|25.04|25.10)
-      sed -i 's|http://\(archive\|security\).ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g' \
+      sed -Ei 's@https?://(archive|security)\.ubuntu\.com/ubuntu@http://old-releases.ubuntu.com/ubuntu@g' \
         /etc/apt/sources.list.d/ubuntu.sources
       apt-get -o Acquire::Check-Valid-Until=false update -qq
       ;;
