@@ -1,0 +1,100 @@
+name: Build and verify ScieFig 1.2.6 Ubuntu CPU candidate
+on:
+  push:
+    branches: [linux-cpu-1.2.6]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build environments and model weights
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 fonts-noto-core fonts-noto-cjk tesseract-ocr tesseract-ocr-eng
+          python -m venv .venv
+          python -m venv .venv-cellpose
+          .venv/bin/python -m pip install -r requirements.txt pyinstaller==6.22.3 pytest-timeout==2.4.0
+          .venv-cellpose/bin/python -m pip install -r packaging/requirements-cellpose-linux-cpu.txt
+          .venv-cellpose/bin/python -c 'import torch; assert torch.version.cuda is None, torch.__version__'
+          mkdir -p build/linux/models
+          curl -fL --retry 3 --max-time 180 https://huggingface.co/spaces/mouseland/cellpose/resolve/b97a37a6237a937c862ad6b6a0ab4ca7adf0925e/cyto3 -o build/linux/models/cyto3
+          curl -fL --retry 3 --max-time 180 https://raw.githubusercontent.com/kevinjohncutler/omnipose-models/7730bdbf94d2e92d6f73b929c35d8870015eb682/nucleitorch_0 -o build/linux/models/nucleitorch_0
+          test "$(stat -c %s build/linux/models/cyto3)" = 26566255
+          test "$(stat -c %s build/linux/models/nucleitorch_0)" = 26563614
+      - name: Run workflow regressions
+        run: |
+          set -euo pipefail
+          for test_file in test_experiment_workspaces test_wb_phase4 test_qpcr_phase2 test_io_engine test_image_import_formats test_project_recovery_ui test_confirmed_usability_fixes test_canvas_foundation test_canvas_finish test_multiplex_spatial test_measurement_main_preview; do
+            .venv/bin/python -m pytest -q --timeout=120 --timeout-method=thread -p no:cacheprovider "tests/$test_file.py"
+          done
+          .venv/bin/python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from PyQt6.QtGui import QFont, QGuiApplication, QImage, QPainter
+          from ui.local_style_extraction.local_ocr import ocr_words
+          app = QGuiApplication([])
+          image = QImage(700, 120, QImage.Format.Format_RGB32)
+          image.fill(0xffffffff)
+          painter = QPainter(image)
+          painter.setFont(QFont('Noto Sans', 36))
+          painter.drawText(24, 75, 'ScieFig control')
+          painter.end()
+          with TemporaryDirectory() as tmp:
+              path = Path(tmp)/'figure.png'
+              assert image.save(str(path))
+              result = ocr_words(path)
+              assert result['ok'] and any('control' in row.get('text', '').lower() for row in result['words']), result
+          PY
+      - name: Compare real modern and legacy ND2 pixels
+        run: |
+          .venv/bin/python - <<'PY'
+          import subprocess
+          from pathlib import Path
+
+          import imagecodecs
+          import nd2
+          import numpy as np
+          from core.image_analysis.io_engine import read_image
+
+          assert imagecodecs.JPEG2K.available
+          folder = Path('build/linux/nd2')
+          folder.mkdir(parents=True, exist_ok=True)
+          for name, size in {'dims_c2y32x32.nd2': 331776, 'aryeh_b16_14_12.nd2': 24671709}.items():
+              sample = folder / name
+              subprocess.run(['curl', '-fL', '--retry', '3', '--max-time', '120',
+                  f'https://github.com/tlambert03/nd2/releases/download/test-data/{name}',
+                  '-o', str(sample)], check=True)
+              assert sample.stat().st_size == size
+              with nd2.ND2File(sample) as source:
+                  expected = source.read_frame(0).copy()
+              actual = read_image(sample).analysis_data
+              assert actual.dtype == expected.dtype
+              np.testing.assert_array_equal(actual, expected)
+              print(name, actual.shape, actual.dtype, flush=True)
+          PY
+      - name: Package amd64 CPU application
+        run: bash packaging/build_linux_cpu.sh
+      - name: Install and exercise the same package on Ubuntu 24.04 and newer editions
+        run: |
+          set -euo pipefail
+          for version in 24.04 24.10 25.04 25.10 26.04 26.10; do
+            docker run --rm --platform linux/amd64 \
+              -v "$PWD/artifacts/linux:/artifacts:ro" \
+              -v "$PWD/packaging/verify_linux_cpu.sh:/verify.sh:ro" \
+              "ubuntu:$version" bash /verify.sh /artifacts/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScieFig-1.2.6-Ubuntu-amd64-CPU
+          path: artifacts/linux/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb
+          if-no-files-found: error
+          compression-level: 0

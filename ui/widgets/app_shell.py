@@ -22,11 +22,11 @@ from PyQt6.QtWidgets import (
 from core.utils.i18n import tr
 
 
-DEFAULT_RAIL_WIDTH = 68 if sys.platform in {'darwin', 'win32'} else 76
+DEFAULT_RAIL_WIDTH = 68 if sys.platform in {'darwin', 'win32', 'linux'} else 76
 MIN_RAIL_WIDTH = DEFAULT_RAIL_WIDTH
 MAX_RAIL_WIDTH = 220
 MIN_RIGHT_WIDTH = 240
-DEFAULT_RIGHT_WIDTH = 300 if sys.platform in {'darwin', 'win32'} else 360
+DEFAULT_RIGHT_WIDTH = 300 if sys.platform in {'darwin', 'win32', 'linux'} else 360
 MAX_RIGHT_WIDTH = 640
 
 
@@ -81,7 +81,7 @@ class V9AppShell(QWidget):
         layout.addWidget(self._build_toolbar(actions, preset_names, on_preset_changed))
         layout.addWidget(self._build_body(module_selector, stage_widget, right_widget), 1)
         self._sync_control_visibility()
-        if sys.platform in {'darwin', 'win32'}:
+        if sys.platform in {'darwin', 'win32', 'linux'}:
             from ui.widgets.studio_icons import set_studio_icon
             self.rail_panel.layout().removeWidget(self.rail_hide_button)
             self.global_toolbar.layout().insertWidget(0, self.rail_hide_button)
@@ -124,7 +124,7 @@ class V9AppShell(QWidget):
         toolbar = QFrame()
         self.global_toolbar = toolbar
         toolbar.setObjectName("V9GlobalToolbar")
-        toolbar.setFixedHeight(42 if sys.platform in {'darwin', 'win32'} else 38)
+        toolbar.setFixedHeight(42 if sys.platform in {'darwin', 'win32', 'linux'} else 38)
         layout = QHBoxLayout(toolbar)
         layout.setContentsMargins(10, 4, 10, 4)
         layout.setSpacing(6)
@@ -140,24 +140,25 @@ class V9AppShell(QWidget):
             self._action_buttons[action_name] = button
             layout.addWidget(button)
 
-        layout.addStretch(0 if sys.platform in {'darwin', 'win32'} else 1)
+        layout.addStretch(0 if sys.platform in {'darwin', 'win32', 'linux'} else 1)
 
         self.toolbar_hint = QLabel(tr("v9_toolbar_hint"))
         self.toolbar_hint.setObjectName("V9ToolbarHint")
         self.toolbar_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.toolbar_hint.setSizePolicy(QSizePolicy.Policy.Ignored if sys.platform in {'darwin', 'win32'} else QSizePolicy.Policy.Expanding,
+        self.toolbar_hint.setSizePolicy(QSizePolicy.Policy.Ignored if sys.platform in {'darwin', 'win32', 'linux'} else QSizePolicy.Policy.Expanding,
                                         QSizePolicy.Policy.Preferred)
         layout.addWidget(self.toolbar_hint, 2)
 
-        layout.addStretch(0 if sys.platform in {'darwin', 'win32'} else 1)
+        layout.addStretch(0 if sys.platform in {'darwin', 'win32', 'linux'} else 1)
 
-        if sys.platform in {'darwin', 'win32'}:
+        if sys.platform in {'darwin', 'win32', 'linux'}:
             from core.image_analysis.cellpose_backend import cellpose_device_preference
             from ui.controllers.model_device_controller import ModelDeviceController
             self.cellpose_device_combo = QComboBox()
             self.cellpose_device_combo.setObjectName('V9CellposeDeviceCombo')
             self.cellpose_device_combo.addItem(tr('cellpose_device_cpu'), 'cpu')
-            self.cellpose_device_combo.addItem(tr('cellpose_device_gpu'), 'mps' if sys.platform == 'darwin' else 'cuda')
+            if sys.platform != 'linux':
+                self.cellpose_device_combo.addItem(tr('cellpose_device_gpu'), 'mps' if sys.platform == 'darwin' else 'cuda')
             self.cellpose_device_combo.setCurrentIndex(self.cellpose_device_combo.findData(cellpose_device_preference()))
             self.cellpose_device_combo.setFixedWidth(206)
             self.cellpose_device_combo.setToolTip(tr('cellpose_device_hint'))
@@ -189,7 +190,7 @@ class V9AppShell(QWidget):
     def _action_button(self, label: str, object_name: str, action: Callable[[], None] | None) -> QPushButton:
         button = QPushButton(label)
         button.setObjectName(object_name)
-        if sys.platform in {'darwin', 'win32'}:
+        if sys.platform in {'darwin', 'win32', 'linux'}:
             from ui.widgets.studio_icons import set_studio_icon
             icons = {'V9NewButton': 'new', 'V9OpenButton': 'open', 'V9SaveButton': 'save',
                      'V9SaveAsButton': 'save_as', 'V9ExportButton': 'export'}
@@ -200,7 +201,7 @@ class V9AppShell(QWidget):
         return button
 
     def _update_toolbar_density(self) -> None:
-        if sys.platform not in {'darwin', 'win32'} or not hasattr(self, '_toolbar_compact'):
+        if sys.platform not in {'darwin', 'win32', 'linux'} or not hasattr(self, '_toolbar_compact'):
             return
         layout = self.global_toolbar.layout()
         margins = layout.contentsMargins()
@@ -321,9 +322,9 @@ class V9AppShell(QWidget):
         self.right_layout.setSpacing(0)
         header = QFrame()
         header.setObjectName("V9RightPanelHeader")
-        header.setFixedHeight(34 if sys.platform in {'darwin', 'win32'} else 44)
+        header.setFixedHeight(34 if sys.platform in {'darwin', 'win32', 'linux'} else 44)
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(10, 4 if sys.platform in {'darwin', 'win32'} else 8, 10, 4 if sys.platform in {'darwin', 'win32'} else 8)
+        header_layout.setContentsMargins(10, 4 if sys.platform in {'darwin', 'win32', 'linux'} else 8, 10, 4 if sys.platform in {'darwin', 'win32', 'linux'} else 8)
         header_layout.setSpacing(8)
         self.right_panel_title = QLabel(tr("style_inspector"))
         self.right_panel_title.setObjectName("V9RightPanelTitle")
@@ -332,7 +333,7 @@ class V9AppShell(QWidget):
         self.right_hide_button = hide_button
         hide_button.setObjectName("V9RightPanelHideButton")
         hide_button.setToolTip(tr("v9_hide_workflow"))
-        hide_button.setFixedSize(QSize(26, 26) if sys.platform in {'darwin', 'win32'} else QSize(32, 32))
+        hide_button.setFixedSize(QSize(26, 26) if sys.platform in {'darwin', 'win32', 'linux'} else QSize(32, 32))
         hide_button.clicked.connect(self.collapse_right_panel)
         header_layout.addWidget(hide_button)
         self.right_layout.addWidget(header)
@@ -371,7 +372,7 @@ class V9AppShell(QWidget):
         self.workflow_row_layout.setContentsMargins(0,0,0,0)
         self.workflow_row_layout.setSpacing(6)
         self.workflow_row_layout.addWidget(widget)
-        if sys.platform in {'darwin', 'win32'}:
+        if sys.platform in {'darwin', 'win32', 'linux'}:
             divider = QFrame()
             divider.setObjectName('WorkflowToolbarDivider')
             divider.setFixedSize(1, 18)
@@ -426,7 +427,7 @@ class V9AppShell(QWidget):
         self.stage_title_label.setVisible(not active)
         self.stage_tools_container.setVisible(not active)
         self._layout_workflow_row()
-        if sys.platform in {'darwin', 'win32'}:self._update_toolbar_density()
+        if sys.platform in {'darwin', 'win32', 'linux'}:self._update_toolbar_density()
 
     def _layout_workflow_row(self):
         if not getattr(self,'_workflow_control_origin',None) or self._workflow_controls_in_toolbar:return
@@ -441,7 +442,7 @@ class V9AppShell(QWidget):
             self.workflow_divider.setVisible(not wrapped)
         direction=QBoxLayout.Direction.TopToBottom if wrapped else QBoxLayout.Direction.LeftToRight
         if self.workflow_row_layout.direction()!=direction:self.workflow_row_layout.setDirection(direction)
-        base_height = 42 if sys.platform in {'darwin', 'win32'} else 38
+        base_height = 42 if sys.platform in {'darwin', 'win32', 'linux'} else 38
         height=max(base_height,self._workflow_navigation.height()+max(controls.sizeHint().height(), controls.minimumSizeHint().height())+self.workflow_row_layout.spacing()+6) if wrapped else base_height
         if self.stagebar.height()!=height:self.stagebar.setFixedHeight(height)
 
@@ -509,7 +510,7 @@ class V9AppShell(QWidget):
         self.rail_hide_button.setToolTip(tr("v9_hide_navigation"))
         self.rail_reopen_button.setToolTip(tr("v9_show_navigation"))
         self.right_show_button.setToolTip(tr("v9_show_workflow"))
-        if sys.platform in {'darwin', 'win32'}:
+        if sys.platform in {'darwin', 'win32', 'linux'}:
             self.right_hide_button.setToolTip(tr('v9_hide_workflow'))
             for button in (self.rail_hide_button, self.rail_reopen_button, self.right_hide_button, self.right_show_button):
                 button.setAccessibleName(button.toolTip())
@@ -682,7 +683,7 @@ class V9AppShell(QWidget):
             self._apply_splitter_sizes()
 
     def _sync_control_visibility(self) -> None:
-        if sys.platform in {'darwin', 'win32'}:
+        if sys.platform in {'darwin', 'win32', 'linux'}:
             self.rail_hide_button.setVisible(not self._rail_collapsed)
             self.right_hide_button.setVisible(not self._right_collapsed and self._right_panel_available)
         self.rail_reopen_button.setVisible(self._rail_collapsed)

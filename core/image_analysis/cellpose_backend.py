@@ -15,6 +15,8 @@ _analysis_device = ContextVar('sciefig_analysis_device', default=None)
 
 
 def cellpose_device_preference():
+    if sys.platform == 'linux':
+        return 'cpu'
     selected = _analysis_device.get()
     if selected is not None:
         return selected
@@ -24,6 +26,8 @@ def cellpose_device_preference():
 
 
 def set_cellpose_device_preference(device):
+    if sys.platform == 'linux' and device != 'cpu':
+        raise ValueError('The Linux build supports CPU inference.')
     if device not in {'cpu', 'mps' if sys.platform == 'darwin' else 'cuda'}:
         raise ValueError('Choose CPU or the platform GPU (MPS on macOS, CUDA on Windows).')
     from PyQt6.QtCore import QSettings

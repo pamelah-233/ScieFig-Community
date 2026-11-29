@@ -37,8 +37,12 @@ def tesseract_status() -> dict[str, Any]:
         available = importlib.util.find_spec("Vision") is not None
         return {"ok": available, "exe": "macOS Vision", "tessdata": "", "eng": "",
                 "exe_exists": available, "eng_exists": available, "method": "macos_vision"}
-    exe = TESS_EXE
-    tessdata = TESSDATA
+    if sys.platform == 'linux':
+        exe = Path('/usr/bin/tesseract')
+        tessdata = Path('/usr/share/tesseract-ocr/5/tessdata')
+    else:
+        exe = TESS_EXE
+        tessdata = TESSDATA
     eng = tessdata / "eng.traineddata"
     ok = exe.is_file() and eng.is_file()
     return {
@@ -98,6 +102,14 @@ def ocr_words(path: str | Path, rgb=None) -> dict[str, Any]:
         "--tessdata-dir",
         st["tessdata"],
     ]
+    env = {**os.environ, 'TESSDATA_PREFIX': st['tessdata']}
+    if sys.platform == 'linux':
+        # System Tesseract must use system libraries when launched by PyInstaller.
+        inherited = env.pop('LD_LIBRARY_PATH_ORIG', None)
+        if inherited is None:
+            env.pop('LD_LIBRARY_PATH', None)
+        else:
+            env['LD_LIBRARY_PATH'] = inherited
     try:
         proc = subprocess.run(
             cmd,
@@ -106,8 +118,8 @@ def ocr_words(path: str | Path, rgb=None) -> dict[str, Any]:
             encoding="utf-8",
             errors="replace",
             timeout=OCR_TIMEOUT_SEC,
-            cwd=str(TESS_DIR),
-            env={**os.environ, "TESSDATA_PREFIX": st["tessdata"]},
+            cwd=str(Path(st["exe"]).parent),
+            env=env,
             check=False,
             **tesseract_run_kwargs(),
         )

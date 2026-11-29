@@ -19,7 +19,7 @@ def load_qss(resources_dir: Path) -> str:
     QDir.setSearchPaths('sciefigSpin', [str(resources_dir / 'icons')])
     qss_path = resources_dir / "sciefig.qss"
     stylesheet = qss_path.read_text(encoding="utf-8")
-    if sys.platform in {'darwin', 'win32'}:
+    if sys.platform in {'darwin', 'win32', 'linux'}:
         from ui.platform_support import macos_theme_stylesheet
         stylesheet = macos_theme_stylesheet(stylesheet)
         stylesheet += "\n" + (resources_dir / "macos.qss").read_text(encoding="utf-8")
@@ -29,6 +29,13 @@ def load_qss(resources_dir: Path) -> str:
                                             '"Segoe UI", "Microsoft YaHei UI"')
             stylesheet = stylesheet.replace('".AppleSystemUIFont", "PingFang SC", "Segoe UI", "Microsoft YaHei UI"',
                                             '"Segoe UI", "Microsoft YaHei UI"')
+        elif sys.platform == 'linux':
+            stylesheet = stylesheet.replace(
+                '".AppleSystemUIFont", "Helvetica Neue", "PingFang SC", "Segoe UI", "Microsoft YaHei UI"',
+                '"Noto Sans", "Noto Sans CJK SC"')
+            stylesheet = stylesheet.replace(
+                '".AppleSystemUIFont", "PingFang SC", "Segoe UI", "Microsoft YaHei UI"',
+                '"Noto Sans", "Noto Sans CJK SC"')
     return stylesheet
 
 

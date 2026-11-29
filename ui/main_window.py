@@ -455,7 +455,7 @@ class MainWindow(QMainWindow):
             for button in root.findChildren(QPushButton)
         }
         for button in buttons:
-            if sys.platform in {'darwin', 'win32'} and button in getattr(getattr(self, 'v9_shell', None), '_action_buttons', {}).values():
+            if sys.platform in {'darwin', 'win32', 'linux'} and button in getattr(getattr(self, 'v9_shell', None), '_action_buttons', {}).values():
                 continue  # The responsive toolbar owns its button widths and tooltips.
             if button.minimumWidth():
                 button.setMinimumWidth(0)
@@ -2064,7 +2064,7 @@ class MainWindow(QMainWindow):
             button.setToolTip(tr("export_stylelab_empty"))
             return
         button.setEnabled(True)
-        button.setToolTip(tr('export') if sys.platform in {'darwin', 'win32'} else '')
+        button.setToolTip(tr('export') if sys.platform in {'darwin', 'win32', 'linux'} else '')
 
     def _chart_kind_layout_context(self) -> dict[str, Any] | None:
         """Return the one selected chart target for the contextual selector."""

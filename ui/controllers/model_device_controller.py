@@ -133,12 +133,13 @@ class ModelDeviceController(QObject):
                'unchecked': 'model_device_unchecked'}.get(self.state,
                    'model_device_cpu_ready' if device == 'cpu' else 'model_device_gpu_ready')
         with QSignalBlocker(self.combo):
-            for index, label in enumerate(('cellpose_device_cpu', 'cellpose_device_gpu')):
+            for index in range(self.combo.count()):
+                label = 'cellpose_device_cpu' if self.combo.itemData(index) == 'cpu' else 'cellpose_device_gpu'
                 text = tr(label)
                 if self.combo.itemData(index) == device:
                     text += ' · '+tr(key)
                 self.combo.setItemText(index, text)
-        hint = tr('cellpose_device_hint')+'\n'+tr(key)
+        hint = tr('cellpose_device_cpu' if sys.platform == 'linux' else 'cellpose_device_hint')+'\n'+tr(key)
         if self.error:
             hint += '\n'+self.error
         self.combo.setToolTip(hint)

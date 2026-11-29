@@ -78,7 +78,7 @@ def configure_application(app):
     os.environ['QT_IMAGEIO_MAXALLOC'] = '0'
     QImageReader.setAllocationLimit(0)
     Image.MAX_IMAGE_PIXELS = None
-    if sys.platform not in {'darwin', 'win32'}:
+    if sys.platform not in {'darwin', 'win32', 'linux'}:
         return
     if not hasattr(app, '_mac_scroll_presentation'):
         app._mac_scroll_presentation = _MacScrollPresentation(app)
@@ -106,7 +106,7 @@ def configure_application(app):
 
 
 def configure_window(window):
-    if sys.platform not in {'darwin', 'win32'}:
+    if sys.platform not in {'darwin', 'win32', 'linux'}:
         return
     if sys.platform == 'darwin':
         window.menuBar().setNativeMenuBar(True)
