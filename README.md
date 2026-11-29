@@ -5,7 +5,7 @@ Scientific data and image analysis, plotting and figure assembly.
 
 ## 下载 / Download
 
-### Windows 1.2.5
+### Windows 1.2.6
 
 > [!IMPORTANT]
 > **Windows 11 智能应用控制 / Smart App Control**
@@ -18,24 +18,24 @@ Scientific data and image analysis, plotting and figure assembly.
 
 | 安装包 / Installer | 下载 / Download |
 | --- | --- |
-| 完整离线包，包含 CPU / NVIDIA GPU 运行库 / Full offline package | [Windows 完整安装包](https://github.com/pamelah-233/ScieFig-Community/releases/download/windows-v1.2.5/ScieFig_1.2.5_Windows_Setup.exe) |
-| CPU 基础包 / CPU package | [Windows CPU 安装包](https://github.com/pamelah-233/ScieFig-Community/releases/download/windows-v1.2.5/ScieFig_1.2.5_Windows_CPU_Setup.exe) |
-| 纯英文 CPU 包 / English-only CPU package | [Windows English CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/windows-v1.2.5/ScieFig_1.2.5_Windows_English_CPU_Setup.exe) |
+| 完整离线包，包含 CPU / NVIDIA GPU 运行库 / Full offline package | [Windows 完整安装包](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_Setup.exe) |
+| CPU 基础包 / CPU package | [Windows CPU 安装包](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_CPU_Setup.exe) |
+| 纯英文 CPU 包 / English-only CPU package | [Windows English CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_English_CPU_Setup.exe) |
 | NVIDIA GPU 补充包 / GPU component | [现有 GPU 补充包 / Existing GPU component](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.2/ScieFig_GPU_cellpose3_torch212_win64_v1.zip) |
 
 CPU 基础包和纯英文 CPU 包可加装上方 NVIDIA GPU 补充包。<br>
 The CPU and English CPU packages support the existing NVIDIA GPU component.
 
-### macOS 1.2.5
+### macOS 1.2.6
 
-**[macOS DMG · Apple Silicon](https://github.com/pamelah-233/ScieFig-Community/releases/download/macos-v1.2.5/ScieFig_1.2.5_macOS_arm64.dmg)**
+**[macOS DMG · Apple Silicon](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_macOS_arm64.dmg)**
 
 Mac 安装包包含运行库与离线模型，可在界面选择 CPU 或 Apple GPU。<br>
 The Mac package includes runtimes and offline models, with CPU or Apple GPU selection.
 
-打包源码 / Build source: [Windows 1.2.5](https://github.com/pamelah-233/ScieFig-Community/tree/2812ca241b7ae94f0c5b2e520123a450e372504e) · [macOS 1.2.5](https://github.com/pamelah-233/ScieFig-Community/tree/a6cb1256b42fa23e8c5597c6d987a53abde56204)。源码快照中的旧下载链接仅作历史记录，请使用上方安装包链接。 / Use the installer links above; source snapshots can contain historical download links.
+打包源码 / Build source: [Windows 1.2.6](https://github.com/pamelah-233/ScieFig-Community/tree/c5df4b9a8510438c8ef18e14e52392cdd16c858c) · [macOS 1.2.6](https://github.com/pamelah-233/ScieFig-Community/tree/44883d565800950cb9379d62b972e7e6fbbb61f0)。源码快照中的旧下载链接仅作历史记录，请使用上方安装包链接。 / Use the installer links above; source snapshots can contain historical download links.
 
-[Windows 1.2.5 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/windows-v1.2.5) · [macOS 1.2.5 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/macos-v1.2.5) · [1.2.4 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.4) · [使用说明 / Getting started](docs/GETTING_STARTED.md) · [历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases)
+[1.2.6 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.6) · [Windows 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/windows-v1.2.5) · [macOS 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/macos-v1.2.5) · [1.2.4 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.4) · [使用说明 / Getting started](docs/GETTING_STARTED.md) · [历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases)
 
 ## 1.2.6 更新 / What's new in 1.2.6
 
