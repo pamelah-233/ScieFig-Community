@@ -21,7 +21,7 @@ desktop-file-validate /usr/share/applications/com.sciefig.desktop.desktop
 test -s /opt/sciefig/_internal/resources/models/scratch_gap_forest_v1.npz
 test -s /opt/sciefig/_internal/resources/models/scratch_gap_verifier_v1.npz
 qt_dir=/opt/sciefig/_internal/PyQt6/Qt6
-qt_dependencies=$(LD_LIBRARY_PATH="$qt_dir/lib:/opt/sciefig/_internal" ldd "$qt_dir/plugins/platforms/libqxcb.so")
+qt_dependencies=$(LD_LIBRARY_PATH="$qt_dir/lib:/opt/sciefig/_internal" ldd "$qt_dir/plugins/platforms/libqxcb.so" "$qt_dir/plugins/imageformats/libqtiff.so")
 if grep -q 'not found' <<< "$qt_dependencies"; then
   printf '%s\n' "$qt_dependencies"
   exit 1

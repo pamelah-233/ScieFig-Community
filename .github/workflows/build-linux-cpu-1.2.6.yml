@@ -19,13 +19,18 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 fonts-noto-core fonts-noto-cjk tesseract-ocr tesseract-ocr-eng
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 fonts-noto-core fonts-noto-cjk tesseract-ocr tesseract-ocr-eng libdeflate0 libjbig0 libjpeg-turbo8 liblzma5 libwebp7 libzstd1 zlib1g
           python -m venv .venv
           python -m venv .venv-cellpose
           .venv/bin/python -m pip install -r requirements.txt pyinstaller==6.22.3 pytest-timeout==2.4.0
           .venv-cellpose/bin/python -m pip install -r packaging/requirements-cellpose-linux-cpu.txt
           .venv-cellpose/bin/python -c 'import torch; assert torch.version.cuda is None, torch.__version__'
           mkdir -p build/linux/models
+          # Qt's bundled TIFF plugin needs ABI 5, which Noble no longer provides.
+          curl -fL --retry 3 --max-time 120 https://archive.ubuntu.com/ubuntu/pool/main/t/tiff/libtiff5_4.3.0-6ubuntu0.14_amd64.deb -o build/linux/qt-libtiff5.deb
+          dpkg-deb -x build/linux/qt-libtiff5.deb build/linux/qt-libtiff5
+          qt_lib=$(.venv/bin/python -c 'from PyQt6.QtCore import QLibraryInfo as Q; print(Q.path(Q.LibraryPath.LibrariesPath))')
+          install -m644 build/linux/qt-libtiff5/usr/lib/x86_64-linux-gnu/libtiff.so.5 "$qt_lib/libtiff.so.5"
           curl -fL --retry 3 --max-time 180 https://huggingface.co/spaces/mouseland/cellpose/resolve/b97a37a6237a937c862ad6b6a0ab4ca7adf0925e/cyto3 -o build/linux/models/cyto3
           curl -fL --retry 3 --max-time 180 https://raw.githubusercontent.com/kevinjohncutler/omnipose-models/7730bdbf94d2e92d6f73b929c35d8870015eb682/nucleitorch_0 -o build/linux/models/nucleitorch_0
           test "$(stat -c %s build/linux/models/cyto3)" = 26566255
@@ -49,6 +54,8 @@ jobs:
           painter.drawText(24, 75, 'ScieFig control')
           painter.end()
           with TemporaryDirectory() as tmp:
+              tiff = Path(tmp)/'figure.tif'
+              assert image.save(str(tiff)) and not QImage(str(tiff)).isNull()
               path = Path(tmp)/'figure.png'
               assert image.save(str(path))
               result = ocr_words(path)

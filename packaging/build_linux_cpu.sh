@@ -56,7 +56,7 @@ Package: sciefig
 Version: $version
 Architecture: amd64
 Maintainer: ScieFig contributors <pamelah-233@users.noreply.github.com>
-Depends: libegl1, libgl1, libglib2.0-0t64 | libglib2.0-0, libdbus-1-3, libfontconfig1, libfreetype6, libxcb1, libxcb-cursor0, libxcb-glx0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxcb-xkb1, libxkbcommon-x11-0, libxkbcommon0, libx11-xcb1, libxext6, libxrender1, libsm6, libice6, fontconfig, fonts-noto-core, fonts-noto-cjk, tesseract-ocr, tesseract-ocr-eng, shared-mime-info
+Depends: libegl1, libgl1, libglib2.0-0t64 | libglib2.0-0, libdbus-1-3, libfontconfig1, libfreetype6, libxcb1, libxcb-cursor0, libxcb-glx0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxcb-xkb1, libxkbcommon-x11-0, libxkbcommon0, libx11-xcb1, libxext6, libxrender1, libsm6, libice6, fontconfig, fonts-noto-core, fonts-noto-cjk, tesseract-ocr, tesseract-ocr-eng, libdeflate0, libjbig0, libjpeg-turbo8 | libjpeg8, liblzma5, libwebp7, libzstd1, zlib1g, shared-mime-info
 Section: science
 Priority: optional
 Description: ScieFig scientific figure and assay workstation (CPU)
