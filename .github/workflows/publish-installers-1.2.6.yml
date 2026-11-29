@@ -1,11 +1,13 @@
-name: Publish verified ScieFig 1.2.6 installers
+name: Stage macOS installer in ScieFig 1.2.6 draft
 on:
   push:
     branches: [publish-installers-1.2.6]
 permissions:
   actions: read
   contents: write
-concurrency: sciefig-release-assets-1.2.6
+concurrency:
+  group: sciefig-release-assets-1.2.6
+  cancel-in-progress: true
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -44,7 +46,8 @@ jobs:
             and (([.assets[] | select(.name != $name) | .id] | sort) == ([$before[0].assets[] | select(.name != $name) | .id] | sort))
             and any(.assets[]; .name == $name and .size == $size and .state == "uploaded")
           ' verified.json >/dev/null
-          if jq -e .draft verified.json >/dev/null; then
-            gh release edit "$TAG" --repo "$repo" --draft=false --latest
+          if ! jq -e .draft verified.json >/dev/null; then
+            gh release edit "$TAG" --repo "$repo" --draft
           fi
-          gh release view "$TAG" --repo "$repo" --json url,isDraft,assets
+          gh release view "$TAG" --repo "$repo" --json url,isDraft,assets |
+            jq -e 'select(.isDraft == true) | {url, isDraft, assets: [.assets[] | {name,size}]}'
