@@ -80,7 +80,7 @@ class WorkflowPresentationController(QObject):
         from ui.controllers.import_scale_controller import ImportScaleController
         self.scales = ImportScaleController(window)
         self.preview_groups = {}
-        if sys.platform in {'darwin', 'win32'}:
+        if sys.platform in {'darwin', 'win32', 'linux'}:
             self._install_studio_preview_controls()
         from ui.controllers.measurement_preview_controller import MeasurementPreviewController
         window.measurement_preview = MeasurementPreviewController(window)
