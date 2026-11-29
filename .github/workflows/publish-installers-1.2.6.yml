@@ -1,0 +1,50 @@
+name: Publish verified ScieFig 1.2.6 installers
+on:
+  push:
+    branches: [publish-installers-1.2.6]
+permissions:
+  actions: read
+  contents: write
+concurrency: sciefig-release-assets-1.2.6
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: community-v1.2.6
+      MAC_RUN: '46155817484'
+      MAC_SHA: '44883d565800950cb9379d62b972e7e6fbbb61f0'
+    steps:
+      - name: Attach the verified DMG to the existing release
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          dmg=ScieFig_1.2.6_macOS_arm64.dmg
+          snapshot() {
+            gh api --paginate --slurp "repos/$repo/releases?per_page=100" |
+              jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | if length == 1 then .[0] else error("Expected one combined release") end'
+          }
+          snapshot > before.json
+          jq -e '.prerelease == false' before.json >/dev/null
+          for win in ScieFig_1.2.6_Windows{,_CPU,_English_CPU}_Setup.exe; do
+            jq -e --arg name "$win" 'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' before.json >/dev/null
+          done
+          gh api "repos/$repo/actions/runs/$MAC_RUN" |
+            jq -e --arg sha "$MAC_SHA" '.head_sha == $sha and .conclusion == "success" and .path == ".github/workflows/build-macos-1.2.6.yml"' >/dev/null
+          gh run download "$MAC_RUN" --repo "$repo" -n ScieFig-1.2.6-macOS-arm64 -D mac
+          jq -e --arg sha "$MAC_SHA" '.version == "1.2.6" and .commit == $sha and .architecture == "arm64" and .installed_devices == ["cpu","mps"]' mac/macos-candidate.json
+          test -s "mac/$dmg"
+          if ! jq -e --arg name "$dmg" 'any(.assets[]; .name == $name)' before.json >/dev/null; then
+            gh release upload "$TAG" "mac/$dmg" --repo "$repo"
+          fi
+          snapshot > verified.json
+          jq -e --slurpfile before before.json --arg name "$dmg" --argjson size "$(stat -c %s "mac/$dmg")" '
+            .id == $before[0].id and .body == $before[0].body
+            and (([.assets[] | select(.name != $name) | .id] | sort) == ([$before[0].assets[] | select(.name != $name) | .id] | sort))
+            and any(.assets[]; .name == $name and .size == $size and .state == "uploaded")
+          ' verified.json >/dev/null
+          if jq -e .draft verified.json >/dev/null; then
+            gh release edit "$TAG" --repo "$repo" --draft=false --latest
+          fi
+          gh release view "$TAG" --repo "$repo" --json url,isDraft,assets
