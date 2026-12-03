@@ -1,6 +1,6 @@
 {
   "id": "cellpose3-torch212-win64-v1",
-  "url": "",
-  "size": 0,
-  "sha256": ""
+  "url": "https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.2/ScieFig_GPU_cellpose3_torch212_win64_v1.zip",
+  "size": 1922184786,
+  "sha256": "1d8482765ac2cb54b73f49d3afe6d0ef7ec4b7bba850222cd3cf2d8cafcd20b5"
 }

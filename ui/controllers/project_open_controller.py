@@ -1,10 +1,11 @@
-"""One project-opening path for the file picker and Windows file associations."""
+"""Project opening and file routing at startup."""
 from pathlib import Path
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMessageBox
 
 from core.models import Project
+from core.utils.image_formats import WHOLE_SLIDE_SUFFIXES, mirax_has_slide_data
 from core.utils.i18n import tr, trf
 
 
@@ -42,10 +43,26 @@ def open_project_path(window, path: str | Path, *, confirm_unsaved: bool = True)
     return True
 
 
+def _open_startup_image(window, path: Path) -> None:
+    path = path.absolute()
+    if not path.is_file():
+        QMessageBox.warning(window, tr('viewer_load_failed'), str(path))
+        return
+    if path.suffix.lower() == '.mrxs' and not mirax_has_slide_data(path):
+        QMessageBox.warning(window, tr('viewer_load_failed'), tr('viewer_slide_missing_mirax'))
+        return
+    window.set_module('viewer')
+    window.image_browser_workspace.open_folder(path.parent, initial_image=path)
+    window._capture_clean_project_baseline()
+
+
 def schedule_startup_project(window, arguments: list[str]) -> None:
-    path = next((Path(value) for value in arguments if Path(value).suffix.lower() == '.sfig'), None)
+    image_suffixes = {'.czi'} | WHOLE_SLIDE_SUFFIXES
+    path = next((Path(value) for value in arguments if Path(value).suffix.lower() in image_suffixes | {'.sfig'}), None)
     if path is None:
         window.project_recovery.schedule_startup_recovery()
+    elif path.suffix.lower() in image_suffixes:
+        QTimer.singleShot(0, lambda: _open_startup_image(window, path))
     else:
         # A fresh startup has no user edits. Do not replace the requested file with a recovery prompt.
         QTimer.singleShot(0, lambda: open_project_path(window, path, confirm_unsaved=False))

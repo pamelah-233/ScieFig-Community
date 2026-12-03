@@ -248,6 +248,9 @@ class IHCPreviewCanvas(PreviewCanvas):
         if self.image_label is None or self._source_pixmap is None or self._source_pixmap.isNull():
             return
         display = self._scaled_base_pixmap(self._image_display_size())
+        split_preview = getattr(self, 'display_split_preview', None)
+        if split_preview is not None:
+            display = split_preview(display)
         if self._roi_rect_px is not None and not self._roi_rect_px.isNull():
             overlay = QPixmap(display)
             painter = QPainter(overlay)

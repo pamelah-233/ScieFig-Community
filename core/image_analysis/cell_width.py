@@ -1,12 +1,12 @@
 """Local centerline-normal width, kept distinct from Feret length and box size."""
 import cv2
 import numpy as np
-from scipy import ndimage
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components, dijkstra
 
 
 def _centerline_paths(centerline, sx, sy):
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components, dijkstra
+
     """Ordered geodesic trunks, so nearby side branches cannot rotate tangents."""
     yy,xx=np.nonzero(centerline)
     indices=np.full(centerline.shape,-1,dtype=np.int32)
@@ -38,6 +38,8 @@ def _centerline_paths(centerline, sx, sy):
 
 
 def _length_metrics(path, physical, arclength, radii, a, edges, scale, shift):
+    from scipy import ndimage
+
     """Smooth pixel stair-steps, then extend the principal trunk to its end caps."""
     step=min(scale)
     samples=np.linspace(0,arclength[-1],max(3,int(np.ceil(arclength[-1]/step))+1))
@@ -69,6 +71,7 @@ def _length_metrics(path, physical, arclength, radii, a, edges, scale, shift):
 
 
 def mask_width_metrics(mask, sx=1., sy=1., offset=(0.,0.), *, include_length=False):
+    from scipy import ndimage
     from skimage.morphology import skeletonize
     binary=np.asarray(mask,bool)
     if binary.ndim!=2 or not binary.any() or not np.isfinite([sx,sy]).all() or min(sx,sy)<=0:

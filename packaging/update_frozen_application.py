@@ -21,7 +21,7 @@ class _Archive(CArchiveWriter):
         return self._write_blob(stream, data, name, kind, compress=compressed)
 
 
-def update_application(executable, root, modules):
+def update_application(executable, root, modules, entry_point='main'):
     executable, root = Path(executable).resolve(), Path(root).resolve()
     if sys.platform == 'darwin':
         from PyInstaller.utils.osx import remove_signature_from_binary
@@ -49,8 +49,9 @@ def update_application(executable, root, modules):
         ZlibArchiveWriter(str(pyz), entries.values(), code_dict=codes)
         new_entries=[]
         for name, (_,_,_,compressed,kind) in archive.toc.items():
-            if name == 'main':
-                data=marshal.dumps(compile((root/'main.py').read_text(encoding='utf-8-sig'),'main.py','exec'))
+            if name == entry_point:
+                script = f"{entry_point}.py"
+                data = marshal.dumps(compile((root / script).read_text(encoding='utf-8-sig'), script, 'exec'))
             elif name == pyz_name:
                 data=pyz.read_bytes()
             else:
@@ -81,5 +82,6 @@ if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('executable'); parser.add_argument('--root',type=Path,default=Path(__file__).resolve().parents[1])
     parser.add_argument('--module',action='append',default=[])
+    parser.add_argument('--entry-point', default='main')
     args=parser.parse_args()
-    update_application(args.executable,args.root,args.module)
+    update_application(args.executable, args.root, args.module, args.entry_point)

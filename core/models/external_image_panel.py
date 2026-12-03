@@ -172,6 +172,17 @@ class ExternalImagePanel(BasePanel):
         image = reader.read()
         if image.isNull():
             raise ValueError(f"Could not render raster external panel: {source}")
+        display = self.data.get('browser_scale_display')
+        if natural_size.isValid() and isinstance(display, dict) and display.get('visible'):
+            from core.image_browser import ScaleBarState, draw_scale_bar
+
+            state = ScaleBarState(**display)
+            image = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+            painter = QPainter(image)
+            try:
+                draw_scale_bar(painter, QRectF(image.rect()), natural_size, state)
+            finally:
+                painter.end()
         return fit_qimage_to_size(image, target_size)
 
     def _render_microscopy(self, source: Path, target_size: QSize) -> QImage:

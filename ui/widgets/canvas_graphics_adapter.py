@@ -200,6 +200,10 @@ def is_canvas_text_editing(view) -> bool:
 
 
 def keep_scene_point_at_view_pos(view, scene_point, view_pos: QPoint) -> None:
+    offset = scene_point - view.mapToScene(view_pos)
+    visible = view.mapToScene(view.viewport().rect()).boundingRect().translated(offset)
+    # Leave room for the requested viewport at the edge of the document.
+    view.setSceneRect(view.sceneRect().united(visible.adjusted(-2, -2, 2, 2)))
     mapped = view.mapFromScene(scene_point)
     dx = mapped.x() - view_pos.x()
     dy = mapped.y() - view_pos.y()
@@ -219,7 +223,7 @@ def configure_scene_view(view: QGraphicsView, *, owner=None) -> None:
     # The screen frame follows live content; it must not reuse stale background pixels.
     view.setCacheMode(QGraphicsView.CacheModeFlag.CacheNone)
     view.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
-    view.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+    view.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
     if not hasattr(view, "_space_pressed"):
         view._space_pressed = False
         view._panning = False

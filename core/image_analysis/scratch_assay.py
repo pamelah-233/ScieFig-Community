@@ -8,6 +8,7 @@ from PyQt6.QtGui import QImageReader
 from core.plotting.histology_display import qimage_rgb
 
 WORKING_EDGE = 768
+GAP_VOTE_FRACTION = 0.5625
 MODEL_PATH = Path(__file__).resolve().parents[2] / 'resources/models/scratch_gap_forest_v1.npz'
 VERIFICATION_MODEL_PATH = Path(__file__).resolve().parents[2] / 'resources/models/scratch_gap_verifier_v1.npz'
 _MODEL = None
@@ -31,7 +32,7 @@ def measure_scratch(rgb):
     result = dict(status='uncertain', orientation=None, boundaries=[], mean_width_px=None,
                   width_sd_px=None, width_slope=0.0, wound_area_px=None, wound_area_pct=None,
                   width_px=width, height_px=height, field_area_px=height*width,
-                  method='scratch_pixel_forest_v2', area_definition='outer_boundaries')
+                  method='scratch_pixel_forest_v3', area_definition='outer_boundaries')
     if min(height, width) < 32:
         return result
     factor = min(1.0, WORKING_EDGE / max(height, width))
@@ -39,11 +40,11 @@ def measure_scratch(rgb):
         image, (round(width*factor), round(height*factor)), interpolation=cv2.INTER_AREA)
     features = feature_stack(work)
     probability = _forest_votes(features.reshape(-1, features.shape[-1]), _model()).reshape(features.shape[:2])
-    mask = cv2.medianBlur((probability >= .5).astype(np.uint8), 5)
+    mask = cv2.medianBlur((probability >= GAP_VOTE_FRACTION).astype(np.uint8), 5)
     region = _select_region(mask, probability)
     if region is None:
         return result
-    if _gap_core_cell_fraction(features, region) > .10:
+    if _gap_core_cell_fraction(features, region) > .15:
         return result
     del features
     geometry = _measure_region(region, width/region.shape[1], height/region.shape[0], width, height)
@@ -140,8 +141,8 @@ def _select_region(mask, agreement):
     if len(order) > 1 and stats[order[1], cv2.CC_STAT_AREA] >= .5*area:
         return None
     region = labels == chosen
-    predicted = region & (agreement >= .5)
-    if not predicted.any() or float(agreement[predicted].mean()) < .95:
+    predicted = region & (agreement >= GAP_VOTE_FRACTION)
+    if not predicted.any() or float(agreement[predicted].mean()) < .92:
         return None
     filled = binary_fill_holes(region)
     if area < .90*np.count_nonzero(filled):
@@ -211,9 +212,8 @@ def measure_adjusted_scratch(result, boundaries):
 
 def _measure_region(region, sx, sy, native_width, native_height):
     yy, xx = np.nonzero(region)
-    points = np.column_stack((xx, yy)).astype(np.float64)
-    centered_x = points[:, 0]-points[:, 0].mean()
-    centered_y = points[:, 1]-points[:, 1].mean()
+    centered_x = xx - xx.mean()
+    centered_y = yy - yy.mean()
     cross = np.mean(centered_x*centered_y)
     covariance = np.array([[np.mean(centered_x**2), cross], [cross, np.mean(centered_y**2)]])
     values, vectors = np.linalg.eigh(covariance)

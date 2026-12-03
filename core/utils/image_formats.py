@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from configparser import ConfigParser, Error as ConfigError
 from pathlib import Path
 
 
@@ -10,6 +11,7 @@ WB_IMAGE_SUFFIXES = COMMON_RASTER_SUFFIXES
 IHC_IMAGE_SUFFIXES = COMMON_RASTER_SUFFIXES | {".ome.tif", ".ome.tiff"}
 BRIGHTFIELD_IMAGE_SUFFIXES = IHC_IMAGE_SUFFIXES
 FLUORESCENCE_MICROSCOPY_SUFFIXES = {".ome.tif", ".ome.tiff", ".czi", ".nd2"}
+WHOLE_SLIDE_SUFFIXES = {".svs", ".mrxs"}
 FLUORESCENCE_IMAGE_SUFFIXES = COMMON_IMAGE_SUFFIXES | FLUORESCENCE_MICROSCOPY_SUFFIXES
 COMPOSER_IMAGE_SUFFIXES = FLUORESCENCE_IMAGE_SUFFIXES | {".pdf"}
 
@@ -20,6 +22,24 @@ def compound_suffix(path: str | Path) -> str:
         if name.endswith(suffix):
             return suffix
     return Path(path).suffix.lower()
+
+
+def mirax_has_slide_data(path: Path) -> bool:
+    """Check the companion index and data files without decoding a slide."""
+    companion = path.with_suffix('')
+    metadata = ConfigParser(interpolation=None, strict=False)
+    try:
+        with (companion / 'Slidedat.ini').open(encoding='utf-8-sig') as stream:
+            metadata.read_file(stream)
+        files = metadata['DATAFILE']
+        count = files.getint('FILE_COUNT', fallback=0)
+        if not 0 < count < len(files):
+            return False
+        names = [metadata['HIERARCHICAL']['INDEXFILE'], *(files[f'FILE_{i}'] for i in range(count))]
+        return all(not name.drive and not name.root and '..' not in name.parts
+                   and (companion / name).is_file() for name in map(Path, names))
+    except (OSError, ConfigError, KeyError, ValueError):
+        return False
 
 
 def image_filter(label: str, suffixes: set[str]) -> str:

@@ -11,7 +11,6 @@ from math import isfinite, pi, sqrt
 
 import cv2
 import numpy as np
-from scipy import ndimage
 
 from core.measurement_scale import apply_area_scale, apply_length_scale
 
@@ -337,6 +336,8 @@ class ObjectReviewSession:
         self._change('delete', before, [])
 
     def split_object(self, identifier, start, end):
+        from scipy import ndimage
+
         source = self.object(identifier)
         mask = self._row_mask(source)
         a, b = np.asarray(start, float), np.asarray(end, float)

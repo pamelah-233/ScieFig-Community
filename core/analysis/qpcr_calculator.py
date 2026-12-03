@@ -6,8 +6,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy import stats
-from statsmodels.stats.multicomp import pairwise_tukeyhsd
 
 from core.utils.json import dataframe_records
 
@@ -179,6 +177,9 @@ def _delta_ct(technical: pd.DataFrame, reference_gene: str, control_group: str) 
 
 
 def _statistics(delta_ct: pd.DataFrame, control_group: str) -> dict[str, Any]:
+    from scipy import stats
+    from statsmodels.stats.multicomp import pairwise_tukeyhsd
+
     output: dict[str, Any] = {"targets": {}, "stat_performed_on": "delta_ct"}
     for target, target_df in delta_ct.groupby("target"):
         group_values = {

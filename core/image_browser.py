@@ -15,10 +15,10 @@ from core.image_analysis.io_engine import (
     read_microscopy_image,
     resolve_channel_display_colors,
 )
-from core.utils.image_formats import COMMON_RASTER_SUFFIXES, compound_suffix
+from core.utils.image_formats import COMMON_RASTER_SUFFIXES, WHOLE_SLIDE_SUFFIXES, compound_suffix, mirax_has_slide_data
 
 
-BROWSER_IMAGE_SUFFIXES = COMMON_RASTER_SUFFIXES | {".ome.tif", ".ome.tiff", ".czi", ".nd2"}
+BROWSER_IMAGE_SUFFIXES = COMMON_RASTER_SUFFIXES | {".ome.tif", ".ome.tiff", ".czi", ".nd2"} | WHOLE_SLIDE_SUFFIXES
 _TIFF_THUMBNAIL_SUFFIXES = {".tif", ".tiff", ".ome.tif", ".ome.tiff"}
 
 
@@ -28,10 +28,11 @@ class BrowserImage:
     rgb: np.ndarray
     metadata: dict[str, object]
     channel_names: list[str]
+    native_size: tuple[int, int] | None = None
 
     @property
     def size(self) -> tuple[int, int]:
-        return int(self.rgb.shape[1]), int(self.rgb.shape[0])
+        return self.native_size or (int(self.rgb.shape[1]), int(self.rgb.shape[0]))
 
 
 @dataclass(slots=True)
@@ -66,14 +67,36 @@ def discover_image_files(folder: str | Path, *, recursive: bool = False) -> list
         (
             path
             for path in paths
-            if path.is_file() and compound_suffix(path) in BROWSER_IMAGE_SUFFIXES
+            if compound_suffix(path) in BROWSER_IMAGE_SUFFIXES and path.is_file()
+            and not (path.suffix.lower() in WHOLE_SLIDE_SUFFIXES and path.name.startswith('._'))
+            and (path.suffix.lower() != '.mrxs' or mirax_has_slide_data(path))
         ),
         key=lambda path: path.relative_to(root).as_posix().casefold(),
     )
 
 
+def _load_slide_crop_preview(source: Path) -> BrowserImage | None:
+    if source.suffix.lower() != '.png':
+        return None
+    from PIL import UnidentifiedImageError
+    from core.image_analysis.whole_slide import read_large_crop_preview
+
+    try:
+        result = read_large_crop_preview(source)
+    except UnidentifiedImageError:
+        return None
+    if result is None:
+        return None
+    image, size, metadata = result
+    metadata.update(width_px=size[0], height_px=size[1])
+    return BrowserImage(source, np.asarray(image), metadata, ['Red', 'Green', 'Blue'], native_size=size)
+
+
 def load_browser_image(path: str | Path) -> BrowserImage:
     source = Path(path)
+    preview = _load_slide_crop_preview(source)
+    if preview is not None:
+        return preview
     result: ImageImportResult = read_microscopy_image(source)
     channel_colors = None
     if compound_suffix(source) == ".czi":
@@ -92,7 +115,16 @@ def load_browser_image(path: str | Path) -> BrowserImage:
 
 def load_browser_thumbnail(path: str | Path, max_size: QSize = QSize(176, 132)) -> QImage:
     source = Path(path)
+    preview = _load_slide_crop_preview(source)
+    if preview is not None:
+        return thumbnail_qimage(preview, max_size)
     suffix = compound_suffix(source)
+    if suffix in WHOLE_SLIDE_SUFFIXES:
+        from core.image_analysis.whole_slide import WholeSlide
+
+        with WholeSlide(source) as slide:
+            preview = slide.thumbnail(max_size.width(), max_size.height()).convert('RGB')
+            return rgb_to_qimage(np.asarray(preview))
     if suffix in {".czi", ".nd2"}:
         return thumbnail_qimage(load_browser_image(source), max_size)
 

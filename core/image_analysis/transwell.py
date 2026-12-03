@@ -7,10 +7,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PyQt6.QtGui import QImageReader
-from scipy import ndimage as ndi
-from skimage.feature import peak_local_max
-from skimage.filters import threshold_otsu
-from skimage.segmentation import watershed
 
 from core.plotting.histology_display import qimage_rgb
 
@@ -80,6 +76,9 @@ def measure_transwell(rgb: np.ndarray, *, sensitivity: int = DEFAULT_TRANSWELL_S
 
 
 def _stain_regions(image: np.ndarray, sensitivity: int, *, gradient: bool) -> tuple[np.ndarray, np.ndarray]:
+    from skimage.feature import peak_local_max
+    from skimage.segmentation import watershed
+
     # Crystal violet attenuates green relative to red and blue. Log ratios
     # keep the signal from clipping in dark clumps and reject neutral pores.
     red, green, blue = np.moveaxis(image.astype(np.float32), -1, 0)
@@ -100,11 +99,11 @@ def _stain_regions(image: np.ndarray, sensitivity: int, *, gradient: bool) -> tu
     # Strong stain throughout a confluent field can obscure the space between cells.
     # In moderately stained fields, require deeper peaks to limit duplicate markers.
     confluence = np.clip((coverage - 0.42) / 0.22, 0.0, 1.0)
-    dense_stain = confluence * np.clip((background - 8.0) / 12.0, 0.0, 1.0)
+    dense_stain = 1.8 * confluence * np.clip((background - 8.0) / 12.0, 0.0, 1.0)
     moderate_coverage = np.clip(1.0 - abs(coverage - 0.38) / 0.22, 0.0, 1.0)
     moderate_stain = moderate_coverage * np.clip((5.0 - background) / 9.0, 0.0, 1.0)
     spacing = max(2, round((8.0 - dense_stain + 0.7 * moderate_stain) * field_scale))
-    depth = max(2.0, (6.0 - dense_stain + 0.8 * moderate_stain) * field_scale)
+    depth = max(2.0, (6.3 - dense_stain + 0.8 * moderate_stain) * field_scale)
     positions = peak_local_max(distance, min_distance=spacing, threshold_abs=depth,
                                exclude_border=False, p_norm=2)
     if not positions.size:
@@ -128,6 +127,11 @@ def _stain_regions(image: np.ndarray, sensitivity: int, *, gradient: bool) -> tu
 
 def _cellcounter_regions(image: np.ndarray, sensitivity: int, minimum_area: int) -> tuple[np.ndarray, np.ndarray]:
     """Localize stained regions using the CELLCOUNTER thresholding approach (Li et al., 2014)."""
+    from scipy import ndimage as ndi
+    from skimage.feature import peak_local_max
+    from skimage.filters import threshold_otsu
+    from skimage.segmentation import watershed
+
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
     if float(gray.std()) < 1.5 or int(gray.max()) - int(gray.min()) < 6:
         return np.empty((0, 2), dtype=np.intp), np.empty(0, dtype=np.intp)

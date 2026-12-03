@@ -123,7 +123,7 @@ class GraphicsViewBackend:
         zoom = set_graphics_view_zoom(self.view, factor)
         self.view.setSceneRect(self.navigation_rect())
         if center is not None:
-            self.view.centerOn(center)
+            keep_scene_point_at_view_pos(self.view, center, viewport.rect().center())
         sync_canvas_hints(self.view)
         return zoom
 

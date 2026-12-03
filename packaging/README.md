@@ -118,11 +118,11 @@ license review remains required and is not waived by this packaging update.
 ### Bundled Cellpose (1.0.3 update)
 
 Run `build_cellpose.ps1 -PythonPath <Cellpose Python> -ModelPath <local cyto3 weights> -NucleiModelPath <local nucleitorch_0 weights>` before `build_r10.ps1`.
-The Windows worker uses Cellpose 3.1.1.3, Torch 2.12.0+cu130 and Python 3.12.10; pinned requirements are in `requirements-cellpose-windows.txt`. CPU remains available without NVIDIA hardware. Explicit GPU selection requires compatible NVIDIA hardware/drivers and does not silently fall back.
+The default worker uses CPU-only Torch 2.12.0 and the pinned dependencies in `requirements-cellpose-cpu-windows.txt`. Selecting GPU in ScieFig installs the separate NVIDIA runtime when needed.
 Do not freeze with Python 3.12.0: its bytecode issue causes SciPy imports to fail in the executable.
-The worker is written to `dist/cellpose`; `build_r10.ps1` includes that complete directory and its third-party licenses in the installer.
+The default worker is written to `dist/cellpose-cpu`, which `build_r10.ps1` includes with its licenses. `-RuntimeFlavor full` explicitly builds the CUDA worker for separate use.
 `-CellposeDir` can point to the already built directory when packaging a clean source snapshot.
-User machines need neither Python nor model downloads. Six weights are bundled in `cellpose/_internal/models/`: cyto3, nucleitorch_0, DAPI contour, HE tissue-boundary, Laminin membrane adaptations and TRUEFAD. The worker reports its actual model, computing device and parameters next to each output so exported results cannot silently claim another method.
+User machines need neither Python nor separate Cellpose model downloads. Restormer uses the bundled worker and an optional author-provided TorchScript checkpoint that users select locally. Six analysis weights are bundled in `cellpose/_internal/models/`: cyto3, nucleitorch_0, DAPI contour, HE tissue-boundary, Laminin membrane adaptations and TRUEFAD. The worker reports its actual model, computing device and parameters next to each output so exported results cannot silently claim another method.
 The existing R0.95 machine-bound license channel is unchanged.
 
 ### Standard release checks

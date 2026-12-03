@@ -147,11 +147,23 @@ def _read_common_raster(source: Path) -> ImageImportResult:
 
     Image.MAX_IMAGE_PIXELS = None
     with Image.open(source) as image:
+        calibration = {}
+        scale_overlay = None
+        if image.format == 'PNG' and ('ScieFig.PixelSizeX_um' in image.info or 'ScieFig.PixelSizeY_um' in image.info):
+            from core.image_analysis.whole_slide import read_crop_overlay, slide_crop_calibration
+
+            calibration = slide_crop_calibration(image.info)
+            scale_overlay = read_crop_overlay(image.info)
         image = ImageOps.exif_transpose(image)
         image = image.convert("RGBA" if image.mode in {"RGBA", "LA"} else "RGB" if image.mode not in {"L", "I;16", "I"} else image.mode)
         raw = np.asarray(image)
     data = normalize_to_cyx(raw, axes="YX" if raw.ndim == 2 else "YXC")
     metadata = _base_metadata(source, data, source.suffix.lower().lstrip(".").upper(), "CYX")
+    metadata.update(calibration)
+    if calibration:
+        metadata['pixel_size_um'] = calibration.get('pixel_size_x_um') or calibration.get('pixel_size_y_um')
+        if scale_overlay is not None:
+            metadata['browser_scale_overlay'] = scale_overlay
     metadata.update(_full_resolution_metadata(data))
     names = _channel_names_for_data(data, raw.ndim)
     return ImageImportResult(data, metadata, sha256_file(source), names)

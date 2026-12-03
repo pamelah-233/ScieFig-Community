@@ -30,12 +30,22 @@ def main():
     parser.add_argument('--min-size',type=int,default=60)
     parser.add_argument('--inference-options',default='{}')
     parser.add_argument('--device', choices=['auto', 'cpu', 'mps', 'cuda'], default='auto')
+    parser.add_argument('--restormer-weights', type=Path)
     args=parser.parse_args()
     import numpy as np
     import torch
-    from cellpose import models
     torch.set_num_threads(4)
     device = select_device(torch, args.device)
+    if args.restormer_weights is not None:
+        from restormer_worker import restore_image
+        try:
+            restore_image(args.source, args.target, args.restormer_weights, device)
+        except ValueError as exc:
+            if str(exc) == 'focus_model_invalid':
+                parser.exit(2, 'focus_model_invalid\n')
+            raise
+        return
+    from cellpose import models
     if args.model=='truefad_myotube':
         from truefad_model import predict_centers
         root=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))

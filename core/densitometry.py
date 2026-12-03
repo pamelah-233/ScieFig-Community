@@ -6,8 +6,6 @@ from math import isnan
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImage, QTransform
-from scipy.ndimage import gaussian_filter1d
-from scipy.signal import find_peaks
 
 
 SATURATION_PIXEL_VALUE = 255
@@ -180,6 +178,9 @@ def detect_strip_lane_centers(gray: np.ndarray, lane_count: int, polarity: str =
     """Find distinct bands of the requested count on a cropped WB strip."""
     if not gray.size or lane_count < 1 or gray.shape[1] < 4 * lane_count:
         return []
+    from scipy.ndimage import gaussian_filter1d
+    from scipy.signal import find_peaks
+
     width = gray.shape[1]
     pitch = width / lane_count
     if polarity == "auto":
@@ -251,6 +252,8 @@ def _refine_lane_boundaries(pixels: np.ndarray, centers: list[float]) -> list[tu
     bounds = compute_lane_boundaries(centers, width)
     if len(bounds) < 2:
         return bounds
+    from scipy.ndimage import gaussian_filter1d
+    from scipy.signal import find_peaks
 
     pitch = float(np.median(np.diff(centers)))
     profile = gaussian_filter1d(pixels.mean(axis=0), max(1.0, 0.055 * pitch))

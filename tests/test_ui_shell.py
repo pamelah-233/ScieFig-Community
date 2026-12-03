@@ -1701,7 +1701,7 @@ def test_export_ihc_overlay_results_csv_and_summary_json_to_path(tmp_path) -> No
         "Review threshold shift before batch comparison.",
     ]
 
-    window.export_ihc_overlay_png_to_path(overlay_path)
+    window.export_ihc_overlay_image_to_path(overlay_path)
     window.export_ihc_results_csv_to_path(results_path)
     window.export_ihc_summary_json_to_path(summary_path)
 

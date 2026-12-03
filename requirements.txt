@@ -15,6 +15,8 @@ scikit-image==0.26.0
 scikit-learn==1.9.1
 opencv-python-headless==5.0.0.93
 czifile==2026.4.30
+openslide-python==1.4.7; sys_platform == "win32"
+openslide-bin==4.0.1.2; sys_platform == "win32"
 nd2==0.12.0
 pymupdf==1.27.2.3
 fonttools==4.62.1

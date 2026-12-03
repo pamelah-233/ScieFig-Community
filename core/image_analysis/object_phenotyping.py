@@ -1,7 +1,6 @@
 """Object-level signal classes and count ratios, independent of segmentation models."""
 from collections import Counter
 import numpy as np
-from scipy import ndimage as ndi
 
 
 def validated_labels(labels):
@@ -36,6 +35,8 @@ def classify_object_signal(labels, signal, *, positive_threshold, strong_thresho
     excluded = set(excluded_ids)
     regions = labels.copy()
     if region == 'perinuclear_ring' and len(identities):
+        from scipy import ndimage as ndi
+
         distance, nearest = ndi.distance_transform_edt(labels == 0, return_indices=True)
         regions = labels[tuple(nearest)].copy()
         regions[(labels > 0) | (distance > ring_width_px)] = 0

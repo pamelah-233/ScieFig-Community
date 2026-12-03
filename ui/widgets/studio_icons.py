@@ -24,6 +24,8 @@ _PATHS = {
     'table': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18 M9 4v16"/>',
     'play': '<path d="m7 4 13 8-13 8z"/>',
     'crop': '<path d="M8 3H3v5 M16 3h5v5 M3 16v5h5 M16 21h5v-5 M7 7h10v10H7z"/>',
+    'lock': '<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8.5 10V7a3.5 3.5 0 1 1 7 0v3 M12 14v2"/>',
+    'unlock': '<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8.5 10V7a3.5 3.5 0 0 1 6.5-1.8 M12 14v2"/>',
     'library': '<path d="M4 4v16 M9 4v16 M14 5l5-1 3 15-5 1z"/>',
     'check': '<path d="m4 12 5 5L20 6"/>',
     'reset': '<path d="M4 10a8 8 0 1 1 1 8 M4 4v6h6"/>',

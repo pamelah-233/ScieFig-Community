@@ -112,6 +112,7 @@ def main() -> int:
             QThreadPool.globalInstance().waitForDone()
             app.project_window = None
             if window is not None and not sip.isdeleted(window):
+                window.image_browser_workspace.finish_transfer_session()
                 sip.delete(window)
             window = None
             app.processEvents()

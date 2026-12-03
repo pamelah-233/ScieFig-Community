@@ -3,12 +3,13 @@ from __future__ import annotations
 from dataclasses import replace
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QMouseEvent, QPainter
+from PyQt6.QtGui import QMouseEvent, QPainter, QPixmap
+from PyQt6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QWidget
 
 from core.image_browser import ScaleBarState, draw_scale_bar, scale_bar_layout
-from ui.widgets.preview_canvas import PreviewCanvas, SelectableImageLabel
+from ui.widgets.preview_canvas import PreviewCanvas, SelectableImageLabel, draw_preview_split_divider
 from ui.widgets.image_navigation import ImageNavigationButton
-from core.utils.i18n import tr
+from core.utils.i18n import bind_i18n, tr
 
 
 class ImageBrowserScaleBarLabel(SelectableImageLabel):
@@ -22,6 +23,11 @@ class ImageBrowserScaleBarLabel(SelectableImageLabel):
         self._scale_bar_dragging = False
         self._scale_bar_drag_start_pos: QPoint | None = None
         self._scale_bar_drag_start_state: ScaleBarState | None = None
+        self.color_pixmap: QPixmap | None = None
+        self.color_view = "split"
+        self.result_text_key = "color_corrected"
+        self.color_divider = 0.5
+        self._color_dragging = False
 
     def set_scale_bar_state(self, state: ScaleBarState) -> None:
         self.scale_bar_state = replace(state)
@@ -29,6 +35,7 @@ class ImageBrowserScaleBarLabel(SelectableImageLabel):
 
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
+        self._paint_color_preview()
         if not self.scale_bar_state.visible or self.pixmap() is None or self.pixmap().isNull() or self._source_size.isEmpty():
             return
         target = QRectF(self._pixmap_rect())
@@ -37,13 +44,47 @@ class ImageBrowserScaleBarLabel(SelectableImageLabel):
         draw_scale_bar(painter, target, self._source_size, self.scale_bar_state)
         painter.end()
 
+    def _paint_color_preview(self) -> None:
+        if self.color_pixmap is None or self.color_view == "original":
+            return
+        target = QRectF(self._pixmap_rect())
+        if target.isEmpty():
+            return
+        split = target.left() + self.color_divider * target.width()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        if self.color_view == "split":
+            painter.setClipRect(QRectF(split, target.top(), target.right() - split, target.height()))
+        painter.drawPixmap(target, self.color_pixmap, QRectF(self.color_pixmap.rect()))
+        if self.color_view == "split":
+            painter.setClipping(False)
+            draw_preview_split_divider(painter, target, split, tr('color_original'), tr(self.result_text_key))
+        painter.end()
+
+    def _move_color_divider(self, event: QMouseEvent) -> None:
+        rect = self._pixmap_rect()
+        self.color_divider = min(0.97, max(0.03, (event.position().x() - rect.left()) / max(1, rect.width())))
+        self.update()
+        event.accept()
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if (self.color_pixmap is not None and self.color_view == "split"
+                and event.button() == Qt.MouseButton.LeftButton):
+            point = event.position().toPoint()
+            rect = self._pixmap_rect()
+            if rect.contains(point) and abs(point.x() - (rect.left() + self.color_divider * rect.width())) <= 14:
+                self._color_dragging = True
+                self._move_color_divider(event)
+                return
         if not self.line_selection_enabled and event.button() == Qt.MouseButton.LeftButton and self._start_scale_bar_drag(event.position().toPoint()):
             event.accept()
             return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._color_dragging:
+            self._move_color_divider(event)
+            return
         if self._scale_bar_dragging:
             self._update_scale_bar_drag(event.position().toPoint())
             event.accept()
@@ -51,6 +92,10 @@ class ImageBrowserScaleBarLabel(SelectableImageLabel):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._color_dragging:
+            self._color_dragging = False
+            self._move_color_divider(event)
+            return
         if self._scale_bar_dragging and event.button() == Qt.MouseButton.LeftButton:
             self._update_scale_bar_drag(event.position().toPoint())
             self._scale_bar_dragging = False
@@ -136,9 +181,59 @@ class ImageBrowserCanvas(PreviewCanvas):
         self.previous_button.clicked.connect(lambda:self.previous_requested.emit())
         self.next_button.clicked.connect(lambda:self.next_requested.emit())
         self._navigation_visible=False
+        self._color_view = "split"
+        self._color_result_key = "color_corrected"
+        self.color_tools = QWidget()
+        compare_layout = QHBoxLayout(self.color_tools)
+        compare_layout.setContentsMargins(0, 0, 0, 0)
+        compare_layout.addStretch(1)
+        self.color_buttons = QButtonGroup(self.color_tools)
+        for mode, key in (("original", "color_original"), ("corrected", "color_corrected"), ("split", "color_split")):
+            button = bind_i18n(QPushButton(), key)
+            button.setObjectName("ImageBrowserColorView_" + mode)
+            button.setCheckable(True)
+            button.setChecked(mode == self._color_view)
+            button.clicked.connect(lambda _checked, value=mode: self._set_color_view(value))
+            if mode == "corrected":
+                self.color_result_button = button
+            self.color_buttons.addButton(button)
+            compare_layout.addWidget(button)
+        self.layout().insertWidget(1, self.color_tools)
+        self.color_tools.hide()
+        from ui.widgets.whole_slide_view import WholeSlideView
+
+        self.whole_slide = WholeSlideView()
+        self.layout().addWidget(self.whole_slide, 1)
+        self.whole_slide.hide()
+        self.set_color_preview(None)
         viewport.installEventFilter(self)
         self.set_navigation_state(False,False,visible=False)
         self.retranslate()
+
+    def set_color_tools_visible(self, visible, *, focus=False):
+        self._color_result_key = "focus_corrected" if focus else "color_corrected"
+        bind_i18n(self.color_result_button, self._color_result_key)
+        self.color_tools.setVisible(visible)
+
+    def show_slide(self, active, source=None, overview=None):
+        self.whole_slide.set_slide(source, overview)
+        self.whole_slide.setVisible(active)
+        self.scroll_area.setVisible(not active)
+        self.zoom_controls.setVisible(not active)
+
+    def set_color_preview(self, pixmap):
+        self.color_tools.setEnabled(pixmap is not None)
+        if isinstance(self.image_label, ImageBrowserScaleBarLabel):
+            self.image_label.color_pixmap = pixmap
+            self.image_label.result_text_key = self._color_result_key
+            self.image_label.color_view = self._color_view
+            self.image_label.update()
+
+    def _set_color_view(self, mode):
+        self._color_view = mode
+        if isinstance(self.image_label, ImageBrowserScaleBarLabel):
+            self.image_label.color_view = mode
+            self.image_label.update()
 
     def set_navigation_state(self,previous,next_,*,visible=True):
         self._navigation_visible=bool(visible)
@@ -170,6 +265,7 @@ class ImageBrowserCanvas(PreviewCanvas):
     def retranslate(self):
         super().retranslate()
         if not hasattr(self,'previous_button'):return
+        self.whole_slide.retranslate()
         for button,key in ((self.previous_button,'viewer_previous_image'),(self.next_button,'viewer_next_image')):
             button.setToolTip(tr(key));button.setAccessibleName(tr(key))
 

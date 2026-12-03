@@ -227,7 +227,6 @@ def round_he_example(centers,*,white=False):
 
 def test_round_he_hollow_nuclear_body_is_one_complete_object():
     from core.image_analysis import nuclei_counting as api
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1'), 'Round/pale-core detection is not implemented'
     image=round_he_example([(60,60)]);before=image.copy()
     result=api.count_nuclei(image,stain='he',method='he_round',diameter_px=12,min_area_px=8,max_area_px=300)
     assert len(result['nuclei'])==1
@@ -238,7 +237,6 @@ def test_round_he_hollow_nuclear_body_is_one_complete_object():
 
 def test_round_he_keeps_touching_rings_separate():
     from core.image_analysis import nuclei_counting as api
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1')
     image=round_he_example([(55,60),(69,60)])
     result=api.count_nuclei(image,stain='he',method='he_round',diameter_px=12,min_area_px=8,max_area_px=300)
     assert len(result['nuclei'])==2
@@ -246,7 +244,6 @@ def test_round_he_keeps_touching_rings_separate():
 
 def test_round_he_rejects_white_void_without_dropping_small_real_nucleus():
     from core.image_analysis import nuclei_counting as api
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1')
     image=round_he_example([(45,60)],white=True)
     real=round_he_example([(110,60)])
     image[:,80:]=real[:,80:]
@@ -258,7 +255,6 @@ def test_round_he_rejects_white_void_without_dropping_small_real_nucleus():
 def test_round_he_does_not_fill_the_whole_muscle_fiber():
     from core.image_analysis import nuclei_counting as api
     from skimage.color import hed2rgb
-    assert hasattr(api,'HE_ROUND_NUCLEI_V1')
     y,x=np.mgrid[:120,:160];r=np.sqrt((x-80)**2+(y-60)**2)
     stains=np.zeros((120,160,3));stains[...,1]=.035
     stains[...,0]=.09*np.exp(-((r-35)**2)/.8)

@@ -37,6 +37,31 @@ def dropped_preview_file_paths(mime_data) -> list[str]:
     return paths
 
 
+def draw_preview_split_divider(painter: QPainter, target: QRectF, x: float, left_text: str, right_text: str,
+                               *, show_handle: bool = True) -> None:
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor('#f5e4d8'), 2))
+    painter.drawLine(QPointF(x, target.top()), QPointF(x, target.bottom()))
+    if show_handle:
+        handle = QPointF(x, target.center().y())
+        painter.setBrush(QColor('#f5e4d8'))
+        painter.drawEllipse(handle, 12, 12)
+        painter.setPen(QColor('#553d32'))
+        painter.drawText(QRectF(x - 12, handle.y() - 12, 24, 24), Qt.AlignmentFlag.AlignCenter, '‹ ›')
+    if target.width() >= 240:
+        for text, right in ((left_text, False), (right_text, True)):
+            width = painter.fontMetrics().horizontalAdvance(text) + 16
+            left = target.right() - width - 8 if right else target.left() + 8
+            badge = QRectF(left, target.top() + 8, width, 23)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor('#eeceb9') if right else QColor(38, 30, 27, 225))
+            painter.drawRoundedRect(badge, 3, 3)
+            painter.setPen(QColor('#30231d') if right else QColor('#fff5ec'))
+            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, text)
+    painter.restore()
+
+
 class SelectableImageLabel(QLabel):
     roi_selected = pyqtSignal(QRect)
     point_selected = pyqtSignal(QPoint)
@@ -64,8 +89,9 @@ class SelectableImageLabel(QLabel):
         self._line_drag_start_pos: QPoint | None = None
         self._line_drag_start_line: dict[str, float] = {}
 
-    def set_source_pixmap(self, source_pixmap: QPixmap, display_pixmap: QPixmap) -> None:
-        self._source_size = source_pixmap.size()
+    def set_source_pixmap(self, source_pixmap: QPixmap, display_pixmap: QPixmap,
+                          source_size: QSize | None = None) -> None:
+        self._source_size = source_pixmap.size() if source_size is None else source_size
         self.setPixmap(display_pixmap)
         self._sync_rubber_band_to_source_roi()
 
@@ -474,6 +500,7 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._base_paper_size = QSize(*REFERENCE_PAPER_SIZE)
         self._source_pixmap: QPixmap | None = None
+        self._native_image_size: QSize | None = None
 
         self.paper = QFrame()
         self.paper.setObjectName("PaperCanvas")
@@ -589,11 +616,13 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
     def _make_image_label(self) -> SelectableImageLabel:
         return SelectableImageLabel()
 
-    def set_pixmap(self, pixmap: QPixmap, title: str = "", body: str = "", enable_roi_selection: bool = False) -> None:
+    def set_pixmap(self, pixmap: QPixmap, title: str = "", body: str = "", enable_roi_selection: bool = False,
+                   *, source_size: QSize | None = None) -> None:
         had_content = self._has_content()
         self._clear_content()
         self.placeholder.hide()
         self._source_pixmap = QPixmap(pixmap)
+        self._native_image_size = source_size
         self.image_label = self._make_image_label()
         self.image_label.selection_enabled = enable_roi_selection
         self.image_label.roi_selected.connect(self.roi_selected)
@@ -641,6 +670,7 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
             self.image_label.deleteLater()
             self.image_label = None
         self._source_pixmap = None
+        self._native_image_size = None
         self._bind_empty_copy()
 
     def resizeEvent(self, event) -> None:
@@ -751,6 +781,7 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
             self._source_pixmap.scaled(self._image_display_size(),
                                       Qt.AspectRatioMode.KeepAspectRatio,
                                       Qt.TransformationMode.SmoothTransformation),
+            self._native_image_size,
         )
         # setPixmap changes the label's size hint. Anchor calculations must see
         # the final label geometry, not its pre-layout position after replacement.

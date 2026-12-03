@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$PythonPath,
     [Parameter(Mandatory=$true)][string]$ModelPath,
     [Parameter(Mandatory=$true)][string]$NucleiModelPath,
-    [ValidateSet('full','cpu')][string]$RuntimeFlavor = 'full',
+    [ValidateSet('full','cpu')][string]$RuntimeFlavor = 'cpu',
     [string]$OutputDir = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -10,9 +10,10 @@ if ($PSVersionTable.PSEdition -ne 'Core' -or $PSVersionTable.PSVersion -lt [vers
 & $PythonPath -c "import sys; assert sys.version_info[:3] != (3,12,0), 'Python 3.12.0 has a frozen-bytecode bug; use a newer patch release.'"
 if ($LASTEXITCODE -ne 0) { throw 'Unsupported Cellpose build interpreter' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$build = Join-Path $repo 'build\r10\cellpose'
+$build = Join-Path $repo "build\r10\cellpose-$RuntimeFlavor"
 $dist = Join-Path $repo 'dist'
-$target = if ($OutputDir) { [IO.Path]::GetFullPath($OutputDir) } else { Join-Path $dist 'cellpose' }
+$workerFolder = if ($RuntimeFlavor -eq 'cpu') { 'cellpose-cpu' } else { 'cellpose' }
+$target = if ($OutputDir) { [IO.Path]::GetFullPath($OutputDir) } else { Join-Path $dist $workerFolder }
 if ((Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).LinkType) { throw 'Refusing to overwrite a linked runtime directory. Use a separate OutputDir.' }
 if ((Test-Path -LiteralPath $target) -and (Get-ChildItem -LiteralPath $target -Force | Select-Object -First 1)) { throw 'Use an empty OutputDir to avoid mixing CPU and GPU runtime files.' }
 & $PythonPath -c "import torch; assert ('$RuntimeFlavor' != 'cpu' or torch.version.cuda is None), 'CPU builds require CPU-only PyTorch'"

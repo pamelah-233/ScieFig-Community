@@ -37,6 +37,10 @@ class ExportMenuEntry:
 
 MODULE_EXPORT_MENU: dict[str, tuple[ExportMenuEntry, ...]] = {
     "qpcr": (ExportMenuEntry(ACTION_FIGURE, "export_figure"),),
+    "cck8": (
+        ExportMenuEntry(ACTION_FIGURE, "export_figure"),
+        ExportMenuEntry(ACTION_TABLE_EXCEL, "export_excel"),
+    ),
     "wb": (ExportMenuEntry(ACTION_FIGURE, "export_figure"),),
     "fluoro": (
         ExportMenuEntry(ACTION_IMAGE, "export_image"),
@@ -73,6 +77,19 @@ MODULE_EXPORT_MENU: dict[str, tuple[ExportMenuEntry, ...]] = {
                 ExportMenuEntry(ACTION_TABLE_AI_STATS_CSV, "export_he_fiber_stats_csv"),
             ),
         ),
+    ),
+    "transwell": (
+        ExportMenuEntry(ACTION_IMAGE, "export_image"),
+        ExportMenuEntry(ACTION_TABLE, "export_table", (
+            ExportMenuEntry(ACTION_TABLE_EXCEL, "export_excel"),
+            ExportMenuEntry(ACTION_TABLE_RESULTS_CSV, "export_results_csv"),
+        )),
+    ),
+    "scratch": (
+        ExportMenuEntry(ACTION_IMAGE, "export_image"),
+        ExportMenuEntry(ACTION_TABLE, "export_table", (
+            ExportMenuEntry(ACTION_TABLE_RESULTS_CSV, "export_results_csv"),
+        )),
     ),
     "viewer": (ExportMenuEntry(ACTION_IMAGE, "export_image"),),
     "composer": (ExportMenuEntry(ACTION_FIGURE, "export_figure"),),

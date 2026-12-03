@@ -2,7 +2,6 @@
 import cv2
 import numpy as np
 from types import MappingProxyType
-from scipy import ndimage as ndi
 
 
 # Retained baseline: new images may override a copy, never this named recipe.
@@ -44,6 +43,8 @@ def nuclear_signal(image, stain):
 
 
 def object_rows(labels, signal):
+    from scipy import ndimage as ndi
+
     rows = []
     height, width = labels.shape
     for identifier, slices in enumerate(ndi.find_objects(labels), 1):
@@ -64,6 +65,7 @@ def object_rows(labels, signal):
 
 
 def _he_watershed_labels(signal, diameter_px, min_area_px, sensitivity, settings):
+    from scipy import ndimage as ndi
     """Local H contrast for faint nuclei; compact peaks, not fiber-rim seeds."""
     from skimage.feature import peak_local_max
     from skimage.filters import threshold_otsu
@@ -118,6 +120,7 @@ def _he_watershed_labels(signal, diameter_px, min_area_px, sensitivity, settings
 
 
 def _dapi_watershed_labels(signal, diameter_px, min_area_px, sensitivity):
+    from scipy import ndimage as ndi
     from skimage.feature import peak_local_max
     from skimage.filters import threshold_otsu
     from skimage.morphology import h_maxima
@@ -224,6 +227,8 @@ def count_nuclei(image, *, stain, method='watershed', diameter_px=17., min_area_
             if extra_provenance.get('device') != provenance.get('device'):
                 raise RuntimeError('Nuclear recovery passes used different computing devices.')
             candidates, _ = _filter_nuclear_objects(candidates, measured_signal, None, None, min_area_px, max_area_px)
+            from scipy import ndimage as ndi
+
             median = float(np.median(ndi.mean(measured_signal, primary, ids)))
             values = np.unique(candidates); values = values[values > 0]
             accepted = values[ndi.mean(measured_signal, candidates, values) >= .5*median]
@@ -248,6 +253,8 @@ def count_nuclei(image, *, stain, method='watershed', diameter_px=17., min_area_
 
 
 def _filter_nuclear_objects(labels, signal, roi_mask, settings, min_area_px, max_area_px):
+    from scipy import ndimage as ndi
+
     # Select whole objects by centroid; flag truncation rather than counting clipped fragments.
     kept = np.zeros(labels.shape, np.int32)
     rows = object_rows(labels, signal)

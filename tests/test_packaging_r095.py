@@ -19,9 +19,11 @@ def test_build_script_requires_public_key_and_uses_pyinstaller_onedir() -> None:
     assert "config" in script
     assert "journal_presets.json" in script
     assert "ScieFig_R10_Activation_Guide.txt" in script
-    assert "1.2.3" in script
-    assert "filevers=(1, 2, 3, 0)" in script
-    assert "prodvers=(1, 2, 3, 0)" in script
+    assert "['SOFTWARE_VERSION']" in script
+    assert "filevers=($versionTuple)" in script
+    assert "prodvers=($versionTuple)" in script
+    assert '"/DAppVersionValue=$version"' in script
+    assert "dist\\cellpose-cpu" in script
     assert ".scratch" in script
     assert "--icon" in script
     assert "sciefig_app_icon.ico" in script
@@ -37,6 +39,8 @@ def test_build_script_requires_public_key_and_uses_pyinstaller_onedir() -> None:
     assert "local_style_runtime" in script
     assert "tesseract.exe" in script
     assert "matplotlib.backends.backend_svg" in script
+    assert "matplotlib.backends.backend_pdf" in script
+    assert "openslide_bin" in script
 
 
 def test_inno_setup_script_consumes_dist_only_and_registers_shortcuts() -> None:
@@ -46,18 +50,21 @@ def test_inno_setup_script_consumes_dist_only_and_registers_shortcuts() -> None:
     script = script_path.read_text(encoding="utf-8")
 
     assert "AppId={{0C73A76E-0E1D-49D2-A2D1-9809DE8926BE}" in script
-    assert "AppName=ScieFig" in script
-    assert "AppVersion=1.2.3" in script
-    assert "OutputBaseFilename=ScieFig_1.2.3_Setup" in script
-    assert "DefaultDirName={autopf}\\ScieFig" in script
+    assert "AppId={{8B754FA0-AA9C-48CB-9315-D5D71139640B}" in script
+    assert '#define ScieFigName "ScieFig"' in script
+    assert '#define ScieFigName "ScieFig Dev"' in script
+    assert "AppName={#ScieFigName}" in script
+    assert "AppVersion={#AppVersionValue}" in script
+    assert "OutputBaseFilename=ScieFig_{#AppVersionValue}_Windows_Setup" in script
+    assert "DefaultDirName={autopf}\\{#ScieFigName}" in script
     assert "#include FilesList" in script
     listing = (script_path.parent / 'installer_files.py').read_text(encoding='utf-8')
     assert 'DistDir' in listing and '{app}' in listing and 'ignoreversion' in listing
-    assert "Name: \"{autoprograms}\\ScieFig\"" in script
-    assert "Name: \"{autoprograms}\\ScieFig Getting Started\"" in script
+    assert 'Name: "{autoprograms}\\{#ScieFigName}"' in script
+    assert 'Name: "{autoprograms}\\{#ScieFigName} Getting Started"' in script
     assert "LicenseFile=..\\LICENSE" in script
     assert "_internal\\resources\\ScieFig_R10_Activation_Guide.txt" in script
-    assert "Name: \"{autodesktop}\\ScieFig\"" in script
+    assert 'Name: "{autodesktop}\\{#ScieFigName}"' in script
     assert "license_public_key.pem" in script
     assert "SetupIconFile={#IconFile}" in script
     assert "sciefig_app_icon.ico" in script
@@ -78,7 +85,7 @@ def test_build_script_excludes_frozen_internal_icuuc_before_iscc() -> None:
 
     pyinstaller_done = script.find("PyInstaller failed")
     icuuc = script.find("_internal\\icuuc.dll")
-    iscc_block = script.find("if (-not $SkipInstaller)")
+    iscc_block = script.find("if (-not $SkipInstaller)", pyinstaller_done)
     assert pyinstaller_done != -1
     assert icuuc != -1
     assert iscc_block != -1
@@ -132,12 +139,10 @@ def test_user_activation_guide_is_packaged_with_runtime_resources() -> None:
 def test_r10_keeps_r095_license_channel_and_machine_code_formula() -> None:
     root = Path(__file__).resolve().parents[1]
     licensing = (root / "core" / "licensing.py").read_text(encoding="utf-8")
-    constants = (root / "core" / "constants.py").read_text(encoding="utf-8")
 
     assert 'LICENSE_CHANNEL: Final[str] = "R0.95"' in licensing
     assert 'f"{PRODUCT_NAME}|{LICENSE_CHANNEL}|{normalized}"' in licensing
     assert "SOFTWARE\\Microsoft\\Cryptography" in licensing
-    assert 'SOFTWARE_VERSION = "1.2.3"' in constants
     assert "skip_signature" in licensing
     assert "install_license_file" in licensing
     assert "self.validate_license_file(source_path)" in licensing

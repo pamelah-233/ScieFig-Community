@@ -36,9 +36,19 @@ $specPath = Join-Path $buildRoot 'spec'
 $versionFilePath = Join-Path $buildRoot 'version_r10.txt'
 $issPath = Join-Path $PSScriptRoot 'ScieFig_R10.iss'
 $excludedMarkers = @('.scratch', 'tests', '.git', 'docs\superpowers')
-if (-not $CellposeDir) { $CellposeDir = Join-Path $repoRoot 'dist\cellpose' }
+if (-not $CellposeDir) { $CellposeDir = Join-Path $repoRoot 'dist\cellpose-cpu' }
 if (-not (Test-Path (Join-Path $cellposeDir 'ScieFig_Cellpose.exe'))) {
-    throw 'Build the bundled Cellpose runtime with packaging/build_cellpose.ps1 first.'
+    throw 'Build the CPU worker using packaging/build_cellpose.ps1 and requirements-cellpose-cpu-windows.txt.'
+}
+if (-not $SkipInstaller) {
+    $workerManifest = Join-Path $CellposeDir 'runtime.json'
+    $workerInfo = Get-Content -LiteralPath $workerManifest -Raw | ConvertFrom-Json
+    if ($workerInfo.id -ne 'cellpose3-torch212-win64-v1' -or $workerInfo.device -ne 'cpu' -or
+        (Get-ChildItem -LiteralPath $CellposeDir -File -Recurse |
+            Where-Object Name -Match '^(torch_cuda|cublas|cudnn|cudart|cufft|curand|cusolver|cusparse|nvrtc).*\.dll$' |
+            Select-Object -First 1)) {
+        throw 'The Windows installer must contain only the CPU worker. Install GPU support on demand.'
+    }
 }
 if (-not $StyleRuntimeDir) { $StyleRuntimeDir = Join-Path $repoRoot 'build\local_style_runtime' }
 $tesseractDir = Join-Path $StyleRuntimeDir 'tesseract'
@@ -61,11 +71,17 @@ if (-not (Test-Path $iconPath)) {
 New-Item -ItemType Directory -Force -Path $distBase, $buildRoot, $stagingResources, $pyinstallerWorkPath, $specPath | Out-Null
 Copy-Item $resolvedPublicKeyPath $bundledPublicKeyPath -Force
 
-@'
+$pythonCommand = Get-Command python -ErrorAction Stop
+$version = & $pythonCommand.Source -c "import runpy, sys; print(runpy.run_path(sys.argv[1])['SOFTWARE_VERSION'])" (Join-Path $repoRoot 'core\constants.py')
+if ($LASTEXITCODE -ne 0 -or $version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z0-9.-]+)?$') {
+    throw 'Invalid ScieFig version in core/constants.py'
+}
+$versionTuple = "$($Matches[1]), $($Matches[2]), $($Matches[3]), 0"
+@"
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 2, 3, 0),
-    prodvers=(1, 2, 3, 0),
+    filevers=($versionTuple),
+    prodvers=($versionTuple),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -80,12 +96,12 @@ VSVersionInfo(
           '040904B0',
           [
             StringStruct('CompanyName', 'ScieFig'),
-            StringStruct('FileDescription', 'ScieFig 1.2.3'),
-            StringStruct('FileVersion', '1.2.3'),
+            StringStruct('FileDescription', 'ScieFig $version'),
+            StringStruct('FileVersion', '$version'),
             StringStruct('InternalName', 'ScieFig_R10'),
             StringStruct('OriginalFilename', 'ScieFig_R10.exe'),
             StringStruct('ProductName', 'ScieFig'),
-            StringStruct('ProductVersion', '1.2.3')
+            StringStruct('ProductVersion', '$version')
           ]
         )
       ]
@@ -93,12 +109,7 @@ VSVersionInfo(
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
 )
-'@ | Set-Content -Encoding UTF8 $versionFilePath
-
-$pythonCommand = Get-Command python -ErrorAction SilentlyContinue
-if (-not $pythonCommand) {
-    throw 'python is not available on this build machine.'
-}
+"@ | Set-Content -Encoding UTF8 $versionFilePath
 
 $pyinstallerArgs = @(
     '-m'
@@ -139,8 +150,12 @@ $pyinstallerArgs = @(
     'imagecodecs._shared_cython'
     '--hidden-import'
     'matplotlib.backends.backend_svg'
+    '--hidden-import'
+    'matplotlib.backends.backend_pdf'
     '--collect-all'
     'nd2'
+    '--collect-all'
+    'openslide_bin'
     '--collect-all'
     'openpyxl'
     '--collect-all'
@@ -235,7 +250,9 @@ if (-not $SkipInstaller) {
     if (-not $isccPath) {
         throw 'Inno Setup compiler was not found. ISCC.exe is required unless -SkipInstaller is specified.'
     }
-    & $isccPath "/DDistDir=$distDir" "/DOutputDir=$distBase" "/DIconFile=$iconPath" "/DFilesList=$filesList" $issPath
+    $developmentDefine = @()
+    if ($version.EndsWith('-dev')) { $developmentDefine += '/DDevelopmentBuild=1' }
+    & $isccPath "/DDistDir=$distDir" "/DOutputDir=$distBase" "/DIconFile=$iconPath" "/DFilesList=$filesList" "/DAppVersionValue=$version" @developmentDefine $issPath
     if ($LASTEXITCODE -ne 0) {
         throw "ISCC failed with exit code $LASTEXITCODE"
     }

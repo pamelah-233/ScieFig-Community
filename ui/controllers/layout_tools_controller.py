@@ -368,14 +368,15 @@ class LayoutToolsController(QObject):
         if not items: return False
         bounds = self.canvas.view.object_interaction.bounds(items)
         if bounds.isEmpty(): return False
+        from ui.widgets.canvas_graphics_adapter import keep_scene_point_at_view_pos
         from ui.widgets.canvas_zoom import fit_graphics_view_to_rect
         view = self.canvas.view
         controller._fit_timer.stop(); controller._fit_timer_late.stop()
         controller.fit_mode = False
         view.setSceneRect(controller.backend.navigation_rect().united(bounds))
         controller.zoom_factor = fit_graphics_view_to_rect(view,bounds.adjusted(-20,-20,20,20))
+        keep_scene_point_at_view_pos(view, bounds.center(), view.viewport().rect().center())
         controller._sync_controls()
-        controller.view_changed.emit(controller.zoom_factor)
         return True
 
     def change_layer(self, command):
