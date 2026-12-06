@@ -7,6 +7,10 @@ from typing import Any
 from xml.etree import ElementTree
 
 
+# Qt resolves SVG <use> references by the xlink prefix when it parses href.
+ElementTree.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+
+
 @dataclass(frozen=True)
 class SvgTextEntry:
     index: int

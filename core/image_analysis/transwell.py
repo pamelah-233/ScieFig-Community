@@ -79,10 +79,11 @@ def _stain_regions(image: np.ndarray, sensitivity: int, *, gradient: bool) -> tu
     from skimage.feature import peak_local_max
     from skimage.segmentation import watershed
 
-    # Crystal violet attenuates green relative to red and blue. Log ratios
-    # keep the signal from clipping in dark clumps and reject neutral pores.
+    # Compare green with the combined red and blue signal. Blue-shifted
+    # crystal violet can attenuate red along with green; the weaker channel
+    # alone would then suppress visibly stained cells.
     red, green, blue = np.moveaxis(image.astype(np.float32), -1, 0)
-    stain = 100 * np.log((np.minimum(red, blue) + 16) / (green + 16))
+    stain = 100 * np.log(((red + blue) / 2 + 16) / (green + 16))
     field_scale = max(image.shape[:2]) / MAX_TRANSWELL_WORKING_EDGE
     smoothed = cv2.GaussianBlur(stain, (0, 0), max(1.2, 3.5 * field_scale))
     background, strong_stain = np.percentile(smoothed[::4, ::4], (20, 99))
