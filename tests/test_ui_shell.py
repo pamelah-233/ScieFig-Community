@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRect, Qt, QUrl
-from PyQt6.QtGui import QCloseEvent, QColor, QImage, QImageWriter, QPixmap, QWheelEvent
+from PyQt6.QtCore import QAbstractAnimation, QMimeData, QPoint, QPointF, QRect, Qt, QUrl
+from PyQt6.QtGui import QCloseEvent, QColor, QFont, QFontMetrics, QImage, QImageWriter, QPixmap, QWheelEvent
+from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QApplication, QComboBox, QFrame, QGroupBox, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 import pytest
 
@@ -21,6 +23,7 @@ from ui.module_selector import MODULES
 from ui.panels.brightfield_workspace import BrightfieldWorkspace
 from ui.panels.fluorescence_workspace import FluorescenceWorkspace
 from ui.panels.ihc_workspace import IHCWorkspace
+from ui.widgets.app_shell import DEFAULT_RAIL_WIDTH, DEFAULT_RIGHT_WIDTH
 from ui.widgets.canvas_zoom import ZOOM_STEP
 from ui.widgets.preview_canvas import SelectableImageLabel
 from ui.widgets.style_lab_workspace import StyleLabWorkspace
@@ -100,6 +103,12 @@ def _close_widget(widget: QWidget, app: QApplication) -> None:
     app.processEvents()
 
 
+def _wait_for_sidebar_animation(window: MainWindow) -> None:
+    animation = window.v9_shell._splitter_animation
+    if animation is not None and animation.state() == QAbstractAnimation.State.Running:
+        assert QSignalSpy(animation.finished).wait(1500)
+
+
 def _wait_for_analysis(window: MainWindow, key: str, timeout: float = 15.0) -> None:
     deadline = time.monotonic() + timeout
     app = QApplication.instance()
@@ -108,6 +117,7 @@ def _wait_for_analysis(window: MainWindow, key: str, timeout: float = 15.0) -> N
         app.processEvents()
         if time.monotonic() >= deadline:
             raise AssertionError(f"timed out waiting for {key} analysis")
+        QTest.qWait(5)
 
 
 def _wait_for_import(window: MainWindow, module_id: str, timeout: float = 15.0) -> None:
@@ -150,30 +160,28 @@ def _patch_message_box_question(monkeypatch, response):
     return calls
 
 
-def _fake_brightfield_ai_analysis(count: int = 3) -> dict:
-    areas = [10 + index for index in range(count)]
-    centroids = [(float(index + 1), float(index + 2)) for index in range(count)]
-    return {
-        "ai_object_mask": [[0, 1], [2, 3]],
-        "ai_object_count": count,
-        "ai_object_areas_px": areas,
-        "ai_object_centroids": centroids,
-        "results": {
-            "ai_object_count": count,
-            "ai_object_total_area_px": sum(areas),
-            "ai_object_mean_area_px": sum(areas) / max(1, count),
-            "backend": "cellpose_cyto3",
-        },
-        "analysis_metadata": {
-            "analysis_kind": "brightfield_ai_object_count",
-            "model_sha256": "sha256:70cd701c225490dc63e35595070354a8100b0e243135749e63a263aa93cdacb9",
-        },
-        "analysis_warnings": [
-            "Research model: restricted commercial-use status",
-            "AI-assisted object count uses 256x256 resized inference",
-            "Non-square images use direct resize before ONNX inference",
-        ],
-    }
+@pytest.fixture
+def he_fiber_inference(monkeypatch):
+    """Keep GUI tests independent of native Cellpose while exercising real result handling."""
+    import numpy as np
+    from core.image_analysis import cellpose_backend
+
+    def infer(image, *, model, diameter, min_size):
+        labels = np.zeros(image.shape[:2], dtype=np.int32)
+        labels[16:44, 12:42] = 1
+        labels[20:48, 56:90] = 2
+        return labels, {"model": model, "diameter_px": diameter, "min_size_px": min_size}
+
+    warnings = []
+
+    def capture_warning(_parent, title, message, *_args, **_kwargs):
+        warnings.append((title, message))
+        return QMessageBox.StandardButton.Ok
+
+    monkeypatch.setattr(cellpose_backend, "run_cellpose_labels", infer)
+    monkeypatch.setattr(QMessageBox, "warning", capture_warning)
+    yield
+    assert not warnings, warnings
 
 
 def _write_synthetic_ihc_png(path: Path) -> Path:
@@ -261,7 +269,7 @@ def test_main_window_can_be_created_and_switch_modules() -> None:
 
 def test_module_selector_includes_independent_ihc_entry() -> None:
     assert [module_id for module_id, _label, _icon in MODULES] == ["qpcr", "wb", "fluoro", "ihc", "brightfield", "viewer", "composer", "stylelab"]
-    assert [label for _module_id, label, _icon in MODULES] == ["qPCR", "WB", "Fluorescence", "IHC", "Brightfield", "Image Browser", "Composer", "Style Lab"]
+    assert [label for _module_id, label, _icon in MODULES] == ["Tables", "WB", "Fluorescence", "Assays", "Brightfield", "Image Browser", "Composer", "Style Lab"]
 
 
 def test_image_browser_module_wires_canvas_sidebar_stage_tools_and_export(monkeypatch, tmp_path) -> None:
@@ -435,7 +443,7 @@ def test_style_sidebar_stylelab_mode_scrolls_and_avoids_fixed_width() -> None:
     _close_widget(sidebar, app)
 
 
-def test_v9_shell_rail_collapses_restores_and_preserves_module_switching() -> None:
+def test_v9_shell_rail_collapses_restores_and_preserves_module_switching(desktop_screen) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -443,7 +451,7 @@ def test_v9_shell_rail_collapses_restores_and_preserves_module_switching() -> No
     app.processEvents()
 
     window.v9_shell.collapse_rail()
-    app.processEvents()
+    _wait_for_sidebar_animation(window)
 
     assert window.v9_shell.is_rail_collapsed()
     assert not window.module_selector.isVisible()
@@ -453,7 +461,7 @@ def test_v9_shell_rail_collapses_restores_and_preserves_module_switching() -> No
     assert window.v9_shell.rail_reopen_button.isVisible()
 
     window.v9_shell.restore_rail()
-    app.processEvents()
+    _wait_for_sidebar_animation(window)
     window.module_selector.button_for_module("ihc").click()
     app.processEvents()
 
@@ -480,19 +488,19 @@ def test_v9_shell_left_rail_resizes_and_restore_keeps_user_width(desktop_screen)
     assert window.module_selector.width() >= 140
 
     window.v9_shell.collapse_rail()
-    app.processEvents()
+    _wait_for_sidebar_animation(window)
     assert window.v9_shell.rail_width() == 0
     assert window.v9_shell.rail_reopen_button.isVisible()
 
     window.v9_shell.restore_rail()
-    app.processEvents()
+    _wait_for_sidebar_animation(window)
     assert window.v9_shell.rail_width() >= 150
     assert not window.v9_shell.rail_reopen_button.isVisible()
 
     _close_widget(window, app)
 
 
-def test_v9_shell_left_rail_labels_do_not_clip_when_resized() -> None:
+def test_v9_shell_left_rail_labels_do_not_clip_when_resized(desktop_screen) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -500,19 +508,19 @@ def test_v9_shell_left_rail_labels_do_not_clip_when_resized() -> None:
     window.show()
     app.processEvents()
 
-    assert window.v9_shell.rail_width() >= 76
-    for _module_id, button in window.module_selector._buttons.items():
-        text = button.text()
-        assert text
-        assert button.fontMetrics().horizontalAdvance(text) <= button.width() - 2
-
-    window.v9_shell.set_rail_width(80)
-    app.processEvents()
-    assert window.v9_shell.rail_width() >= 76
-    for button in window.module_selector._buttons.values():
-        text = button.text()
-        assert text
-        assert button.fontMetrics().horizontalAdvance(text) <= button.width() - 2
+    assert window.v9_shell.rail_width() == DEFAULT_RAIL_WIDTH
+    for width in (DEFAULT_RAIL_WIDTH, 80):
+        window.v9_shell.set_rail_width(width)
+        app.processEvents()
+        assert window.v9_shell.rail_width() == width
+        for button in window.module_selector._buttons.values():
+            assert button.text() and button.toolTip()
+            font = button.font()
+            if sys.platform in {"darwin", "win32"}:
+                font.setWeight(QFont.Weight.Medium if button.isChecked() else QFont.Weight.Normal)
+            else:
+                font.setBold(button.isChecked())
+            assert QFontMetrics(font).horizontalAdvance(button.text()) <= button.width() - 2
 
     _close_widget(window, app)
 
@@ -525,14 +533,14 @@ def test_v9_shell_right_panel_collapses_restores_and_resizes(desktop_screen) -> 
     window.show()
     app.processEvents()
 
-    assert 360 <= window.v9_shell.right_panel_width() <= 362
+    assert abs(window.v9_shell.right_panel_width() - DEFAULT_RIGHT_WIDTH) <= 2
 
     window.v9_shell.set_right_panel_width(360)
     app.processEvents()
     assert window.v9_shell.right_panel_width() >= 360
 
     window.v9_shell.collapse_right_panel()
-    app.processEvents()
+    _wait_for_sidebar_animation(window)
 
     assert window.v9_shell.is_right_panel_collapsed()
     assert window.v9_shell.right_panel.isVisible()
@@ -541,7 +549,7 @@ def test_v9_shell_right_panel_collapses_restores_and_resizes(desktop_screen) -> 
     assert window.v9_shell.right_show_button.isVisible()
 
     window.v9_shell.right_show_button.click()
-    app.processEvents()
+    _wait_for_sidebar_animation(window)
 
     assert not window.v9_shell.is_right_panel_collapsed()
     assert window.v9_shell.right_panel.isVisible()
@@ -571,7 +579,7 @@ def test_v9_shell_bottom_language_buttons_call_switch_language(monkeypatch) -> N
     _close_widget(window, app)
 
 
-def test_v9_shell_language_switch_retranslates_visible_chrome() -> None:
+def test_v9_shell_language_switch_retranslates_visible_chrome(desktop_screen) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2026,6 +2034,7 @@ def test_ihc_layout_step_opens_editing_tools_without_measurement(tmp_path) -> No
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
     image_path = _write_synthetic_ihc_png(tmp_path / "ihc_layout_no_measure.png")
 
+    window.show()
     window.set_module("ihc")
     window.import_ihc_images([str(image_path)])
     window.set_ihc_workflow_step(3)
@@ -2036,8 +2045,15 @@ def test_ihc_layout_step_opens_editing_tools_without_measurement(tmp_path) -> No
     controller = window.layout_edit_controller
     assert controller.canvas is window.ihc_workspace.layout_canvas
     assert controller.tools.bar.properties.isVisibleTo(window.v9_shell.stagebar)
+    assert controller._docked_scroll is not None
+    assert controller._docked_scroll.widget().isAncestorOf(controller.controls)
+    item = controller.canvas.view.object_interaction.items()[0]
+    item.setSelected(True)
+    window.v9_shell.collapse_right_panel()
     controller.tools.bar.properties.click()
-    assert controller.dialog.isVisible()
+    _wait_for_sidebar_animation(window)
+    assert not window.v9_shell.is_right_panel_collapsed()
+    assert not controller.dialog.isVisible()
     assert window.ihc_workspace.workflow_group.isHidden() is True
 
     _close_widget(window, app)
@@ -2099,6 +2115,7 @@ def test_brightfield_layout_step_opens_editing_tools_without_measurement(tmp_pat
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
     image_path = _write_synthetic_brightfield_he_png(tmp_path / "brightfield_layout_no_measure.png")
 
+    window.show()
     window.set_module("brightfield")
     window.import_brightfield_images([str(image_path)])
     window.set_brightfield_workflow_step(4)
@@ -2109,8 +2126,15 @@ def test_brightfield_layout_step_opens_editing_tools_without_measurement(tmp_pat
     controller = window.layout_edit_controller
     assert controller.canvas is window.brightfield_workspace.layout_canvas
     assert controller.tools.bar.properties.isVisibleTo(window.v9_shell.stagebar)
+    assert controller._docked_scroll is not None
+    assert controller._docked_scroll.widget().isAncestorOf(controller.controls)
+    item = controller.canvas.view.object_interaction.items()[0]
+    item.setSelected(True)
+    window.v9_shell.collapse_right_panel()
     controller.tools.bar.properties.click()
-    assert controller.dialog.isVisible()
+    _wait_for_sidebar_animation(window)
+    assert not window.v9_shell.is_right_panel_collapsed()
+    assert not controller.dialog.isVisible()
     assert window.brightfield_workspace.workflow_group.isHidden() is True
 
     _close_widget(window, app)
@@ -2431,7 +2455,7 @@ def test_brightfield_stats_use_image_level_samples_when_one_image_has_multiple_r
     _close_widget(window, app)
 
 
-def test_brightfield_ai_result_visible_after_run_or_persistence(tmp_path, monkeypatch) -> None:
+def test_brightfield_ai_result_visible_after_run_or_persistence(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2450,6 +2474,7 @@ def test_brightfield_ai_result_visible_after_run_or_persistence(tmp_path, monkey
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
     window._update_brightfield_he_fiber_calibration_status(panel)
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     count = int(panel.analysis["brightfield_ai_object_count_measurements"][-1]["results"]["ai_object_count"])
 
     assert info_calls and info_calls[-1][0] == "H&E Fiber Area"
@@ -2603,16 +2628,17 @@ def test_brightfield_ai_object_count_success_calls_existing_refresh_path(tmp_pat
     panel = window._active_brightfield_panel()
     active_image = panel.active_image()
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
-    monkeypatch.setattr(panel, "create_ai_object_count_measurement", lambda **kwargs: expected_measurement)
+    monkeypatch.setattr(BrightfieldPanel, "create_ai_object_count_measurement", lambda self, **kwargs: expected_measurement)
 
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
 
     assert refreshed_measurements == [expected_measurement]
 
     _close_widget(window, app)
 
 
-def test_brightfield_he_fiber_area_success_text(tmp_path, monkeypatch) -> None:
+def test_brightfield_he_fiber_area_success_text(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2630,6 +2656,7 @@ def test_brightfield_he_fiber_area_success_text(tmp_path, monkeypatch) -> None:
     active_image = panel.active_image()
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     measurement = panel.analysis["brightfield_ai_object_count_measurements"][-1]
     count = int(measurement["results"]["ai_object_count"])
     mean_area = float(measurement["results"]["ai_object_mean_area_px"])
@@ -2645,7 +2672,7 @@ def test_brightfield_he_fiber_area_success_text(tmp_path, monkeypatch) -> None:
     _close_widget(window, app)
 
 
-def test_brightfield_ai_statistics_are_separate_from_traditional_statistics(tmp_path, monkeypatch) -> None:
+def test_brightfield_ai_statistics_are_separate_from_traditional_statistics(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2668,6 +2695,7 @@ def test_brightfield_ai_statistics_are_separate_from_traditional_statistics(tmp_
     window.run_brightfield_analysis()
     _wait_for_analysis(window, "brightfield")
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     ai_measurement = panel.analysis["brightfield_ai_object_count_measurements"][-1]
     ai_count_text = f"{float(ai_measurement['results']['ai_object_count']):.3f}"
 
@@ -2728,7 +2756,7 @@ def test_brightfield_ai_statistics_are_separate_from_traditional_statistics(tmp_
     _close_widget(window, app)
 
 
-def test_brightfield_he_fiber_area_overlay_toggle_survives_language_switch(tmp_path, monkeypatch) -> None:
+def test_brightfield_he_fiber_area_overlay_toggle_survives_language_switch(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2741,6 +2769,7 @@ def test_brightfield_he_fiber_area_overlay_toggle_survives_language_switch(tmp_p
     active_image = panel.active_image()
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
 
     assert window.brightfield_workspace.canvas.current_preview_mode() == "overlay"
     assert window.brightfield_workspace.overlay_preview_button.isEnabled()
@@ -2830,7 +2859,7 @@ def test_ihc_and_brightfield_import_controls_use_add_remove_not_preview_layout(t
     _close_widget(window, app)
 
 
-def test_brightfield_layout_preview_toggle_returns_to_requested_original_or_overlay(tmp_path, monkeypatch) -> None:
+def test_brightfield_layout_preview_toggle_returns_to_requested_original_or_overlay(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2843,6 +2872,7 @@ def test_brightfield_layout_preview_toggle_returns_to_requested_original_or_over
     image_uid = str(panel.active_image()["uid"])
     panel.calibrate_he_fiber_area(image_uid)
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     window.show_brightfield_layout()
 
     assert window.brightfield_workspace.canvas_stack.currentWidget() is window.brightfield_workspace.layout_canvas
@@ -2884,7 +2914,7 @@ def test_brightfield_measurement_scale_line_drag_updates_saved_line(tmp_path, mo
     _close_widget(window, app)
 
 
-def test_brightfield_he_fiber_frequency_chart_uses_um2_axis_after_scale_calibration(tmp_path, monkeypatch) -> None:
+def test_brightfield_he_fiber_frequency_chart_uses_um2_axis_after_scale_calibration(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2898,6 +2928,7 @@ def test_brightfield_he_fiber_frequency_chart_uses_um2_axis_after_scale_calibrat
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
     window.set_brightfield_measurement_scale_line({"x1": 0.0, "y1": 0.0, "x2": 100.0, "y2": 0.0})
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
 
     window.data_panel.brightfield_stats_plot_source_combo.setCurrentIndex(
         window.data_panel.brightfield_stats_plot_source_combo.findData("ai_object_count")
@@ -2944,7 +2975,7 @@ def test_brightfield_scale_actions_use_compact_labels_and_refresh_tooltip() -> N
     _close_widget(window, app)
 
 
-def test_brightfield_he_fiber_table_lists_each_area_and_reopens_matching_overlay(tmp_path, monkeypatch) -> None:
+def test_brightfield_he_fiber_table_lists_each_area_and_reopens_matching_overlay(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -2961,6 +2992,7 @@ def test_brightfield_he_fiber_table_lists_each_area_and_reopens_matching_overlay
         window.select_brightfield_image(image_uid)
         panel.calibrate_he_fiber_area(image_uid)
         window.run_brightfield_ai_object_count()
+        _wait_for_analysis(window, "brightfield-fiber")
 
     first_measurement = panel.analysis["brightfield_ai_object_count_measurements"][0]
     first_areas = first_measurement["results"]["ai_object_areas_px"]
@@ -3023,7 +3055,7 @@ def test_brightfield_and_fluorescence_distribution_controls_offer_percent_mode(t
     _close_widget(window, app)
 
 
-def test_brightfield_frequency_chart_exports_and_reaches_composer(tmp_path, monkeypatch) -> None:
+def test_brightfield_frequency_chart_exports_and_reaches_composer(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -3036,6 +3068,7 @@ def test_brightfield_frequency_chart_exports_and_reaches_composer(tmp_path, monk
     image_uid = str(panel.active_image()["uid"])
     panel.calibrate_he_fiber_area(image_uid)
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     window.data_panel.brightfield_stats_plot_source_combo.setCurrentIndex(
         window.data_panel.brightfield_stats_plot_source_combo.findData("ai_object_count")
     )
@@ -3059,7 +3092,7 @@ def test_brightfield_frequency_chart_exports_and_reaches_composer(tmp_path, monk
     _close_widget(window, app)
 
 
-def test_brightfield_stats_plot_source_switches_between_traditional_and_ai(tmp_path, monkeypatch) -> None:
+def test_brightfield_stats_plot_source_switches_between_traditional_and_ai(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -3082,6 +3115,7 @@ def test_brightfield_stats_plot_source_switches_between_traditional_and_ai(tmp_p
     window.run_brightfield_analysis()
     _wait_for_analysis(window, "brightfield")
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     ai_measurement = panel.analysis["brightfield_ai_object_count_measurements"][-1]
     ai_measurement_uuid = ai_measurement["measurement_uuid"]
     ai_count = float(ai_measurement["results"]["ai_object_count"])
@@ -3111,7 +3145,7 @@ def test_brightfield_stats_plot_source_switches_between_traditional_and_ai(tmp_p
     _close_widget(window, app)
 
 
-def test_brightfield_ai_statistics_csv_export_is_separate(tmp_path, monkeypatch) -> None:
+def test_brightfield_ai_statistics_csv_export_is_separate(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -3125,6 +3159,7 @@ def test_brightfield_ai_statistics_csv_export_is_separate(tmp_path, monkeypatch)
     active_image = panel.active_image()
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     count_text = f"{float(panel.analysis['brightfield_ai_object_count_measurements'][-1]['results']['ai_object_count']):.3f}"
     window.data_panel.brightfield_stats_plot_source_combo.setCurrentIndex(1)
     app.processEvents()
@@ -3143,7 +3178,7 @@ def test_brightfield_ai_statistics_csv_export_is_separate(tmp_path, monkeypatch)
     _close_widget(window, app)
 
 
-def test_brightfield_ai_copy_and_export_use_summary_before_plot_statistics(tmp_path, monkeypatch) -> None:
+def test_brightfield_ai_copy_and_export_use_summary_before_plot_statistics(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -3157,6 +3192,7 @@ def test_brightfield_ai_copy_and_export_use_summary_before_plot_statistics(tmp_p
     active_image = panel.active_image()
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     count_text = f"{float(panel.analysis['brightfield_ai_object_count_measurements'][-1]['results']['ai_object_count']):.3f}"
 
     assert panel.analysis.get("brightfield_ai_object_count_plot_statistics", {}) == {}
@@ -3197,7 +3233,7 @@ def test_brightfield_summary_uses_segmented_regions_wording_for_traditional_meas
     _close_widget(window, app)
 
 
-def test_brightfield_ai_measurement_save_load_populates_ai_results(tmp_path, monkeypatch) -> None:
+def test_brightfield_ai_measurement_save_load_populates_ai_results(tmp_path, monkeypatch, he_fiber_inference) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
@@ -3211,6 +3247,7 @@ def test_brightfield_ai_measurement_save_load_populates_ai_results(tmp_path, mon
     active_image = panel.active_image()
     panel.calibrate_he_fiber_area(str(active_image.get("uid", "")))
     window.run_brightfield_ai_object_count()
+    _wait_for_analysis(window, "brightfield-fiber")
     count = int(panel.analysis["brightfield_ai_object_count_measurements"][-1]["results"]["ai_object_count"])
     target = tmp_path / "bf_ai_roundtrip.sfig"
     window.project.save_sfig(target)
