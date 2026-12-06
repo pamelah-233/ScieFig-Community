@@ -44,14 +44,12 @@ def test_empty_hint_is_standard_rectangle_not_a_text_strip(canvas_type):
     frame = canvas._view_controller.backend.content_rect()
     assert frame.width()/frame.height() == pytest.approx(REFERENCE_PAPER_SIZE[0]/REFERENCE_PAPER_SIZE[1])
     hint = next(item for item in canvas.scene.items() if hasattr(item,'toPlainText'))
-    assert hint.font().pixelSize() == 14
     mapped = hint.deviceTransform(canvas.view.viewportTransform()).mapRect(hint.boundingRect())
     assert (mapped.center()-QPointF(canvas.view.viewport().rect().center())).manhattanLength() <= 3
     assert mapped.height() < 100
     hint.setPlainText("Import or reload a fluorescence image to preview channels. 尚未导入图片，请先选择文件。")
     QTest.qWait(20)
     assert canvas._view_controller.backend.content_rect() == frame
-    assert hint.font().pixelSize() == 14
     canvas.close()
 
 

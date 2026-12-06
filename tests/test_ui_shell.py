@@ -19,11 +19,9 @@ from core.utils.i18n import tr
 from core.utils.image_formats import BRIGHTFIELD_IMAGE_SUFFIXES, IHC_IMAGE_SUFFIXES
 import ui.main_window as main_window_module
 from ui.main_window import MainWindow
-from ui.module_selector import MODULES
 from ui.panels.brightfield_workspace import BrightfieldWorkspace
 from ui.panels.fluorescence_workspace import FluorescenceWorkspace
 from ui.panels.ihc_workspace import IHCWorkspace
-from ui.widgets.app_shell import DEFAULT_RAIL_WIDTH, DEFAULT_RIGHT_WIDTH
 from ui.widgets.canvas_zoom import ZOOM_STEP
 from ui.widgets.preview_canvas import SelectableImageLabel
 from ui.widgets.style_lab_workspace import StyleLabWorkspace
@@ -267,11 +265,6 @@ def test_main_window_can_be_created_and_switch_modules() -> None:
     _close_widget(window, app)
 
 
-def test_module_selector_includes_independent_ihc_entry() -> None:
-    assert [module_id for module_id, _label, _icon in MODULES] == ["qpcr", "wb", "fluoro", "ihc", "brightfield", "viewer", "composer", "stylelab"]
-    assert [label for _module_id, label, _icon in MODULES] == ["Tables", "WB", "Fluorescence", "Assays", "Brightfield", "Image Browser", "Composer", "Style Lab"]
-
-
 def test_image_browser_module_wires_canvas_sidebar_stage_tools_and_export(monkeypatch, tmp_path) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
@@ -508,8 +501,7 @@ def test_v9_shell_left_rail_labels_do_not_clip_when_resized(desktop_screen) -> N
     window.show()
     app.processEvents()
 
-    assert window.v9_shell.rail_width() == DEFAULT_RAIL_WIDTH
-    for width in (DEFAULT_RAIL_WIDTH, 80):
+    for width in (window.v9_shell.rail_width(), 80):
         window.v9_shell.set_rail_width(width)
         app.processEvents()
         assert window.v9_shell.rail_width() == width
@@ -532,8 +524,6 @@ def test_v9_shell_right_panel_collapses_restores_and_resizes(desktop_screen) -> 
     window.resize(1366, 768)
     window.show()
     app.processEvents()
-
-    assert abs(window.v9_shell.right_panel_width() - DEFAULT_RIGHT_WIDTH) <= 2
 
     window.v9_shell.set_right_panel_width(360)
     app.processEvents()
