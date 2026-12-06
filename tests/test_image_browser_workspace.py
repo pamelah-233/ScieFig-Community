@@ -516,7 +516,7 @@ def test_workspace_scale_bar_controls_update_live_state_without_rereading_image(
         app.processEvents()
 
 
-def test_workspace_clicking_scale_bar_uses_editable_default_when_metadata_is_missing(tmp_path) -> None:
+def test_workspace_scale_bar_explains_missing_calibration_and_draws_after_calibration(tmp_path) -> None:
     app = _app()
     source = _write_dummy(tmp_path / "uncalibrated.png")
     image = FakeBrowserImage(source, _rgb(160, 120), metadata={})
@@ -535,8 +535,13 @@ def test_workspace_clicking_scale_bar_uses_editable_default_when_metadata_is_mis
         assert state.um_per_px is None
         assert state.visible is False
         assert workspace.canvas.scale_bar_state.visible is False
-        assert not workspace.error_label.isHidden()
-        assert workspace.error_label.text()
+        assert not workspace.scale_bar_calibration_hint.isHidden()
+        assert workspace.scale_bar_calibration_hint.text()
+
+        workspace.um_per_px_spin.setValue(0.5)
+        assert workspace.canvas.scale_bar_state.visible
+        assert workspace.canvas.scale_bar_state.um_per_px == 0.5
+        assert workspace.scale_bar_calibration_hint.isHidden()
     finally:
         workspace.close()
         workspace.deleteLater()

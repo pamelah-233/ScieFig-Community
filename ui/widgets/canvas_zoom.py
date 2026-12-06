@@ -2,7 +2,7 @@ from __future__ import annotations
 import sys
 from PyQt6 import sip
 
-from PyQt6.QtCore import QPoint, QPointF, QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import QRectF, Qt, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
 
 from core.utils.i18n import bind_i18n, retranslate_bound_widgets
@@ -46,31 +46,13 @@ def format_zoom_percent(factor: float) -> str:
     return f"{round(actual_zoom_factor(factor) * 100):d}%"
 
 
-def _viewport_point(anchor) -> QPoint:
-    if isinstance(anchor, QPoint):
-        return QPoint(anchor)
-    if isinstance(anchor, QPointF):
-        return anchor.toPoint()
-    if hasattr(anchor, "x") and hasattr(anchor, "y"):
-        return QPoint(int(anchor.x()), int(anchor.y()))
-    x, y = anchor
-    return QPoint(int(x), int(y))
-
-
-def zoom_graphics_view_by(view, factor: float, anchor=None) -> float:
+def zoom_graphics_view_by(view, factor: float) -> float:
     current = graphics_view_zoom_factor(view)
     target = next_manual_zoom(current, factor)
     if current <= 0 or abs(target - current) < 1e-12:
         return current
     scale = target / current
-    if anchor is None:
-        view.scale(scale, scale)
-        return graphics_view_zoom_factor(view)
-    point = _viewport_point(anchor)
-    before = view.mapToScene(point)
     view.scale(scale, scale)
-    after = view.mapToScene(point)
-    view.translate(after.x() - before.x(), after.y() - before.y())
     return graphics_view_zoom_factor(view)
 
 

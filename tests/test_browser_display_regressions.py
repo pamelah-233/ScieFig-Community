@@ -68,7 +68,8 @@ def test_thumbnail_area_can_be_dragged_larger_without_moving_canvas(browser_view
     assert thumbnails.height()>before_height+100
     visible=[thumbnails.visualItemRect(thumbnails.item(i)) for i in range(thumbnails.count())]
     assert sum(thumbnails.viewport().rect().contains(rect) for rect in visible)>=2
-    assert browser.settings_scroll.height()>=160
+    assert browser.settings_scroll.height()>=browser.settings_scroll.minimumHeight()
+    assert browser.settings_scroll.verticalScrollBar().maximum()>0
     assert image_center(browser.canvas)==before_center
 
 

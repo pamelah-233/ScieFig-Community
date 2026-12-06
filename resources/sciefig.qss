@@ -154,6 +154,52 @@ QPushButton:pressed {
     background: #221d17;
 }
 
+QPushButton#ImageBrowserFocusButton:checked,
+QPushButton#ImageBrowserBatchColorButton:checked,
+QPushButton#WholeSlideCropLock:checked,
+QPushButton#WholeSlideRegionArm:checked,
+QPushButton#ImageBrowserColorView_original:checked,
+QPushButton#ImageBrowserColorView_corrected:checked,
+QPushButton#ImageBrowserColorView_split:checked {
+    border-color: #9f7458;
+    background: #45342b;
+    color: #ffd2b6;
+}
+
+QPushButton#WholeSlideCropLock { padding: 4px; }
+QProgressBar#WholeSlideCropProgress {
+    background: #302821;
+    border: 0;
+    border-radius: 3px;
+}
+QProgressBar#WholeSlideCropProgress::chunk {
+    background: #c68f71;
+    border-radius: 3px;
+}
+QLabel#WholeSlideLockedCropSize {
+    background: #2c2620;
+    border: 1px solid #9f7458;
+    border-radius: 4px;
+    padding: 4px 6px;
+    color: #ffd2b6;
+}
+
+QPushButton#ImageBrowserColorExport:enabled {
+    background: #c68f71;
+    border-color: #c68f71;
+    color: #211813;
+    font-weight: 600;
+}
+
+QPushButton#ImageBrowserColorExport:enabled:hover { background: #d5a082; }
+QLabel#ImageBrowserColorReferenceThumb { background: #26211f; border: 1px solid #463c35; }
+QScrollArea#ImageBrowserColorScroll { border: none; }
+QListWidget#ImageBrowserThumbnailList[colorBatchActive="true"]::item:selected {
+    background: #4a352b;
+    border: 1px solid #a57558;
+    color: #ffe1cc;
+}
+
 QPushButton#PrimaryButton {
     background: #d97757;
     border: 1px solid #d97757;
@@ -297,6 +343,8 @@ QDoubleSpinBox {
 
 /* Shared integer/decimal steppers, including dialogs and embedded workbenches. */
 QSpinBox, QDoubleSpinBox { padding-right: 32px; min-height: 24px; }
+QWidget#WholeSlideCustomRatio QSpinBox { padding: 3px 6px; min-height: 18px; }
+QWidget#WholeSlideCustomRatio QSpinBox:focus { border-color: #d97757; }
 QGroupBox#FluoroDisplayControls QCheckBox#FluoroDisplayBackground { min-height: 36px; }
 QSpinBox::up-button, QDoubleSpinBox::up-button {
     subcontrol-origin: border;
@@ -551,13 +599,15 @@ QSplitter#V9BodySplitter::handle {
     width: 5px;
 }
 
-QSplitter#ImageBrowserPreviewSplitter::handle:vertical {
+QSplitter#ImageBrowserPreviewSplitter::handle:vertical,
+QSplitter#ImageBrowserCropResultsSplitter::handle:vertical {
     background: #38302a;
     border-top: 1px solid #5a4b40;
     border-bottom: 1px solid #5a4b40;
 }
 
-QSplitter#ImageBrowserPreviewSplitter::handle:vertical:hover {
+QSplitter#ImageBrowserPreviewSplitter::handle:vertical:hover,
+QSplitter#ImageBrowserCropResultsSplitter::handle:vertical:hover {
     background: #6a584b;
 }
 

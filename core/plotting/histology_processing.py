@@ -3,7 +3,6 @@ from copy import deepcopy
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 from core.plotting.histology_display import apply_white_balance, qimage_rgb
 from PyQt6.QtGui import QImage
@@ -14,6 +13,8 @@ ILLUMINATION_METHOD = 'background_and_veil_v2'
 
 def _estimate_central_veil(dark, width, height, rows, columns):
     """Estimate the excess dark level only where the rise spans most sectors."""
+    from scipy.ndimage import gaussian_filter1d
+
     short_side = min(width, height)
     sample_height, sample_width = dark.shape
     y, x = np.ogrid[:sample_height, :sample_width]
@@ -57,6 +58,8 @@ def _estimate_central_veil(dark, width, height, rows, columns):
 
 
 def estimate_illumination(rgb):
+    from scipy.ndimage import gaussian_filter
+
     image = np.asarray(rgb)
     if image.ndim != 3 or image.shape[2] != 3 or min(image.shape[:2]) < 32:
         raise ValueError('Choose a brightfield RGB image at least 32 pixels wide and high.')

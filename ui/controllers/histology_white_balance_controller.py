@@ -1,10 +1,10 @@
 """Histology edits, illumination correction and explicit analysis input selection."""
 from PyQt6 import sip
 import numpy as np
-from PyQt6.QtCore import QObject,QEvent,QRect,Qt,QSignalBlocker,pyqtSignal
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtCore import QObject,QEvent,QRect,QRectF,Qt,QSignalBlocker,pyqtSignal
+from PyQt6.QtGui import QPainter,QPixmap
 from PyQt6.QtWidgets import (QGroupBox,QVBoxLayout,QLabel,QPushButton,QRubberBand,QWidget,
-                            QFormLayout,QSpinBox,QDoubleSpinBox,QCheckBox,QButtonGroup)
+                            QFormLayout,QHBoxLayout,QSlider,QSpinBox,QDoubleSpinBox,QCheckBox,QButtonGroup)
 from pathlib import Path
 from PyQt6.QtWidgets import QFileDialog
 from core.utils.recent_directory import recent_directory,remember_file_directory
@@ -16,6 +16,7 @@ from core.plotting.histology_processing import (
 )
 from core.plotting.fluoro_render import rgb_display_channel
 from core.plotting.fluoro_display import sample_display_point
+from ui.widgets.preview_canvas import draw_preview_split_divider
 
 
 class HistologyWhiteBalanceController(QObject):
@@ -25,6 +26,8 @@ class HistologyWhiteBalanceController(QObject):
         super().__init__(workspace)
         self.workspace=workspace;self.pending=None;self.label=None;self.start=None;self.rubber=None
         self._synced_image = None
+        self._split_source = None
+        self._split_scaled = None
         self.widget=bind_i18n(QGroupBox(),'histology_white_balance','title')
         layout=QVBoxLayout(self.widget)
         self.hint=bind_i18n(QLabel(),'histology_white_balance_hint');self.hint.setWordWrap(True)
@@ -69,8 +72,24 @@ class HistologyWhiteBalanceController(QObject):
         strength_form.addRow(caption,self.illumination_strength)
         layout.addLayout(strength_form)
         self.compare = bind_i18n(QCheckBox(),'histology_compare_original')
-        self.compare.toggled.connect(lambda:self.workspace.canvas.show_original_preview())
+        self.compare.toggled.connect(lambda checked:self._compare_toggled(checked, self.split_compare))
         layout.addWidget(self.compare)
+        self.split_compare = bind_i18n(QCheckBox(), 'color_split')
+        self.split_compare.toggled.connect(lambda checked:self._compare_toggled(checked, self.compare))
+        layout.addWidget(self.split_compare)
+        self.split_controls = QWidget()
+        split_layout = QHBoxLayout(self.split_controls)
+        split_layout.setContentsMargins(0, 0, 0, 0)
+        split_label = bind_i18n(QLabel(), 'viewer_slide_split_point')
+        self.split_position = QSlider(Qt.Orientation.Horizontal)
+        self.split_position.setRange(5, 95)
+        self.split_position.setValue(50)
+        self.split_position.valueChanged.connect(lambda:self.workspace.canvas._refresh_image_display())
+        split_label.setBuddy(self.split_position)
+        split_layout.addWidget(split_label)
+        split_layout.addWidget(self.split_position, 1)
+        self.split_controls.hide()
+        layout.addWidget(self.split_controls)
         for button in (self.pick_button,self.auto_button,self.reset_button,self.export_button):
             button.setMinimumWidth(0)
             layout.addWidget(button)
@@ -93,6 +112,7 @@ class HistologyWhiteBalanceController(QObject):
         self.reset_button.clicked.connect(self.reset)
         self.export_button.clicked.connect(self.choose_export)
         workspace.canvas.display_transform=self.transform
+        workspace.canvas.display_split_preview=self.render_split_preview
         workspace.canvas.preview_mode_changed.connect(self._preview_changed)
 
     def image(self):
@@ -108,8 +128,7 @@ class HistologyWhiteBalanceController(QObject):
             self.cancel()
         if identity != self._synced_image:
             self._synced_image = identity
-            with QSignalBlocker(self.compare):
-                self.compare.setChecked(False)
+            self._clear_comparison()
         self.widget.setEnabled(self.image() is not None)
         image = self.image() or {}
         self.export_button.setEnabled(bool(image))
@@ -131,9 +150,48 @@ class HistologyWhiteBalanceController(QObject):
         self.illumination_strength.setEnabled(enabled)
 
     def transform(self,pixmap):
+        self._split_source = pixmap if self.split_compare.isChecked() else None
+        if self._split_source is None:
+            self._split_scaled = None
         if self.compare.isChecked():
             return pixmap
         return QPixmap.fromImage(processed_histology_qimage(pixmap.toImage(),self.image() or {}))
+
+    def _compare_toggled(self, checked, other):
+        if checked and other.isChecked():
+            with QSignalBlocker(other):
+                other.setChecked(False)
+        self.workspace.canvas.show_original_preview()
+
+    def _clear_comparison(self):
+        for button in (self.compare, self.split_compare):
+            with QSignalBlocker(button):
+                button.setChecked(False)
+        self._split_source = None
+        self._split_scaled = None
+        self.split_controls.hide()
+
+    def render_split_preview(self, display):
+        original = self._split_source
+        if (not self.split_compare.isChecked() or self.workspace.canvas.current_preview_mode() != 'original'
+                or original is None or original.isNull() or display.isNull()):
+            return display
+        key = (original.cacheKey(), display.width(), display.height())
+        if self._split_scaled is None or self._split_scaled[0] != key:
+            scaled = original.scaled(display.size(), Qt.AspectRatioMode.IgnoreAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
+            self._split_scaled = key, scaled
+        result = QPixmap(display)
+        target = QRectF(result.rect())
+        x = target.width() * self.split_position.value() / 100
+        painter = QPainter(result)
+        painter.setClipRect(QRectF(0, 0, x, target.height()))
+        painter.drawPixmap(0, 0, self._split_scaled[1])
+        painter.setClipping(False)
+        draw_preview_split_divider(painter, target, x, tr('color_original'), tr('histology_compare_adjusted'),
+                                   show_handle=False)
+        painter.end()
+        return result
 
     def set_input(self,mode):
         image = self.image()
@@ -201,6 +259,8 @@ class HistologyWhiteBalanceController(QObject):
         self.hint.setText(tr('histology_white_balance_hint'))
 
     def _preview_changed(self, mode, _has_overlay):
+        self.split_controls.setVisible(mode == 'original' and self.split_compare.isChecked()
+                                       and self.workspace.canvas.has_original_pixmap())
         if self.pending and (mode != 'original' or not self.workspace.canvas.has_original_pixmap()):
             self.cancel()
 
@@ -282,8 +342,7 @@ class HistologyWhiteBalanceController(QObject):
         image.pop('illumination_correction',None)
         image.pop('rgb_display',None)
         image['segmentation_input'] = 'raw'
-        with QSignalBlocker(self.compare):
-            self.compare.setChecked(False)
+        self._clear_comparison()
         self._changed('reset_histology_processing')
         self.hint.setText(tr('histology_white_balance_hint'))
         self.sync()

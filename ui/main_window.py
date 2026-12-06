@@ -853,6 +853,7 @@ class MainWindow(QMainWindow):
         self.image_browser_workspace.status_changed.connect(lambda text: self.statusBar().showMessage(text, 4000))
         self.image_browser_workspace.export_failed.connect(lambda text: self.statusBar().showMessage(text, 4000))
         self.image_browser_workspace.send_to_fluorescence_transfer_requested.connect(self.import_browser_fluorescence_transfer)
+        self.image_browser_workspace.send_slide_crops_to_composer.connect(self.import_slide_crops_to_composer)
         self.image_browser_workspace.send_to_wb_requested.connect(self.import_wb_images)
         from ui.controllers.browser_histology_transfer_controller import BrowserHistologyTransferController
         self.browser_histology_transfer = BrowserHistologyTransferController(self)
@@ -1640,34 +1641,42 @@ class MainWindow(QMainWindow):
 
         service.start(key="transwell", work=work, on_success=apply, on_error=fail, is_current=is_current)
 
-    def export_transwell_measurements(self) -> None:
+    def export_transwell_measurements(self, *, excel: bool = False) -> None:
         panel = self._active_ihc_panel()
         results = panel.analysis.get("transwell_measurements", {})
         measured = [(image, results[str(image["uid"])]) for image in panel.images() if str(image["uid"]) in results]
         if not measured:
             QMessageBox.information(self, tr("ihc_task_transwell"), tr("transwell_no_result"))
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("export_results_csv"),
-                                             suggested_export_path("transwell_measurements.csv"), "CSV (*.csv)")
+        suffix = ".xlsx" if excel else ".csv"
+        title = tr("export_excel" if excel else "export_results_csv")
+        file_filter = "Excel (*.xlsx)" if excel else "CSV (*.csv)"
+        path, _ = QFileDialog.getSaveFileName(self, title, suggested_export_path(f"transwell_measurements{suffix}"),
+                                             file_filter)
         if not path:
             return
         target = Path(path)
-        if target.suffix.lower() != ".csv":
-            target = target.with_suffix(".csv")
+        if target.suffix.lower() != suffix:
+            target = target.with_suffix(suffix)
+        columns = ("image", "group", "cell_count", "stained_area_px", "field_area_px", "stained_area_percent",
+                   "sensitivity", "min_area_px", "algorithm")
+        rows = [(image.get("source_name", ""), image.get("group", ""), *(result[key] for key in columns[2:-1]),
+                 result.get("algorithm", DEFAULT_TRANSWELL_ALGORITHM)) for image, result in measured]
         try:
-            with target.open("w", encoding="utf-8-sig", newline="") as output:
-                writer = csv.writer(output)
-                writer.writerow(("image", "group", "cell_count", "stained_area_px", "field_area_px",
-                                 "stained_area_percent", "sensitivity", "min_area_px", "algorithm"))
-                for image, result in measured:
-                    writer.writerow((image.get("source_name", ""), image.get("group", ""), result["cell_count"],
-                                     result["stained_area_px"], result["field_area_px"],
-                                     f'{result["stained_area_percent"]:.4f}', result["sensitivity"],
-                                     result["min_area_px"], result.get("algorithm", DEFAULT_TRANSWELL_ALGORITHM)))
+            if excel:
+                from ui.widgets.measurement_excel_export import export_rows_xlsx
+
+                export_rows_xlsx("Transwell", columns, rows, target)
+            else:
+                with target.open("w", encoding="utf-8-sig", newline="") as output:
+                    writer = csv.writer(output)
+                    writer.writerow(columns)
+                    writer.writerows((*row[:5], f"{row[5]:.4f}", *row[6:]) for row in rows)
         except OSError as error:
-            self._report_export_failure(tr("export_results_csv"), error)
+            self._report_export_failure(title, error)
             return
         remember_file_directory(target)
+        self.statusBar().showMessage(trf("exported_file_status", name=target.name), 4000)
 
     def recalibrate_ihc_from_examples(self) -> None:
         self.ihc_analysis_controller.recalibrate_from_examples()
@@ -3902,18 +3911,23 @@ class MainWindow(QMainWindow):
         canvas.set_pixmap(QPixmap.fromImage(preview), title=tr("ihc_task_transwell"), body=name, is_overlay=False)
         result = panel.analysis.get("transwell_measurements", {}).get(uid)
         if result is not None:
-            marked = preview.convertToFormat(QImage.Format.Format_RGB32)
-            radius = max(3, round(max(preview.width(), preview.height()) / 340))
-            painter = QPainter(marked)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setPen(QPen(QColor("#173831"), max(1, radius / 3)))
-            painter.setBrush(QColor("#4FF1A4"))
-            for x, y in result["centers"]:
-                painter.drawEllipse(QPoint(x, y), radius, radius)
-            painter.end()
+            marked = self._render_transwell_overlay(preview, result["centers"])
             canvas.set_pixmap(QPixmap.fromImage(marked), title=tr("transwell_overlay"), body=name, is_overlay=True)
             if showing_original:
                 canvas.show_original_preview()
+
+    @staticmethod
+    def _render_transwell_overlay(image: QImage, centers) -> QImage:
+        marked = image.convertToFormat(QImage.Format.Format_RGB32)
+        radius = max(3, round(max(image.width(), image.height()) / 340))
+        painter = QPainter(marked)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("#173831"), max(1, radius / 3)))
+        painter.setBrush(QColor("#4FF1A4"))
+        for x, y in centers:
+            painter.drawEllipse(QPoint(x, y), radius, radius)
+        painter.end()
+        return marked
 
     def _refresh_ihc_preview(
         self,
@@ -4375,12 +4389,18 @@ class MainWindow(QMainWindow):
 
     def export_ihc_overlay_image(self) -> None:
         panel = self._active_ihc_panel()
-        if panel.data.get("ihc_measurement_task") == "scratch":
+        task = panel.data.get("ihc_measurement_task")
+        if task == "scratch":
             self.scratch_assay.export_image()
             return
+        active = panel.active_image()
+        if task == "transwell":
+            has_overlay = active is not None and str(active["uid"]) in panel.analysis.get("transwell_measurements", {})
+        else:
+            has_overlay = self._active_ihc_measurement(panel) is not None
         source = self._choose_export_image_source(
-            has_original=panel.active_image() is not None,
-            has_overlay=self._active_ihc_measurement(panel) is not None,
+            has_original=active is not None,
+            has_overlay=has_overlay,
             default_overlay=self.ihc_workspace.current_preview_mode() == "overlay",
         )
         if source is None:
@@ -4412,16 +4432,20 @@ class MainWindow(QMainWindow):
             4000,
         )
 
-    def export_ihc_overlay_png(self) -> None:
-        self.export_ihc_overlay_image()
-
     def export_ihc_overlay_image_to_path(self, path: str | Path) -> Path:
         from ui.panels.ihc_workspace import apply_ihc_native_export_scale
 
         panel = self._active_ihc_panel()
-        measurement = self._active_ihc_measurement_for_export(panel, action_phrase="exporting an overlay")
-        overlay_image = self._render_ihc_overlay_image(panel, measurement)
-        image_uid = str(measurement.get("image_uid", "")).strip()
+        if panel.data.get("ihc_measurement_task") == "transwell":
+            image_uid = str((panel.active_image() or {}).get("uid", ""))
+            result = panel.analysis.get("transwell_measurements", {}).get(image_uid)
+            if result is None:
+                raise ValueError(tr("transwell_no_result"))
+            overlay_image = self._render_transwell_overlay(panel.source_qimage(image_uid), result["centers"])
+        else:
+            measurement = self._active_ihc_measurement_for_export(panel, action_phrase="exporting an overlay")
+            overlay_image = self._render_ihc_overlay_image(panel, measurement)
+            image_uid = str(measurement.get("image_uid", "")).strip()
         overlay_image = apply_ihc_native_export_scale(
             overlay_image,
             panel,
@@ -4432,9 +4456,6 @@ class MainWindow(QMainWindow):
         if not overlay_image.save(str(target), image_format):
             raise ValueError(f"Could not export IHC overlay image: {target}")
         return target
-
-    def export_ihc_overlay_png_to_path(self, path: str | Path) -> Path:
-        return self.export_ihc_overlay_image_to_path(path)
 
     def export_ihc_original_image_to_path(self, path: str | Path, *, adjusted: bool = False) -> Path:
         from ui.panels.ihc_workspace import apply_ihc_native_export_scale
@@ -5582,7 +5603,13 @@ class MainWindow(QMainWindow):
         remember_file_directory(path)
         self.import_external_images_to_shelf([path], place_first=True)
 
-    def import_external_images_to_shelf(self, paths: list[str], place_first: bool = False) -> None:
+    def import_slide_crops_to_composer(self, payloads: list[dict]) -> None:
+        transfers = {item['path']: item for item in payloads}
+        self.import_external_images_to_shelf(list(transfers), transfer_by_path=transfers)
+        self.composer_workspace.show_assets()
+
+    def import_external_images_to_shelf(self, paths: list[str], place_first: bool = False, *,
+                                        transfer_by_path=None) -> None:
         if self.active_module != "composer":
             return
         imported_panels = []
@@ -5591,6 +5618,9 @@ class MainWindow(QMainWindow):
             try:
                 panel = ExternalImagePanel(panel_id=f"ExternalImage{len(self.project.panels) + len(imported_panels) + 1}")
                 panel.import_image(path)
+                if payload := (transfer_by_path or {}).get(path):
+                    panel.data['browser_scale_display'] = deepcopy(payload.get('display', {}))
+                    panel.data['microscopy_calibration'] = deepcopy(payload.get('calibration', {}))
                 self.project.add_panel(panel)
                 self.project.append_audit("composer_import_external_image", Path(path).name)
                 imported_panels.append(panel)
@@ -8763,9 +8793,14 @@ class MainWindow(QMainWindow):
         self._click_enabled_export_button(self.data_panel.ihc_export_results_csv_button)
 
     def _export_active_excel(self) -> None:
-        if self.active_module == "fluoro":
+        if self.is_cck8_active():
+            button = self.cck8_workspace.export_excel_button
+        elif self.active_module == "fluoro":
             button = getattr(self.fluoro_workspace, "fluoro_measurement_excel_button", None)
         elif self.active_module == "ihc":
+            if self._active_ihc_panel().data.get("ihc_measurement_task") == "transwell":
+                self.export_transwell_measurements(excel=True)
+                return
             button = self.data_panel.ihc_measurement_excel_button
         elif self.active_module == "brightfield":
             button = self.data_panel.brightfield_measurement_excel_button
@@ -8801,6 +8836,9 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, title, message)
 
     def export_viewer_native_image(self) -> None:
+        if self.image_browser_workspace.slide_selected or self.image_browser_workspace.slide_crop_selected:
+            self.image_browser_workspace.choose_export_path()
+            return
         if getattr(self.image_browser_workspace, "_cached_image", None) is None:
             QMessageBox.information(self, tr("export"), tr("viewer_export_failed"))
             return
@@ -8840,12 +8878,7 @@ class MainWindow(QMainWindow):
                 self._export_qpcr_figure()
             return
         if self.active_module == "ihc":
-            task = self._active_ihc_panel().data.get("ihc_measurement_task")
-            if task == "transwell":
-                self.export_transwell_measurements()
-            elif task == "scratch":
-                self._export_active_image()
-            else:
+            if self._active_ihc_panel().data.get("ihc_measurement_task") not in ("transwell", "scratch"):
                 self._export_ihc_layout_figure()
             return
         if self.active_module == "brightfield":
@@ -9101,20 +9134,17 @@ class MainWindow(QMainWindow):
         )
 
     def export_active_module(self) -> None:
-        if self.active_module == "stylelab" or not menu_entries_for_module(self.active_module):
+        module = self.active_module
+        if self.is_cck8_active():
+            module = "cck8"
+        elif module == "ihc":
+            task = self._active_ihc_panel().data.get("ihc_measurement_task")
+            if task in ("transwell", "scratch"):
+                module = task
+        if not menu_entries_for_module(module):
             QMessageBox.information(self, tr("export"), tr("export_stylelab_empty"))
             return
-        menu = build_export_menu(self, self.active_module, self._export_menu_callbacks())
-        if (self.active_module == "ihc"
-                and self._active_ihc_panel().data.get("ihc_measurement_task") == "scratch"):
-            for action in menu.actions():
-                submenu = action.menu()
-                if submenu is not None:
-                    for child in submenu.actions():
-                        child.setVisible(child.data() == ACTION_TABLE_RESULTS_CSV)
-                    action.setVisible(any(child.isVisible() for child in submenu.actions()))
-                else:
-                    action.setVisible(action.data() == ACTION_IMAGE)
+        menu = build_export_menu(self, module, self._export_menu_callbacks())
         button = None
         if hasattr(self, "v9_shell"):
             button = self.v9_shell._action_buttons.get("export")

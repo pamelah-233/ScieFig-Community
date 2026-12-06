@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 from typing import Any, Callable
 
-from PyQt6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, pyqtSignal
+import numpy as np
+from PyQt6.QtCore import QObject, QItemSelectionModel, QRunnable, QSize, Qt, QThreadPool, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -18,21 +21,25 @@ from PyQt6.QtWidgets import (
     QFontComboBox,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QListWidget,
     QListWidgetItem,
     QPushButton,
     QScrollArea,
     QSpinBox,
     QSplitter,
+    QStackedWidget,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
 from core.image_browser import ScaleBarState
-from core.utils.image_formats import WB_IMAGE_SUFFIXES
+from core.utils.image_formats import WB_IMAGE_SUFFIXES, WHOLE_SLIDE_SUFFIXES
 from core.utils.i18n import bind_i18n, retranslate_bound_widgets, tr
-from core.utils.recent_directory import recent_directory, remember_directory
+from core.utils.recent_directory import recent_directory, remember_directory, remember_file_directory
+from ui.controllers.image_browser_color_controller import ImageBrowserColorController
+from ui.controllers.whole_slide_controller import SlideWorkflow
 from ui.export_menu import apply_native_png_suffix
 from ui.widgets.image_browser_canvas import ImageBrowserCanvas
 
@@ -116,6 +123,7 @@ class ImageBrowserWorkspace(QWidget):
     send_to_fluorescence_requested = pyqtSignal(list)
     send_to_fluorescence_transfer_requested = pyqtSignal(list)
     send_to_histology_transfer_requested = pyqtSignal(str, list)
+    send_slide_crops_to_composer = pyqtSignal(list)
     send_to_wb_requested = pyqtSignal(list)
     browser_state_changed = pyqtSignal()
 
@@ -138,6 +146,7 @@ class ImageBrowserWorkspace(QWidget):
         self._thumbnail = thumbnail
         self._snapshot = snapshot or _core_snapshot
         self._to_qimage = to_qimage or _core_to_qimage
+        self._owns_thread_pool = thread_pool is None
         if thread_pool is None:
             self.thread_pool = QThreadPool(self)
             self.thread_pool.setMaxThreadCount(2)
@@ -152,14 +161,17 @@ class ImageBrowserWorkspace(QWidget):
         self._manual_calibrations: dict[str, dict | float | None] = {}
         self._resolved_calibrations: dict[str, dict[str, Any]] = {}
         self._scale_bar_controls_blocked = False
+        self._pending_scale_bar_path = None
         self._restoring = False
         self._candidate_transfer_busy = False
+        self._slide_exporting = False
         self._candidate_results: list[str | None] = []
         self._candidate_pending = 0
         self._candidate_errors: list[str] = []
         self._candidate_index_by_path: dict[str, int] = {}
         self._transfer_tempdir = TemporaryDirectory(prefix="sciefig-image-browser-")
         self.transfer_dir = Path(self._transfer_tempdir.name)
+        self.transfer_session_ending = Event()
         self._placeholder_icon = self._make_placeholder_icon()
         self._signals = _BrowserSignals(self)
         self._signals.succeeded.connect(self._on_worker_succeeded)
@@ -171,6 +183,8 @@ class ImageBrowserWorkspace(QWidget):
         self.canvas.line_selection_cancelled.connect(lambda:self._set_draw_scale_line(False))
         self.canvas.previous_requested.connect(lambda:self._navigate_image(-1))
         self.canvas.next_requested.connect(lambda:self._navigate_image(1))
+        self.canvas.whole_slide.viewport.frame_requested.connect(self._load_slide_frame)
+        self.canvas.whole_slide.export_requested.connect(self.choose_export_path)
         self.canvas.set_module('viewer', tr('module_viewer_canvas'))
         self.side_panel = self._build_side_panel()
         self.retranslate()
@@ -211,7 +225,7 @@ class ImageBrowserWorkspace(QWidget):
         self.thumbnail_list.setWordWrap(True)
         self.thumbnail_list.setSpacing(8)
         self.thumbnail_list.setUniformItemSizes(True)
-        self.thumbnail_list.setMinimumHeight(196)
+        self.thumbnail_list.setMinimumHeight(100)
         self.thumbnail_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.thumbnail_list.currentItemChanged.connect(self._on_current_item_changed)
         self.thumbnail_list.itemSelectionChanged.connect(self._update_candidate_button)
@@ -219,7 +233,23 @@ class ImageBrowserWorkspace(QWidget):
         self.preview_splitter.setObjectName("ImageBrowserPreviewSplitter")
         self.preview_splitter.setChildrenCollapsible(False)
         self.preview_splitter.setHandleWidth(8)
-        self.preview_splitter.addWidget(self.thumbnail_list)
+        self.color = ImageBrowserColorController(self)
+        self.slides = SlideWorkflow(self)
+        thumbnail_panel = QWidget()
+        thumbnail_layout = QVBoxLayout(thumbnail_panel)
+        thumbnail_layout.setContentsMargins(0, 0, 0, 0)
+        thumbnail_layout.setSpacing(6)
+        thumbnail_layout.addWidget(self.thumbnail_list, 1)
+        thumbnail_layout.addWidget(self.color.actions)
+        self.crop_results_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.crop_results_splitter.setObjectName('ImageBrowserCropResultsSplitter')
+        self.crop_results_splitter.setChildrenCollapsible(False)
+        self.crop_results_splitter.setHandleWidth(8)
+        self.crop_results_splitter.addWidget(thumbnail_panel)
+        self.crop_results_splitter.addWidget(self.slides.results_panel)
+        self.crop_results_splitter.setSizes([240, 158])
+        self.crop_results_splitter.setStretchFactor(0, 1)
+        self.preview_splitter.addWidget(self.crop_results_splitter)
         layout.addWidget(self.preview_splitter, 1)
 
         # Calibration/appearance settings scroll independently instead of consuming
@@ -232,9 +262,32 @@ class ImageBrowserWorkspace(QWidget):
         self.settings_scroll.setObjectName('ImageBrowserSettingsScroll')
         self.settings_scroll.setWidgetResizable(True)
         self.settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.settings_scroll.setMinimumHeight(160)
+        self.settings_scroll.setMinimumHeight(104)
         self.settings_scroll.setWidget(settings)
-        self.preview_splitter.addWidget(self.settings_scroll)
+        self.settings_pages = QStackedWidget()
+        self.settings_pages.addWidget(self.settings_scroll)
+        self.settings_pages.addWidget(self.color.panel)
+        self.slide_settings = QScrollArea()
+        self.slide_settings.setObjectName('ImageBrowserSlideSettingsScroll')
+        self.slide_settings.setWidgetResizable(True)
+        self.slide_settings.setFrameShape(QScrollArea.Shape.NoFrame)
+        slide_contents = QWidget()
+        slide_layout = QVBoxLayout(slide_contents)
+        slide_layout.setContentsMargins(0, 0, 0, 0)
+        slide_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        self.slide_settings.setWidget(slide_contents)
+        slide_hint = bind_i18n(QLabel(), 'viewer_slide_hint')
+        slide_hint.setWordWrap(True)
+        self.slide_error = QLabel()
+        self.slide_error.setObjectName('ImageBrowserError')
+        self.slide_error.setWordWrap(True)
+        self.slide_error.hide()
+        slide_layout.addWidget(slide_hint)
+        slide_layout.addWidget(self.slides.tabs)
+        slide_layout.addWidget(self.slide_error)
+        slide_layout.addStretch(1)
+        self.settings_pages.addWidget(self.slide_settings)
+        self.preview_splitter.addWidget(self.settings_pages)
         self.preview_splitter.setSizes([360, 420])
         self.preview_splitter.setStretchFactor(0, 1)
         self.preview_splitter.setStretchFactor(1, 1)
@@ -249,7 +302,8 @@ class ImageBrowserWorkspace(QWidget):
         layout.addWidget(self.metadata_label)
         layout.addWidget(self.calibration_label)
 
-        self.scale_bar_checkbox = bind_i18n(QCheckBox(), "viewer_add_scale_bar")
+        self.scale_bar_checkbox = bind_i18n(QCheckBox(), "viewer_show_calibrated_scale_bar")
+        bind_i18n(self.scale_bar_checkbox, 'viewer_show_calibrated_scale_bar_tip', 'toolTip')
         self.scale_bar_checkbox.setObjectName("ImageBrowserScaleBar")
         self.scale_bar_checkbox.toggled.connect(self._refresh_scale_bar_preview)
         layout.addWidget(self.scale_bar_checkbox)
@@ -257,7 +311,13 @@ class ImageBrowserWorkspace(QWidget):
         self.scale_bar_drag_hint = bind_i18n(QLabel(), "viewer_scale_bar_drag_hint")
         self.scale_bar_drag_hint.setObjectName("ImageBrowserScaleBarDragHint")
         self.scale_bar_drag_hint.setWordWrap(True)
+        self.scale_bar_drag_hint.hide()
         layout.addWidget(self.scale_bar_drag_hint)
+        self.scale_bar_calibration_hint = bind_i18n(QLabel(), 'viewer_scale_bar_uncalibrated')
+        self.scale_bar_calibration_hint.setObjectName('ImageBrowserError')
+        self.scale_bar_calibration_hint.setWordWrap(True)
+        self.scale_bar_calibration_hint.hide()
+        layout.addWidget(self.scale_bar_calibration_hint)
 
         self.length_label = bind_i18n(QLabel(), "viewer_length_um")
         self.length_spin = QDoubleSpinBox()
@@ -367,6 +427,12 @@ class ImageBrowserWorkspace(QWidget):
             setattr(self, 'send_to_'+destination+'_button', button)
             layout.addWidget(button)
 
+        self.send_to_composer_button = bind_i18n(QPushButton(), 'viewer_slide_send_composer')
+        self.send_to_composer_button.setObjectName('ImageBrowserSendToComposerButton')
+        self.send_to_composer_button.clicked.connect(lambda: self.slides.send('composer'))
+        self.send_to_composer_button.hide()
+        layout.addWidget(self.send_to_composer_button)
+
         self.send_to_wb_button = bind_i18n(QPushButton(), 'viewer_send_to_wb')
         self.send_to_wb_button.setObjectName('ImageBrowserSendToWBButton')
         bind_i18n(self.send_to_wb_button, 'viewer_send_to_wb_hint', 'toolTip')
@@ -389,6 +455,7 @@ class ImageBrowserWorkspace(QWidget):
         bind_i18n(self.calibration_controls.length_label, 'viewer_length_um')
         self.calibration_controls.scale_style_provider = self._scale_preset_style
         self.calibration_controls.scale_style_applied.connect(self._apply_scale_preset_style)
+        self.slides.transfer_availability_changed.connect(self._update_candidate_button)
         return panel
 
     def _scale_preset_style(self):
@@ -420,6 +487,10 @@ class ImageBrowserWorkspace(QWidget):
 
     def retranslate(self) -> None:
         self.canvas.retranslate()
+        self.slides.retranslate()
+        handle = self.crop_results_splitter.handle(1)
+        handle.setToolTip(tr('viewer_slide_crop_resize_results'))
+        handle.setAccessibleName(tr('viewer_slide_crop_resize_results'))
         retranslate_bound_widgets(self)
         retranslate_bound_widgets(self.canvas)
         retranslate_bound_widgets(self.side_panel)
@@ -434,6 +505,7 @@ class ImageBrowserWorkspace(QWidget):
             if self.thumbnail_list.count() == 0 and self._folder is not None:
                 self.error_label.setText(tr("viewer_no_images"))
         self._update_candidate_button()
+        self.color.retranslate()
 
     def fit_to_canvas(self) -> None:
         self.canvas.fit_to_canvas()
@@ -449,6 +521,12 @@ class ImageBrowserWorkspace(QWidget):
             self.open_folder(self._folder, retain_states=True)
 
     def choose_export_path(self) -> None:
+        if self.slide_crop_selected:
+            self.slides.choose_archive()
+            return
+        if self.slide_selected:
+            self._choose_slide_export()
+            return
         host = self.window()
         exporter = getattr(host, "export_viewer_native_image", None)
         if callable(exporter) and host is not self:
@@ -465,24 +543,33 @@ class ImageBrowserWorkspace(QWidget):
         path = apply_native_png_suffix(path)
         self.export_snapshot(path)
 
-    def open_folder(self, folder: str | Path, *, retain_states: bool | None = None) -> None:
+    def open_folder(self, folder: str | Path, *, retain_states: bool | None = None,
+                    initial_image: Path | None = None) -> None:
         if self._candidate_transfer_busy:
             self.status_changed.emit(tr("viewer_transfer_preparing"))
             return
         self._set_draw_scale_line(False)
+        self.color.reset()
+        self._show_slide_mode(False)
         target = Path(folder)
         keep = bool(retain_states)
         if retain_states is None and self._folder is not None and target == self._folder:
             keep = True
-        retained_states = dict(self._scale_bar_states) if keep else {}
-        retained_manual = dict(self._manual_calibrations) if keep else {}
-        retained_cals = dict(self._resolved_calibrations) if keep else {}
+        crop_keys = {str(path) for path in self.slides.crops}
+        retained_states = {key: value for key, value in self._scale_bar_states.items() if keep or key in crop_keys}
+        retained_manual = {key: value for key, value in self._manual_calibrations.items() if keep or key in crop_keys}
+        retained_cals = {key: value for key, value in self._resolved_calibrations.items() if keep or key in crop_keys}
         self._generation += 1
         generation = self._generation
         self._folder = target
         self._cached_path = None
         self._cached_image = None
         self._requested_path = None
+        self._pending_scale_bar_path = None
+        self.scale_bar_calibration_hint.hide()
+        self.scale_bar_drag_hint.hide()
+        self._set_crop_controls()
+        self.slides.reflect_selection(None)
         self._scale_bar_states.clear()
         self._manual_calibrations.clear()
         self._resolved_calibrations.clear()
@@ -512,6 +599,7 @@ class ImageBrowserWorkspace(QWidget):
             self.status_changed.emit(tr("viewer_no_images"))
             self._notify_browser_state_changed()
             return
+        initial_item = None
         for path in paths:
             key = str(path)
             if key in retained_states:
@@ -525,6 +613,12 @@ class ImageBrowserWorkspace(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, key)
             item.setToolTip(str(path))
             self.thumbnail_list.addItem(item)
+            if path == initial_image:
+                initial_item = item
+        if initial_item is not None:
+            self.thumbnail_list.setCurrentItem(initial_item)
+            self.thumbnail_list.scrollToItem(initial_item)
+        for path in paths:
             self._start_job(generation, "thumbnail", Path(path))
         self.status_changed.emit(tr("viewer_status_ready"))
         self._notify_browser_state_changed()
@@ -532,12 +626,101 @@ class ImageBrowserWorkspace(QWidget):
     def select_image(self, path: str | Path) -> None:
         self._set_draw_scale_line(False)
         resolved = Path(path)
+        if resolved != self._requested_path:
+            self._pending_scale_bar_path = None
         self._requested_path = resolved
+        self.slides.reflect_selection(resolved)
+        if self.slide_selected:
+            if self.canvas.whole_slide.source is not None and self.canvas.whole_slide.source.path == resolved:
+                return
+            self.color.reset()
+            self._cached_path = None
+            self._cached_image = None
+            self.canvas.clear_figure()
+            self._show_slide_mode(True)
+            self._set_error('')
+            self.status_changed.emit(tr('viewer_slide_opening'))
+            self._start_job(self._generation, 'slide', resolved, lambda: self._open_slide(resolved))
+            return
+        if not self.canvas.whole_slide.isHidden():
+            self._show_slide_mode(False)
+            self._set_error('')
+        self._set_crop_controls()
+        self.color.preview_changed()
         self._sync_navigation()
         if self._cached_path == resolved and self._cached_image is not None:
             self._apply_image(self._cached_image, reset_view=False)
             return
         self._start_job(self._generation, "image", resolved)
+
+    @property
+    def slide_selected(self):
+        return self._requested_path is not None and self._requested_path.suffix.lower() in WHOLE_SLIDE_SUFFIXES
+
+    @property
+    def slide_crop_selected(self):
+        return self._requested_path in self.slides.crops
+
+    def _set_crop_controls(self):
+        crop = self.slides.crops.get(self._requested_path)
+        ordinary = not self.slide_selected and crop is None
+        for control in (self.color.actions, self.send_to_wb_button, self.export_button):
+            control.setVisible(ordinary)
+        brightfield = crop is not None and not crop.fluorescence
+        self.send_to_brightfield_button.setVisible(ordinary or brightfield)
+        self.send_to_ihc_button.setVisible(ordinary or brightfield)
+        self.send_to_fluorescence_button.setVisible(ordinary or (crop is not None and crop.fluorescence))
+        self.send_to_composer_button.setVisible(crop is not None)
+        self._update_candidate_button()
+
+    def _show_slide_mode(self, active):
+        self.canvas.show_slide(active)
+        self.slides.set_source(None)
+        self._set_crop_controls()
+        self.settings_pages.setCurrentWidget(self.slide_settings if active else self.settings_scroll)
+
+    def _open_slide(self, path):
+        from core.image_analysis.whole_slide import WholeSlide
+
+        slide = WholeSlide(path)
+        overview = self._to_qimage(np.asarray(slide.thumbnail()))
+        return slide, overview
+
+    def _load_slide_frame(self, slide, request):
+        viewport = self.canvas.whole_slide.viewport
+        tone, white = viewport.tone, viewport.white
+
+        def read():
+            before, after = slide.display_frames(request, tone, white)
+            return slide, request, self._to_qimage(np.asarray(before)), (
+                self._to_qimage(np.asarray(after)) if after is not None else None
+            )
+
+        self._start_job(self._generation, 'slide_frame', slide.path, read)
+
+    def _choose_slide_export(self):
+        view = self.canvas.whole_slide
+        slide, selected = view.source, view.viewport.selection
+        if self._slide_exporting or slide is None:
+            return
+        if selected is None:
+            self._set_error(tr('viewer_slide_select_first'))
+            return
+        if selected[2] * selected[3] > slide.crop_pixel_limit:
+            self._set_error(tr('viewer_slide_roi_pixel_limit').format(limit=slide.crop_pixel_limit))
+            return
+        suggestion = Path(recent_directory() or slide.path.parent) / f'{slide.path.stem}_ROI.png'
+        path, _ = QFileDialog.getSaveFileName(self.side_panel, tr('viewer_slide_export'), str(suggestion), 'PNG (*.png)')
+        if not path:
+            return
+        destination = Path(apply_native_png_suffix(path))
+        if destination.resolve() == slide.path.resolve():
+            return
+        self._slide_exporting = True
+        view.export_button.setEnabled(False)
+        self._set_error('')
+        self.status_changed.emit(tr('viewer_slide_exporting'))
+        self._start_job(self._generation, 'slide_export', destination, lambda: slide.export_region(selected, destination))
 
     def _navigate_image(self,step):
         path=self._requested_path or self._cached_path
@@ -547,6 +730,8 @@ class ImageBrowserWorkspace(QWidget):
         if row>=0 and 0<=target<self.thumbnail_list.count():
             if target==self.thumbnail_list.currentRow():
                 self.select_image(self.thumbnail_list.item(target).data(Qt.ItemDataRole.UserRole))
+            elif self.color.active:
+                self.thumbnail_list.setCurrentRow(target, QItemSelectionModel.SelectionFlag.NoUpdate)
             else:
                 self.thumbnail_list.setCurrentRow(target)
 
@@ -604,27 +789,29 @@ class ImageBrowserWorkspace(QWidget):
             self.export_failed.emit(message)
             return False
         state = self.scale_bar_state_for(self._cached_path or self._cached_image.path)
+        target = Path(path)
         try:
-            snapshot = self._snapshot(
-                self._cached_image,
-                show_scale_bar=bool(state.visible),
-                length_um=float(state.length_um),
-                manual_um_per_px=None,
-                scale_bar_state=state,
-            )
+            if getattr(self._cached_image, 'native_size', None) is not None:
+                from core.image_analysis.whole_slide import write_crop_overlay
+
+                write_crop_overlay(self._cached_image.path, target, asdict(state))
+            else:
+                snapshot = self._snapshot(
+                    self._cached_image,
+                    show_scale_bar=bool(state.visible),
+                    length_um=float(state.length_um),
+                    manual_um_per_px=None,
+                    scale_bar_state=state,
+                )
+                if not snapshot.save(str(target), 'PNG'):
+                    raise OSError(tr('viewer_export_failed'))
         except Exception as exc:
             message = str(exc) or tr("viewer_scale_bar_uncalibrated")
             self._set_error(message)
             self.export_failed.emit(message)
             return False
-        target = str(path)
-        if not snapshot.save(target, "PNG"):
-            message = tr("viewer_export_failed")
-            self._set_error(message)
-            self.export_failed.emit(message)
-            return False
         self._set_error("")
-        self.status_changed.emit(Path(target).name)
+        self.status_changed.emit(target.name)
         return True
 
     def _start_job(
@@ -648,7 +835,9 @@ class ImageBrowserWorkspace(QWidget):
             return self._load(path)
 
         worker = _BrowserWorker(self._signals, generation, kind, path_text, work)
-        self.thread_pool.start(worker, 1 if kind == "image" else 0)
+        priority = kind in {'image', 'color_preview', 'color_reference', 'color_export',
+                            'slide', 'slide_frame', 'slide_export'} or kind.startswith('wsi_')
+        self.thread_pool.start(worker, int(priority))
 
     def _on_current_item_changed(self, current: QListWidgetItem | None, _previous: QListWidgetItem | None = None) -> None:
         if current is None:
@@ -728,7 +917,8 @@ class ImageBrowserWorkspace(QWidget):
             self.font_combo.setCurrentFont(QFont(str(state.font_family or "Arial")))
             self._set_color_button(self.line_color_button, state.line_color)
             self._set_color_button(self.text_color_button, state.text_color)
-            self.scale_bar_checkbox.setChecked(bool(state.visible))
+            self.scale_bar_checkbox.setChecked(bool(state.visible) or self._pending_scale_bar_path == Path(image.path))
+            self._show_scale_bar_calibration_hint(state)
         finally:
             self._scale_bar_controls_blocked = False
 
@@ -759,15 +949,19 @@ class ImageBrowserWorkspace(QWidget):
         state.text_position = str(self.text_position_combo.currentData())
         state.visible = bool(self.scale_bar_checkbox.isChecked() and state.um_per_px is not None)
 
-        if self.scale_bar_checkbox.isChecked() and state.um_per_px is None:
-            self._set_error(tr("viewer_scale_bar_uncalibrated"))
-        else:
-            self._set_error("")
+        waiting = self.scale_bar_checkbox.isChecked() and state.um_per_px is None
+        self._pending_scale_bar_path = Path(self._cached_image.path) if waiting else None
+        self._show_scale_bar_calibration_hint(state)
+        self._update_metadata_labels(self._cached_image)
         self._cache_resolved_calibration(self._cached_image)
         if merged.get('calibration_source')=='manual_line':
             self._sync_scale_bar_controls(state,self._cached_image)
         self.canvas.set_scale_bar_state(state)
         self._notify_browser_state_changed()
+
+    def _show_scale_bar_calibration_hint(self, state):
+        self.scale_bar_calibration_hint.setVisible(self.scale_bar_checkbox.isChecked() and state.um_per_px is None)
+        self.scale_bar_drag_hint.setVisible(bool(state.visible and state.um_per_px))
 
     def _apply_calibration_preset(self, updates) -> None:
         if self._cached_image is None:
@@ -835,20 +1029,30 @@ class ImageBrowserWorkspace(QWidget):
         button.setStyleSheet(f"background-color: {value};")
 
     def _update_candidate_button(self) -> None:
+        self.color.refresh()
         if not hasattr(self, "send_to_fluorescence_button"):
             return
-        enabled = bool(self.thumbnail_list.selectedItems()) and not self._candidate_transfer_busy
+        if self.slide_crop_selected:
+            self.send_to_fluorescence_button.setEnabled(self.slides.can_send('fluoro'))
+            self.send_to_ihc_button.setEnabled(self.slides.can_send('ihc'))
+            self.send_to_brightfield_button.setEnabled(self.slides.can_send('brightfield'))
+            self.send_to_composer_button.setEnabled(self.slides.can_send('composer'))
+            self.send_to_wb_button.setEnabled(False)
+            return
+        paths = [Path(item.data(Qt.ItemDataRole.UserRole) or '') for item in self.thumbnail_list.selectedItems()]
+        enabled = bool(paths) and not self._candidate_transfer_busy and all(
+            path.suffix.lower() not in WHOLE_SLIDE_SUFFIXES for path in paths
+        )
         self.send_to_fluorescence_button.setEnabled(enabled)
         for name in ('ihc', 'brightfield'):
             getattr(self, 'send_to_'+name+'_button').setEnabled(enabled)
-        self.send_to_wb_button.setEnabled(enabled and all(
-            Path(item.data(Qt.ItemDataRole.UserRole) or '').suffix.lower() in WB_IMAGE_SUFFIXES
-            for item in self.thumbnail_list.selectedItems()
-        ))
+        self.send_to_wb_button.setEnabled(enabled and all(path.suffix.lower() in WB_IMAGE_SUFFIXES for path in paths))
 
     def serialize_browser_scale_states(self) -> dict[str, Any]:
         images: dict[str, Any] = {}
         for key, state in self._scale_bar_states.items():
+            if Path(key) in self.slides.crops:
+                continue
             images[str(key)] = {
                 "display": {
                     "visible": bool(state.visible),
@@ -874,6 +1078,7 @@ class ImageBrowserWorkspace(QWidget):
                          "include_subfolders": self.include_subfolders_checkbox.isChecked()})
 
     def restore_browser_scale_states(self, payload: dict[str, Any] | None) -> None:
+        self.slides.reset()
         data = deepcopy(payload) if isinstance(payload, dict) else {}
         images = data.get("images") if isinstance(data.get("images"), dict) else {}
         self._restoring = True
@@ -933,6 +1138,9 @@ class ImageBrowserWorkspace(QWidget):
 
     def clear_browser_workspace_state(self) -> None:
         self._set_draw_scale_line(False)
+        self.color.reset()
+        self.slides.reset()
+        self._show_slide_mode(False)
         self._restoring = True
         try:
             self._generation += 1
@@ -940,6 +1148,7 @@ class ImageBrowserWorkspace(QWidget):
             self._cached_path = None
             self._cached_image = None
             self._requested_path = None
+            self._set_crop_controls()
             self._scale_bar_states.clear()
             self._manual_calibrations.clear()
             self._resolved_calibrations.clear()
@@ -980,6 +1189,7 @@ class ImageBrowserWorkspace(QWidget):
             "font_size_px": float(state.font_size_px),
             "bold": bool(state.bold),
             "italic": bool(state.italic),
+            "text_position": state.text_position,
         }
         payload: dict[str, Any] = {"path": path_key, "display": display}
         if calibration is not None:
@@ -989,9 +1199,12 @@ class ImageBrowserWorkspace(QWidget):
     def send_selected_to_histology(self, destination):
         if self._candidate_transfer_busy or destination not in ('ihc', 'brightfield'):
             return
+        if self.slide_crop_selected:
+            self.slides.send(destination)
+            return
         paths = [Path(item.data(Qt.ItemDataRole.UserRole)) for item in self.thumbnail_list.selectedItems()
                  if item.data(Qt.ItemDataRole.UserRole)]
-        if paths:
+        if paths and all(path.suffix.lower() not in WHOLE_SLIDE_SUFFIXES for path in paths):
             self.send_to_histology_transfer_requested.emit(destination, [self._browser_transfer_payload(p) for p in paths])
 
     def send_selected_to_wb(self) -> None:
@@ -1003,12 +1216,15 @@ class ImageBrowserWorkspace(QWidget):
     def send_selected_to_fluorescence(self) -> None:
         if self._candidate_transfer_busy:
             return
+        if self.slide_crop_selected:
+            self.slides.send('fluoro')
+            return
         selected = self.thumbnail_list.selectedItems()
         if not selected:
             self._update_candidate_button()
             return
         paths = [Path(item.data(Qt.ItemDataRole.UserRole)) for item in selected if item.data(Qt.ItemDataRole.UserRole)]
-        if not paths:
+        if not paths or any(path.suffix.lower() in WHOLE_SLIDE_SUFFIXES for path in paths):
             self._update_candidate_button()
             return
 
@@ -1052,6 +1268,20 @@ class ImageBrowserWorkspace(QWidget):
         self.status_changed.emit(tr("viewer_transfer_ready"))
 
     def _on_worker_succeeded(self, generation: int, kind: str, path: str, result: object) -> None:
+        if kind.startswith('wsi_'):
+            self.slides.worker_finished(generation, kind, path, result=result)
+            return
+        if kind.startswith("color_"):
+            self.color.worker_finished(generation, kind, result=result)
+            return
+        if kind == 'slide_frame':
+            self.canvas.whole_slide.viewport.accept_frame(*result)
+            return
+        if kind == 'slide_export':
+            self._finish_slide_export()
+            remember_file_directory(path)
+            self.status_changed.emit(tr('viewer_slide_exported').format(name=Path(path).name))
+            return
         if generation != self._generation:
             return
         resolved = Path(path)
@@ -1073,11 +1303,30 @@ class ImageBrowserWorkspace(QWidget):
             return
         if self._requested_path is not None and resolved != self._requested_path:
             return
+        if kind == 'slide':
+            self.canvas.show_slide(True, *result)
+            self.slides.set_source(result[0])
+            self._set_error('')
+            self.status_changed.emit(resolved.name)
+            return
         self._cached_path = resolved
         self._cached_image = result
         self._apply_image(result)
 
     def _on_worker_failed(self, generation: int, kind: str, path: str, message: str) -> None:
+        if kind.startswith('wsi_'):
+            self.slides.worker_finished(generation, kind, path, error=message)
+            return
+        if kind.startswith("color_"):
+            self.color.worker_finished(generation, kind, error=message)
+            return
+        if kind == 'slide_frame':
+            self.canvas.whole_slide.viewport.accept_frame()
+        if kind == 'slide_export':
+            self._finish_slide_export()
+            self._set_error(tr(message))
+            self.status_changed.emit(tr(message))
+            return
         if generation != self._generation:
             return
         if kind == "candidate":
@@ -1092,24 +1341,41 @@ class ImageBrowserWorkspace(QWidget):
             return
         if self._requested_path is not None and Path(path) != self._requested_path:
             return
-        self._set_error(message or tr("viewer_load_failed"))
+        self._set_error(tr(message) if message else tr("viewer_load_failed"))
         self.status_changed.emit(self.error_label.text())
+
+    def _finish_slide_export(self):
+        self._slide_exporting = False
+        view = self.canvas.whole_slide
+        view.export_button.setEnabled(view.viewport.selection is not None)
 
     def _apply_image(self, image, *, reset_view=True) -> None:
         qimage = self._to_qimage(image.rgb)
         pixmap = QPixmap.fromImage(qimage)
+        key = str(Path(image.path))
+        overlay = image.metadata.get('browser_scale_overlay')
+        if key not in self._scale_bar_states and isinstance(overlay, dict):
+            self._scale_bar_states[key] = ScaleBarState(**overlay)
         state = self.scale_bar_state_for(image.path)
         if self._manual_calibrations.get(str(Path(image.path))) in (None,):
             state.um_per_px = self._metadata_um_per_px(image)
         else:
             self._cache_resolved_calibration(image)
-        self.canvas.set_pixmap(pixmap, title=Path(image.path).name)
+        native_size = getattr(image, 'native_size', None)
+        if native_size is None:
+            self.canvas.set_pixmap(pixmap, title=Path(image.path).name)
+        else:
+            self.canvas.set_pixmap(pixmap, title=Path(image.path).name, source_size=QSize(*native_size))
+        if state.visible and not state.um_per_px:
+            self._pending_scale_bar_path = Path(image.path)
+            state.visible = False
         self._sync_scale_bar_controls(state, image)
         self.canvas.set_scale_bar_state(state)
         if reset_view:
             self.canvas.fit_to_canvas()
         self.canvas.set_scale_bar_state(state)
         self._update_metadata_labels(image)
+        self.color.preview_changed()
         self._sync_navigation()
         self._set_error("")
         width, height = image.size
@@ -1120,15 +1386,12 @@ class ImageBrowserWorkspace(QWidget):
     def _update_metadata_labels(self, image) -> None:
         width, height = image.size
         self.metadata_label.setText(f"{Path(image.path).name}  {width} × {height}")
-        pixel_size = image.metadata.get("pixel_size_um") if isinstance(image.metadata, dict) else None
-        try:
-            value = float(pixel_size)
-        except (TypeError, ValueError):
-            value = 0.0
-        if value > 0:
-            self.calibration_label.setText(f"{value:g} µm/px")
+        calibration = self._cache_resolved_calibration(image)
+        if calibration.get('calibrated'):
+            x, y = calibration['um_per_px_x'], calibration['um_per_px_y']
+            self.calibration_label.setText(f'{x:g} µm/px' if x == y else f'X: {x:g} · Y: {y:g} µm/px')
         else:
-            self.calibration_label.setText(tr("viewer_use_file_metadata"))
+            self.calibration_label.setText(tr('viewer_scale_bar_no_calibration'))
 
     def _item_for_path(self, path: Path) -> QListWidgetItem | None:
         target = str(path)
@@ -1139,12 +1402,20 @@ class ImageBrowserWorkspace(QWidget):
         return None
 
     def _set_error(self, message: str) -> None:
-        self.error_label.setText(message)
-        self.error_label.setVisible(bool(message))
+        for label in (self.error_label, self.slide_error):
+            label.setText(message)
+            label.setVisible(bool(message))
+
+    def finish_transfer_session(self) -> None:
+        self.transfer_session_ending.set()
+        if self._owns_thread_pool:
+            self.thread_pool.clear()
+            self.thread_pool.waitForDone()
+        self._transfer_tempdir.cleanup()
 
     def closeEvent(self, event) -> None:
         try:
-            self._transfer_tempdir.cleanup()
+            self.finish_transfer_session()
         finally:
             super().closeEvent(event)
 

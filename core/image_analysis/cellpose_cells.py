@@ -1,7 +1,6 @@
 """Offline Cellpose worker bridge and calibrated instance measurements."""
 import cv2
 import numpy as np
-from scipy import ndimage
 
 from .bright_round_cells import _detect_scale_bar_region, _maximum_feret, _serialise_row
 from .cellpose_backend import run_cellpose_labels, worker_command
@@ -12,6 +11,8 @@ VERSION = 'cellpose-cyto3-3.1.1.3'
 def measurements_from_labels(rgb, labels, um_per_px, settings, roi_mask=None, excluded_regions=()):
     if um_per_px <= 0:
         raise ValueError('Cellpose measurement requires a positive um/px calibration.')
+    from scipy import ndimage
+
     height, width = labels.shape
     allowed = np.ones(labels.shape, bool) if roi_mask is None else np.asarray(roi_mask, bool).copy()
     for r in excluded_regions:

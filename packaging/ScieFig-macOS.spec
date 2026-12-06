@@ -15,7 +15,7 @@ for source in ('engine.py', 'preview.py'):
     datas.append((str(root / 'ui/local_style_extraction' / source), 'ui/local_style_extraction'))
 binaries, hidden = [], ['czifile', 'nd2', 'openpyxl', 'xlrd', 'tifffile', 'Vision',
                        'matplotlib.backends.backend_svg', 'matplotlib.backends.backend_pdf']
-for package in ('nd2', 'openpyxl', 'pymupdf', 'fontTools', 'imagecodecs'):
+for package in ('nd2', 'openpyxl', 'pymupdf', 'fontTools', 'imagecodecs', 'openslide', 'openslide_bin'):
     package_data, package_binaries, package_hidden = collect_all(package)
     datas += package_data
     binaries += package_binaries

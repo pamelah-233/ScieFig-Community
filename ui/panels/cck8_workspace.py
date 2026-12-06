@@ -14,6 +14,7 @@ from core.analysis.cck8 import (
 from core.utils.i18n import bind_i18n, retranslate_bound_widgets, tr, trf
 from core.utils.recent_directory import recent_directory, remember_file_directory
 from ui.export_menu import FIGURE_DIALOG_FILTER, apply_selected_figure_suffix, suggested_export_path
+from ui.widgets.measurement_excel_export import EXCEL_VALUE_ROLE, measurement_excel_button
 
 
 class CCK8Workspace(QWidget):
@@ -76,6 +77,10 @@ class CCK8Workspace(QWidget):
             header.resizeSection(column, width)
         self.table.setMinimumHeight(110)
         layout.addWidget(self.table, 1)
+        self.export_excel_button = measurement_excel_button(
+            self.side_panel, [("CCK-8", self.table, (2, 3, 4))], "CCK-8.xlsx",
+        )
+        layout.addWidget(self.export_excel_button)
         self.hint = bind_i18n(QLabel(), "cck8_format_hint")
         self.hint.setObjectName("DimLabel")
         self.hint.setWordWrap(True)
@@ -162,6 +167,7 @@ class CCK8Workspace(QWidget):
             self._canvas.deleteLater()
             self._figure = self._canvas = None
         self.table.setRowCount(0)
+        self.export_excel_button.setEnabled(False)
         index = self.sheet_combo.currentIndex()
         mode = self.mode_combo.currentData()
         self.control_label.setVisible(mode == "relative")
@@ -178,6 +184,10 @@ class CCK8Workspace(QWidget):
             return
 
         self.table.setColumnHidden(1, not sheet["axis"])
+        y_label = tr(f"cck8_y_{mode}")
+        self.table.setHorizontalHeaderLabels([
+            tr("cck8_group"), sheet["x_label"] or tr("cck8_x"), "n", f"{tr('cck8_mean')} ({y_label})", "SEM",
+        ])
         self.table.setRowCount(len(summary))
         for i, row in enumerate(summary):
             sem = row["sem"]
@@ -187,10 +197,14 @@ class CCK8Workspace(QWidget):
                 item = QTableWidgetItem(value)
                 item.setToolTip(value)
                 self.table.setItem(i, j, item)
+            self.table.item(i, 3).setData(EXCEL_VALUE_ROLE, row["mean"])
+            if sem is not None:
+                self.table.item(i, 4).setData(EXCEL_VALUE_ROLE, sem)
+        self.export_excel_button.setEnabled(bool(summary))
 
         from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
-        self._figure = build_cck8_figure(sheet, summary, self.preset, tr(f"cck8_y_{mode}"),
+        self._figure = build_cck8_figure(sheet, summary, self.preset, y_label,
                                          sheet["x_label"] or tr("cck8_x" if sheet["axis"] else "cck8_group"))
         self._canvas = FigureCanvasQTAgg(self._figure)
         self._chart_layout.addWidget(self._canvas, 1)

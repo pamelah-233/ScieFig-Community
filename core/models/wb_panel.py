@@ -186,7 +186,16 @@ class WesternBlotPanel(BasePanel):
             "image_path": self._default_source_path(),
             "adjustments": deepcopy(self.data.get('adjustments', {})),
         }
-        crops.append(crop)
+        # Dragging saves the crop immediately. Applying those same bounds
+        # again should keep the strip's identity and its lane calibration.
+        previous = crops[-1] if crops else None
+        if previous and previous.get("roi") == crop["roi"] and previous.get("image_path") == crop["image_path"]:
+            if all(previous.get(key) == crop[key] for key in ("protein", "adjustments")):
+                return previous
+            previous.update(protein=crop["protein"], adjustments=crop["adjustments"])
+            crop = previous
+        else:
+            crops.append(crop)
         self.data["crops"] = crops
         self.data.setdefault("wb_layout", {})["enabled"] = False
         self.analysis["integrity_badge"] = self._build_integrity_badge()

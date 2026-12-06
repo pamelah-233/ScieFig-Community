@@ -332,6 +332,9 @@ class BrightfieldPreviewCanvas(PreviewCanvas):
             return
         display_size = self._image_display_size()
         display = self._scaled_base_pixmap(display_size)
+        split_preview = getattr(self, 'display_split_preview', None)
+        if split_preview is not None:
+            display = split_preview(display)
         if self._roi_rect_px is not None and not self._roi_rect_px.isNull():
             overlay = QPixmap(display)
             painter = QPainter(overlay)

@@ -1,7 +1,6 @@
 """Per-myotube nuclear occupancy and fusion index from independently reviewed masks."""
 from collections import Counter
 import numpy as np
-from scipy import ndimage as ndi
 from .nuclei_counting import object_rows
 from .object_phenotyping import validated_labels, count_ratio
 
@@ -44,6 +43,8 @@ def calculate_fusion_index(fiber_labels, nuclear_labels, *, min_nuclei=2,
                    uncertain_nuclear_ids=[])
         lookup[identifier] = row
     excluded_nuclei = set(excluded_nuclear_ids)
+    from scipy import ndimage as ndi
+
     slices = ndi.find_objects(nuclei)
     for row in nuclear_rows:
         identifier = row['object_id']; crop = slices[identifier-1]
