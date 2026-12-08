@@ -55,7 +55,10 @@ def measure_transwell(rgb: np.ndarray, *, sensitivity: int = DEFAULT_TRANSWELL_S
     if algorithm == "cellcounter":
         positions, sizes = _cellcounter_regions(image, sensitivity, minimum_area)
     else:
-        positions, sizes = _stain_regions(image, sensitivity, gradient=algorithm == "iabacus")
+        gradient = algorithm == "iabacus"
+        positions, sizes = _stain_regions(image, sensitivity, gradient=gradient)
+        if not np.any(sizes >= minimum_area):
+            positions, sizes = _stain_regions(image, sensitivity, gradient=gradient, blue_violet=True)
     keep = sizes >= minimum_area
     stained_area = round(int(sizes[keep].sum()) * area_per_pixel)
     centers = [[min(width - 1, int((column + 0.5) * scale_x)),
@@ -75,14 +78,18 @@ def measure_transwell(rgb: np.ndarray, *, sensitivity: int = DEFAULT_TRANSWELL_S
     }
 
 
-def _stain_regions(image: np.ndarray, sensitivity: int, *, gradient: bool) -> tuple[np.ndarray, np.ndarray]:
+def _stain_regions(image: np.ndarray, sensitivity: int, *, gradient: bool,
+                   blue_violet: bool = False) -> tuple[np.ndarray, np.ndarray]:
     from skimage.feature import peak_local_max
     from skimage.segmentation import watershed
 
-    # Crystal violet attenuates green relative to red and blue. Log ratios
-    # keep the signal from clipping in dark clumps and reject neutral pores.
     red, green, blue = np.moveaxis(image.astype(np.float32), -1, 0)
-    stain = 100 * np.log((np.minimum(red, blue) + 16) / (green + 16))
+    violet = np.minimum(red, blue)
+    if blue_violet:
+        # Strong blue shifts can suppress the red signal and leave the primary
+        # pass empty. Recover that stain while keeping red-only regions excluded.
+        violet = np.where(blue > red, (red + blue) / 2, violet)
+    stain = 100 * np.log((violet + 16) / (green + 16))
     field_scale = max(image.shape[:2]) / MAX_TRANSWELL_WORKING_EDGE
     smoothed = cv2.GaussianBlur(stain, (0, 0), max(1.2, 3.5 * field_scale))
     background, strong_stain = np.percentile(smoothed[::4, ::4], (20, 99))

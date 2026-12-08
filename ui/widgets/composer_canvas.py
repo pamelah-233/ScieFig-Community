@@ -522,7 +522,6 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         self.view.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.view.setFrameShape(QFrame.Shape.NoFrame)
         self.view.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
-        self.view.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         self.view.setObjectName("ComposerView")
         self.zoom_controls = CanvasZoomControls()
         zoom_layout = self.zoom_controls.layout()
@@ -551,6 +550,7 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             fit_delays=(0, 80),
             editable=True,
         )
+        self.view.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
 
 
 

@@ -429,7 +429,6 @@ class FluoroGraphicsView(CanvasGraphicsView):
         self.setCacheMode(QGraphicsView.CacheModeFlag.CacheBackground)
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
-        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.roi_mode = ""
         self._press_scene_pos: QPointF | None = None
@@ -733,6 +732,7 @@ class FluorescenceCanvas(SceneCanvasOwnerMixin, QWidget):
             content_frame=True,
             zoom_controls=self.zoom_controls,
         )
+        self.view.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
 
     def closeEvent(self, event) -> None:  # noqa: N802
         clear_graphics_scene_for_cleanup(self.scene)

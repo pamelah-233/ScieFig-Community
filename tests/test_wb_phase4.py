@@ -267,6 +267,30 @@ def test_wb_first_crop_after_import_uses_displayed_image(tmp_path, desktop_scree
     app.processEvents()
 
 
+def test_wb_applying_dragged_crop_keeps_one_strip_in_labels_and_density(tmp_path, desktop_screen):
+    window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
+    blot_path = _write_test_blot(tmp_path / "single-wb.png")
+    window.set_module("wb")
+    window.import_wb_image(str(blot_path))
+    window.data_panel.set_wb_step(WB_STEP_CROP)
+    window.set_wb_roi_from_canvas(QRectF(20, 10, 180, 25))
+    panel = window._active_wb_panel()
+    assert len(panel.data["crops"]) == 1
+
+    window.data_panel.wb_apply_crop_button.click()
+    for step in (WB_STEP_LABELS, WB_STEP_DENSITY):
+        window.data_panel.set_wb_step(step)
+        pixmaps = [item for item in window.wb_canvas.scene.items() if isinstance(item, QGraphicsPixmapItem)]
+        assert len(pixmaps) == len(panel.data["crops"]) == 1
+        assert pixmaps[0].pixmap().size() == QImage(180, 25, QImage.Format.Format_RGB32).size()
+
+    window.data_panel.set_wb_step(WB_STEP_CROP)
+    window.set_wb_roi_from_canvas(QRectF(20, 65, 180, 25))
+    window.data_panel.set_wb_step(WB_STEP_LABELS)
+    assert len(panel.data["crops"]) == 2
+    assert len(window.wb_canvas._strip_display_rects) == 2
+
+
 def test_wb_roi_mode_disables_image_drag_until_move_mode(tmp_path) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
