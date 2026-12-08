@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+from platform import machine
 import re
 import sys
 
@@ -26,12 +27,15 @@ COPY = {
 }
 
 
-def newer_platform_release(releases, current_version, platform):
+def newer_platform_release(releases, current_version, platform, architecture=None):
     platform_tag = {'win32': 'windows', 'darwin': 'macos'}.get(platform)
     suffixes = {
         'win32': ('Windows_Setup.exe', 'Windows_CPU_Setup.exe', 'Windows_English_CPU_Setup.exe',
                   'Setup.exe', 'CPU_Setup.exe', 'English_CPU_Setup.exe'),
-        'darwin': ('macOS_arm64.dmg',),
+        'darwin': {
+            'arm64': ('macOS_arm64.dmg',),
+            'x86_64': ('macOS_x86_64.dmg',),
+        }.get(architecture or machine()),
     }.get(platform)
     if not isinstance(releases, list) or not suffixes:
         return None

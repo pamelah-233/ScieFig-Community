@@ -76,9 +76,22 @@ def test_update_requires_a_newer_stable_release_with_a_platform_installer():
         release('1.2.3', 'macOS_arm64.dmg', 'Windows_CPU_Setup.exe'),
     ]
     for platform, version, prefix in (('darwin', '1.2.17', 'windows'), ('win32', '1.2.17', 'windows')):
-        assert welcome.newer_platform_release(releases, '1.2.4', platform) == (
+        assert welcome.newer_platform_release(releases, '1.2.4', platform, 'arm64') == (
             version, f'{welcome.PROJECT_URL}/releases/tag/{prefix}-v{version}',
         )
-        assert welcome.newer_platform_release(releases, version, platform) is None
+        assert welcome.newer_platform_release(releases, version, platform, 'arm64') is None
     assert welcome.newer_platform_release({}, '1.2.4', 'darwin') is None
     assert welcome.newer_platform_release(releases, '1.2.4', 'linux') is None
+
+
+@pytest.mark.parametrize(('architecture', 'expected'), [('arm64', '1.2.10'), ('x86_64', '1.2.9')])
+def test_macos_update_uses_the_running_app_architecture(monkeypatch, architecture, expected):
+    monkeypatch.setattr(welcome, 'machine', lambda: architecture)
+    releases = [
+        {'tag_name': 'community-v'+version, 'draft': False, 'prerelease': False,
+         'assets': [{'name': f'ScieFig_{version}_macOS_{arch}.dmg', 'state': 'uploaded'}]}
+        for version, arch in [('1.2.10', 'arm64'), ('1.2.9', 'x86_64')]
+    ]
+    assert welcome.newer_platform_release(releases, '1.2.7', 'darwin') == (
+        expected, f'{welcome.PROJECT_URL}/releases/tag/community-v{expected}',
+    )

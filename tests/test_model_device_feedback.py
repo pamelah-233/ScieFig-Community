@@ -1,5 +1,6 @@
 import json
 import sys
+from types import SimpleNamespace
 import time
 
 import pytest
@@ -8,9 +9,13 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QWidget
 
 
-GPU_DEVICE = 'mps' if sys.platform == 'darwin' else 'cuda'
+from core.image_analysis.cellpose_backend import cellpose_gpu_device
 
 
+GPU_DEVICE = cellpose_gpu_device()
+
+
+@pytest.mark.skipif(GPU_DEVICE is None, reason='GPU selection requires a GPU option')
 @pytest.mark.parametrize('reported', [GPU_DEVICE, 'cpu', 'unavailable'])
 def test_toolbar_only_reports_connected_after_worker_confirmation(
         tmp_path, monkeypatch, qt_application, reported):
@@ -55,3 +60,45 @@ def test_toolbar_only_reports_connected_after_worker_confirmation(
         shell.deleteLater()
         qt_application.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
+
+
+def test_intel_macos_ignores_old_mps_preference_and_confirms_cpu(
+        tmp_path, monkeypatch, qt_application):
+    from core.image_analysis import cellpose_backend as backend
+    from ui.widgets.app_shell import V9AppShell
+
+    monkeypatch.setattr(backend, 'sys', SimpleNamespace(platform='darwin'))
+    monkeypatch.setattr(backend, 'machine', lambda: 'x86_64')
+    settings = QtCore.QSettings(str(tmp_path/'device.ini'), QtCore.QSettings.Format.IniFormat)
+    settings.setValue('cellpose/device', 'mps')
+    monkeypatch.setattr(QtCore, 'QSettings', lambda *args: settings)
+    assert backend.cellpose_device_preference() == 'cpu'
+    with pytest.raises(ValueError):
+        backend.set_cellpose_device_preference('mps')
+
+    script = tmp_path/'probe.py'
+    script.write_text('import sys\nfrom pathlib import Path\n'
+                      'Path(sys.argv[1]).with_suffix(".json").write_text('
+                      + repr(json.dumps({"device": "cpu"})) + ')\n',
+                      encoding='utf-8')
+    def probe(folder, device):
+        assert device == 'cpu'
+        target = folder/'labels.npy'
+        return [sys.executable, str(script), str(target)], target
+
+    monkeypatch.setattr(backend, 'device_probe_command', probe)
+    shell = V9AppShell(QWidget(), QWidget(), QWidget(), {}, ['Nature'])
+    try:
+        combo = shell.cellpose_device_combo
+        assert combo.count() == 1 and combo.currentData() == 'cpu'
+        controller = shell.model_device_controller
+        controller.check_current_device()
+        deadline = time.monotonic()+5
+        while controller.state == 'checking' and time.monotonic() < deadline:
+            qt_application.processEvents()
+            QTest.qWait(10)
+        assert controller.state == 'ready'
+    finally:
+        shell.close()
+        shell.deleteLater()
+        qt_application.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)

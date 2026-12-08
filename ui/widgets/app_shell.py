@@ -152,12 +152,14 @@ class V9AppShell(QWidget):
         layout.addStretch(0 if sys.platform in {'darwin', 'win32'} else 1)
 
         if sys.platform in {'darwin', 'win32'}:
-            from core.image_analysis.cellpose_backend import cellpose_device_preference
+            from core.image_analysis.cellpose_backend import cellpose_device_preference, cellpose_gpu_device
             from ui.controllers.model_device_controller import ModelDeviceController
             self.cellpose_device_combo = QComboBox()
             self.cellpose_device_combo.setObjectName('V9CellposeDeviceCombo')
             self.cellpose_device_combo.addItem(tr('cellpose_device_cpu'), 'cpu')
-            self.cellpose_device_combo.addItem(tr('cellpose_device_gpu'), 'mps' if sys.platform == 'darwin' else 'cuda')
+            gpu = cellpose_gpu_device()
+            if gpu is not None:
+                self.cellpose_device_combo.addItem(tr('cellpose_device_gpu'), gpu)
             self.cellpose_device_combo.setCurrentIndex(self.cellpose_device_combo.findData(cellpose_device_preference()))
             self.cellpose_device_combo.setFixedWidth(206)
             self.cellpose_device_combo.setToolTip(tr('cellpose_device_hint'))

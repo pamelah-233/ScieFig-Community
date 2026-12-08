@@ -7,8 +7,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from core.image_analysis.cellpose_backend import cellpose_gpu_device
 
-@pytest.mark.parametrize('device', ['cpu', 'mps' if sys.platform == 'darwin' else 'cuda'])
+
+@pytest.mark.skipif(cellpose_gpu_device() is None, reason='CPU/GPU switching requires two devices')
+@pytest.mark.parametrize('device', ['cpu', cellpose_gpu_device()])
 def test_background_analysis_keeps_device_selected_when_submitted(tmp_path, monkeypatch, device):
     from PyQt6 import QtCore
     from core.image_analysis import cellpose_backend as backend
@@ -17,7 +20,7 @@ def test_background_analysis_keeps_device_selected_when_submitted(tmp_path, monk
     monkeypatch.setattr(QtCore, 'QSettings', lambda *args: settings_class(
         str(tmp_path/'device.ini'), settings_class.Format.IniFormat))
     backend.set_cellpose_device_preference(device)
-    other = ('mps' if sys.platform == 'darwin' else 'cuda') if device == 'cpu' else 'cpu'
+    other = cellpose_gpu_device() if device == 'cpu' else 'cpu'
     seen = []
     def work():
         seen.append(backend.cellpose_device_preference())

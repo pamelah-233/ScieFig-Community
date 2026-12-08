@@ -1,4 +1,4 @@
-"""Build the self-contained Apple Silicon preview using prepared local models."""
+"""Build the self-contained native macOS app using prepared local models."""
 import argparse
 from pathlib import Path
 import shutil

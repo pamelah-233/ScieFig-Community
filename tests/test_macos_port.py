@@ -63,10 +63,10 @@ def test_cpu_gpu_toolbar_selection_is_visible_and_remembered(tmp_path, monkeypat
     from PyQt6 import QtCore
     from PyQt6.QtWidgets import QWidget
     from ui.widgets.app_shell import V9AppShell
-    from core.image_analysis.cellpose_backend import cellpose_device_preference
+    from core.image_analysis.cellpose_backend import cellpose_device_preference, cellpose_gpu_device
     settings_class = QtCore.QSettings
     monkeypatch.setattr(QtCore, 'QSettings', lambda *args: settings_class(str(tmp_path/'devices.ini'), settings_class.Format.IniFormat))
-    for device in ('cpu', 'mps' if sys.platform == 'darwin' else 'cuda'):
+    for device in filter(None, ('cpu', cellpose_gpu_device())):
         shell = V9AppShell(QWidget(), QWidget(), QWidget(), {}, ['Nature'])
         shell.resize(1024, 720)
         shell.show()

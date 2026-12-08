@@ -3,6 +3,7 @@ import json
 import base64
 import zlib
 from pathlib import Path
+from platform import machine
 import subprocess
 import sys
 import tempfile
@@ -14,17 +15,25 @@ import numpy as np
 _analysis_device = ContextVar('sciefig_analysis_device', default=None)
 
 
+def cellpose_gpu_device():
+    if sys.platform == 'darwin':
+        return 'mps' if machine() == 'arm64' else None
+    return 'cuda' if sys.platform == 'win32' else None
+
+
 def cellpose_device_preference():
     selected = _analysis_device.get()
     if selected is not None:
         return selected
     from PyQt6.QtCore import QSettings
-    device = QSettings('ScieFig', 'ScieFig').value('cellpose/device', 'mps' if sys.platform == 'darwin' else 'cpu')
-    return device if device in {'cpu', 'mps' if sys.platform == 'darwin' else 'cuda'} else 'cpu'
+    gpu = cellpose_gpu_device()
+    default = 'mps' if gpu == 'mps' else 'cpu'
+    device = QSettings('ScieFig', 'ScieFig').value('cellpose/device', default)
+    return device if device == 'cpu' or (gpu is not None and device == gpu) else 'cpu'
 
 
 def set_cellpose_device_preference(device):
-    if device not in {'cpu', 'mps' if sys.platform == 'darwin' else 'cuda'}:
+    if not device or device not in ('cpu', cellpose_gpu_device()):
         raise ValueError('Choose CPU or the platform GPU (MPS on macOS, CUDA on Windows).')
     from PyQt6.QtCore import QSettings
     settings = QSettings('ScieFig', 'ScieFig')

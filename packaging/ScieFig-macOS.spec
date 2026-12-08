@@ -1,4 +1,5 @@
 from pathlib import Path
+from platform import machine
 import runpy
 from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
@@ -30,7 +31,7 @@ a = Analysis([str(root / 'main.py')], pathex=[str(root)], binaries=binaries,
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='ScieFig',
           debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
-          console=False, target_arch='arm64')
+          console=False, target_arch=machine())
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='ScieFig')
 app = BUNDLE(coll, name='ScieFig.app',
              icon=str(root / 'build/macos/ScieFig.icns'),
