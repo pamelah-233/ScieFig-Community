@@ -41,7 +41,7 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install -r requirements.txt pyinstaller==6.22.3
           micromamba run -n sciefig-worker python -m pip install \
-            cellpose==3.1.1.3 numpy==2.0.2 scipy==1.18.1 opencv-python-headless==5.0.0.93 pyinstaller==6.22.3
+            --only-binary numba,llvmlite cellpose==3.1.1.3 numpy==2.0.2 scipy==1.18.1 opencv-python-headless==5.0.0.93 pyinstaller==6.22.3 numba==0.62.1 llvmlite==0.45.1
           micromamba run -n sciefig-worker python -m pip check
           micromamba run -n sciefig-worker python - <<'PY'
           import platform, torch
