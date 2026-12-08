@@ -33,6 +33,12 @@ The CPU and English CPU packages support the existing NVIDIA GPU component.
 Mac 安装包包含运行库与离线模型，可在界面选择 CPU 或 Apple GPU。<br>
 The Mac package includes runtimes and offline models, with CPU or Apple GPU selection.
 
+### Linux 1.2.6
+
+**[Ubuntu x86-64 CPU 安装包 / CPU installer (.deb)](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb)**
+
+Linux 最后提供的版本为 1.2.6。 / Linux downloads remain available for version 1.2.6.
+
 打包源码 / Build source: [Windows 1.2.6](https://github.com/pamelah-233/ScieFig-Community/tree/c5df4b9a8510438c8ef18e14e52392cdd16c858c) · [macOS 1.2.6](https://github.com/pamelah-233/ScieFig-Community/tree/44883d565800950cb9379d62b972e7e6fbbb61f0)。源码快照中的旧下载链接仅作历史记录，请使用上方安装包链接。 / Use the installer links above; source snapshots can contain historical download links.
 
 [1.2.6 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.6) · [Windows 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/windows-v1.2.5) · [macOS 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/macos-v1.2.5) · [1.2.4 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.4) · [使用说明 / Getting started](docs/GETTING_STARTED.md) · [历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases)
