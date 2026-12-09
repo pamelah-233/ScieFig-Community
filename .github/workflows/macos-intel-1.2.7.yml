@@ -197,7 +197,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ScieFig-1.2.7-macOS-${{ matrix.arch }}
-          path: artifacts/ScieFig_1.2.7_macOS_x86_64.dmg
+          path: artifacts/${{ env.DMG_NAME }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 90
