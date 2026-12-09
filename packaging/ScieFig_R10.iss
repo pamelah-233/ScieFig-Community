@@ -14,6 +14,12 @@
   #define IconFile "..\resources\icons\sciefig_app_icon.ico"
 #endif
 
+#ifdef VersionedExecutable
+  #define ScieFigExecutableName "ScieFig_" + AppVersionValue + ".exe"
+#else
+  #define ScieFigExecutableName "ScieFig_R10.exe"
+#endif
+
 #ifdef DevelopmentBuild
   #define ScieFigName "ScieFig Dev"
 #else
@@ -45,7 +51,7 @@ LZMAUseSeparateProcess=yes
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile={#IconFile}
-UninstallDisplayIcon={app}\ScieFig_R10.exe
+UninstallDisplayIcon={app}\{#ScieFigExecutableName}
 #ifndef DevelopmentBuild
 ChangesAssociations=yes
 #endif
@@ -55,20 +61,24 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 #include FilesList
+#ifdef VersionedExecutable
+; Update the old path on upgrades so existing shortcuts and file associations still launch the current version.
+Source: "{#DistDir}\ScieFig_R10.exe"; DestDir: "{app}"; Attribs: hidden; Flags: ignoreversion onlyifdestfileexists
+#endif
 
 [Icons]
-Name: "{autoprograms}\{#ScieFigName}"; Filename: "{app}\ScieFig_R10.exe"
+Name: "{autoprograms}\{#ScieFigName}"; Filename: "{app}\{#ScieFigExecutableName}"
 Name: "{autoprograms}\{#ScieFigName} Getting Started"; Filename: "{app}\_internal\resources\ScieFig_R10_Activation_Guide.txt"
-Name: "{autodesktop}\{#ScieFigName}"; Filename: "{app}\ScieFig_R10.exe"; Tasks: desktopicon
+Name: "{autodesktop}\{#ScieFigName}"; Filename: "{app}\{#ScieFigExecutableName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ScieFig_R10.exe"; Description: "Launch ScieFig"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#ScieFigExecutableName}"; Description: "Launch ScieFig"; Flags: nowait postinstall skipifsilent
 
 #ifndef DevelopmentBuild
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.sfig\OpenWithProgids"; ValueType: string; ValueName: "ScieFig.Project"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\ScieFig.Project"; ValueType: string; ValueName: ""; ValueData: "ScieFig Project"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\ScieFig.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\ScieFig_R10.exe,0"
-Root: HKA; Subkey: "Software\Classes\ScieFig.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ScieFig_R10.exe"" ""%1"""
-Root: HKA; Subkey: "Software\Classes\Applications\ScieFig_R10.exe\SupportedTypes"; ValueType: string; ValueName: ".sfig"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\ScieFig.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#ScieFigExecutableName},0"
+Root: HKA; Subkey: "Software\Classes\ScieFig.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#ScieFigExecutableName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\Applications\{#ScieFigExecutableName}\SupportedTypes"; ValueType: string; ValueName: ".sfig"; ValueData: ""; Flags: uninsdeletevalue
 #endif
