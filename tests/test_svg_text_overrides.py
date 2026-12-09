@@ -1,4 +1,4 @@
-from core.utils.svg_text import apply_svg_text_overrides, svg_text_entries
+from core.utils.svg_text import apply_svg_text_overrides, strip_svg_text_layers, svg_text_entries
 
 
 def test_svg_text_entries_and_overrides_preserve_svg_text_attributes() -> None:
@@ -52,3 +52,24 @@ def test_svg_text_overrides_support_relative_position_and_backward_compatible_st
     assert updated_entries[1].y == 48.0
     assert b'x="24.5"' in rendered
     assert b'y="48"' in rendered
+
+
+def test_svg_text_edits_keep_qt_rendering_reused_plot_marks(qt_application):
+    from PyQt6.QtCore import QByteArray
+    from PyQt6.QtGui import QColor, QImage, QPainter
+    from PyQt6.QtSvg import QSvgRenderer
+
+    source = b'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+      width="80" height="40"><defs><circle id="point" r="4" fill="red"/></defs>
+      <use xlink:href="#point" x="20" y="30"/><text x="10" y="15">Control</text>
+      </svg>'''
+    for svg in (apply_svg_text_overrides(source, {'0': 'Treatment'}), strip_svg_text_layers(source)):
+        assert b'xlink:href="#point"' in svg
+        renderer = QSvgRenderer(QByteArray(svg))
+        assert renderer.isValid()
+        image = QImage(80, 40, QImage.Format.Format_ARGB32)
+        image.fill(QColor('white'))
+        painter = QPainter(image)
+        renderer.render(painter)
+        painter.end()
+        assert image.pixelColor(20, 30) == QColor('red')

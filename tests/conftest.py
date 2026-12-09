@@ -22,6 +22,16 @@ def qt_application():
             for name in ('segoeui.ttf', 'msyh.ttc'):
                 assert QFontDatabase.addApplicationFont(str(fonts / name)) >= 0
     yield application
+    # Run Qt cleanup while Python and its SIP wrappers are still live.
+    import gc
+    from PyQt6 import sip
+    from PyQt6.QtCore import QCoreApplication, QEvent, QThreadPool
+
+    QThreadPool.globalInstance().waitForDone()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    sip.delete(application)
 
 
 @pytest.fixture

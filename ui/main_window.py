@@ -390,7 +390,6 @@ class MainWindow(QMainWindow):
         if hasattr(self, "project_recovery"):
             self.project_recovery.note_session_ending()
         self._freshness_alive = False
-        self.measurement_preview.shutdown()
         self.analysis_feedback.timer.stop()
         self._analysis_job_service.shutdown()
         self._dispose_project_transient_caches(self.project)
@@ -523,6 +522,9 @@ class MainWindow(QMainWindow):
         self.composer_canvas = self.composer_workspace.canvas
         self.composer_workspace.import_requested.connect(self.import_external_image_for_composer)
         self.composer_workspace.files_import_requested.connect(self.import_external_images_to_shelf)
+        self.composer_workspace.canvas_files_import_requested.connect(
+            lambda paths, position: self.import_external_images_to_shelf(paths, scene_pos=position)
+        )
         self.composer_workspace.remove_asset_requested.connect(lambda _uid:self.remove_selected_composer_asset())
         self.composer_workspace.focus_changed.connect(self._composer_focus_changed)
         def report_ihc_failure(title: str, context: str, exc: Exception) -> None:
@@ -1918,8 +1920,6 @@ class MainWindow(QMainWindow):
         status_uses_default_copy = self.status_label.text() == previous_default_status
         set_language(language)
         self._retranslate_menu()
-        if getattr(self, "project_welcome_dialog", None) is not None:
-            self.project_welcome_dialog.retranslate_update()
         retranslate_bound_widgets(self)
         self.data_panel.retranslate()
         self._refresh_result_freshness_status()
@@ -5609,7 +5609,7 @@ class MainWindow(QMainWindow):
         self.composer_workspace.show_assets()
 
     def import_external_images_to_shelf(self, paths: list[str], place_first: bool = False, *,
-                                        transfer_by_path=None) -> None:
+                                        transfer_by_path=None, scene_pos: QPointF | None = None) -> None:
         if self.active_module != "composer":
             return
         imported_panels = []
@@ -5636,7 +5636,10 @@ class MainWindow(QMainWindow):
             if shelf.item(index).data(Qt.ItemDataRole.UserRole) == imported_panels[-1].panel_uuid:
                 shelf.setCurrentRow(index)
                 break
-        if place_first:
+        if scene_pos is not None:
+            self.composer_workspace.place_assets([panel.panel_uuid for panel in imported_panels], scene_pos)
+            self.statusBar().showMessage(trf("composer_imported_files_status", count=len(imported_panels)), 3000)
+        elif place_first:
             try:
                 self.composer_canvas.place_panel(imported_panels[0].panel_uuid)
                 self.project.append_audit("composer_place_imported_image", imported_panels[0].panel_uuid)

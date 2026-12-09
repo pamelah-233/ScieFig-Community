@@ -1,30 +1,45 @@
-name: ScieFig macOS Intel 1.2.7 candidate
+name: Build ScieFig macOS 1.2.7
 
 on:
   push:
-    branches: [codex/macos-1.2.7-intel]
+    branches: [macos-1.2.7]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: macos-intel-candidate-${{ github.ref }}
+  group: macos-1.2.7-candidate-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   package:
-    runs-on: macos-15-intel
-    timeout-minutes: 60
+    name: Package ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            devices: cpu,mps
+          - arch: x86_64
+            runner: macos-15-intel
+            devices: cpu
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 65
     env:
       MACOSX_DEPLOYMENT_TARGET: '14.0'
-      DMG_NAME: ScieFig_1.2.7_macOS_x86_64.dmg
+      MACOS_VERSION: '1.2.7'
+      MACOS_ARCH: ${{ matrix.arch }}
+      SCIEFIG_TEST_DEVICES: ${{ matrix.devices }}
+      DMG_NAME: ScieFig_1.2.7_macOS_${{ matrix.arch }}.dmg
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
       - uses: mamba-org/setup-micromamba@v3
+        if: matrix.arch == 'x86_64'
         with:
           environment-name: sciefig-worker
           micromamba-root-path: ${{ runner.temp }}/sciefig-micromamba
@@ -32,14 +47,23 @@ jobs:
             python=3.12 pip pytorch-cpu=2.14.1 numpy=2.0.2
       - name: Verify source and prepare native environments
         run: |
-          test "$(uname -m)" = x86_64
+          test "$(uname -m)" = "$MACOS_ARCH"
           python - <<'PY'
-          import platform, runpy
-          assert platform.machine() == 'x86_64'
-          assert runpy.run_path('core/constants.py')['SOFTWARE_VERSION'] == '1.2.7'
+          import os, platform, runpy
+          assert platform.machine() == os.environ['MACOS_ARCH']
+          assert runpy.run_path('core/constants.py')['SOFTWARE_VERSION'] == os.environ['MACOS_VERSION']
           PY
           python -m venv .venv
           .venv/bin/python -m pip install -r requirements.txt pyinstaller==6.22.3
+      - name: Prepare Apple Silicon model runtime
+        if: matrix.arch == 'arm64'
+        run: |
+          python -m venv .venv-cellpose
+          .venv-cellpose/bin/python -m pip install -r packaging/requirements-cellpose-macos.txt
+          .venv-cellpose/bin/python -m pip check
+      - name: Prepare Intel model runtime
+        if: matrix.arch == 'x86_64'
+        run: |
           micromamba run -n sciefig-worker python -m pip install \
             --only-binary numba,llvmlite cellpose==3.1.1.3 numpy==2.0.2 scipy==1.18.1 opencv-python-headless==5.0.0.93 pyinstaller==6.22.3 numba==0.62.1 llvmlite==0.45.1
           micromamba run -n sciefig-worker python -m pip check
@@ -57,7 +81,9 @@ jobs:
           for test_file in tests/test_model_device_feedback.py tests/test_model_device_selection.py tests/test_macos_port.py tests/test_project_welcome_dialog.py tests/test_macos_workflow_tables.py tests/test_image_browser_workspace.py; do
             .venv/bin/python -m pytest -x -q -p no:cacheprovider "$test_file"
           done
-      - name: Build native CPU worker with offline models
+          .venv/bin/python -m pytest -x -q -p no:cacheprovider tests/test_transwell.py tests/test_svg_text_overrides.py
+          .venv/bin/python -m pytest -x -q -p no:cacheprovider tests/test_composer_phase3.py -k 'drop or shelf'
+      - name: Build native worker with offline models
         run: |
           mkdir -p build/macos/models
           curl -fL --retry 3 --connect-timeout 20 --max-time 180 \
@@ -68,7 +94,12 @@ jobs:
             -o build/macos/models/nucleitorch_0
           test "$(stat -f%z build/macos/models/cyto3)" = 26566255
           test "$(stat -f%z build/macos/models/nucleitorch_0)" = 26563614
-          micromamba run -n sciefig-worker python -m PyInstaller --noconfirm --onedir --console --name ScieFig_Cellpose \
+          if test "$MACOS_ARCH" = arm64; then
+            worker_python=(.venv-cellpose/bin/python)
+          else
+            worker_python=(micromamba run -n sciefig-worker python)
+          fi
+          "${worker_python[@]}" -m PyInstaller --noconfirm --onedir --console --name ScieFig_Cellpose \
             --distpath build/macos/worker --workpath build/macos/worker-work --specpath build/macos \
             --collect-all cellpose --copy-metadata cellpose --copy-metadata torch \
             --exclude-module pytest --exclude-module matplotlib --exclude-module pandas \
@@ -78,7 +109,7 @@ jobs:
             --add-data "$PWD/build/macos/models/nucleitorch_0:models" \
             --add-data "$PWD/packaging/models:models" packaging/cellpose_worker.py
           licenses=build/macos/worker/ScieFig_Cellpose/THIRD_PARTY_LICENSES
-          micromamba run -n sciefig-worker python packaging/collect_cellpose_licenses.py "$licenses"
+          "${worker_python[@]}" packaging/collect_cellpose_licenses.py "$licenses"
           cp packaging/models/*.json packaging/models/*.yaml "$licenses/"
           for source in "$RUNNER_TEMP/sciefig-micromamba"/pkgs/*/info/licenses; do
             if test -d "$source"; then
@@ -87,18 +118,18 @@ jobs:
               cp -R "$source/." "$licenses/conda-forge/$package/"
             fi
           done
-      - name: Build and verify Intel disk image
+      - name: Build and verify disk image
         run: |
-          stage="$RUNNER_TEMP/ScieFig-intel.noindex"
+          stage="$RUNNER_TEMP/ScieFig-build.noindex"
           .venv/bin/python packaging/build_macos.py --worker-dir build/macos/worker/ScieFig_Cellpose --output "$stage"
           ln -s /Applications "$stage/Applications"
           mkdir -p artifacts
-          hdiutil create -volname "ScieFig 1.2.7 Intel" -srcfolder "$stage" \
+          hdiutil create -volname "ScieFig $MACOS_VERSION ($MACOS_ARCH)" -srcfolder "$stage" \
             -format UDZO -fs HFS+ "artifacts/$DMG_NAME"
           hdiutil verify "artifacts/$DMG_NAME"
       - name: Install from DMG and verify startup and model inference
         run: |
-          mount="$RUNNER_TEMP/sciefig-intel-mount"
+          mount="$RUNNER_TEMP/sciefig-macos-mount"
           installed="$RUNNER_TEMP/ScieFig-installed.noindex"
           mkdir -p "$mount" "$installed"
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" "artifacts/$DMG_NAME"
@@ -106,9 +137,10 @@ jobs:
           ditto "$mount/ScieFig.app" "$installed/ScieFig.app"
           app="$installed/ScieFig.app"
           codesign --verify --deep --strict "$app"
-          test "$(lipo -archs "$app/Contents/MacOS/ScieFig")" = x86_64
-          test "$(lipo -archs "$app/Contents/Resources/cellpose/ScieFig_Cellpose")" = x86_64
-          export SCIEFIG_INTEL_APP="$app"
+          test "$(readlink "$mount/Applications")" = /Applications
+          test "$(lipo -archs "$app/Contents/MacOS/ScieFig")" = "$MACOS_ARCH"
+          test "$(lipo -archs "$app/Contents/Resources/cellpose/ScieFig_Cellpose")" = "$MACOS_ARCH"
+          export SCIEFIG_TEST_APP="$app"
           .venv/bin/python - <<'PY'
           import json
           import os
@@ -117,14 +149,14 @@ jobs:
           import subprocess
           import numpy as np
 
-          app = Path(os.environ['SCIEFIG_INTEL_APP'])
+          app = Path(os.environ['SCIEFIG_TEST_APP'])
           temp = Path(os.environ['RUNNER_TEMP'])
           with (app/'Contents/Info.plist').open('rb') as info:
-              assert plistlib.load(info)['CFBundleShortVersionString'] == '1.2.7'
-          marker = temp/'intel-startup-ok.txt'
+              assert plistlib.load(info)['CFBundleShortVersionString'] == os.environ['MACOS_VERSION']
+          marker = temp/'startup-ok.txt'
           env = dict(os.environ, SCIEFIG_RELEASE_SMOKE='1',
                      SCIEFIG_RELEASE_SMOKE_MARKER=str(marker),
-                     SCIEFIG_RELEASE_SMOKE_LOG=str(temp/'intel-startup-fault.txt'))
+                     SCIEFIG_RELEASE_SMOKE_LOG=str(temp/'startup-fault.txt'))
           run = subprocess.run([app/'Contents/MacOS/ScieFig'], env=env, timeout=120,
                                capture_output=True, text=True)
           assert run.returncode == 0, run.stderr
@@ -134,24 +166,25 @@ jobs:
           image = np.zeros((128, 128), dtype=np.float32)
           for cy, cx in ((32, 32), (32, 96), (96, 32), (96, 96)):
               image += np.exp(-((y-cy)**2+(x-cx)**2)/80).astype(np.float32)
-          source = temp/'intel-worker-input.npy'
+          source = temp/'worker-input.npy'
           np.save(source, image)
           worker = app/'Contents/Resources/cellpose/ScieFig_Cellpose'
           for name in ('cyto3', 'nuclei', 'cyto3_dapi_reviewed_v1', 'cyto3_he_fiber_boundary_v1',
                        'cyto3_laminin_final_v1', 'truefad_myotube'):
-              output = temp/f'{name}-cpu.npy'
-              run = subprocess.run([worker, source, output, '--model', name, '--min-size', '10',
-                                    '--device', 'cpu'], timeout=180, capture_output=True, text=True)
-              assert run.returncode == 0, run.stderr
-              result = np.load(output, allow_pickle=False)
-              data = json.loads(output.with_suffix('.json').read_text())
-              assert result.shape == image.shape and np.isfinite(result).all(), name
-              assert data['model'] == name and data['device'] == 'cpu', data
-              if name == 'truefad_myotube':
-                  assert data['output'] == 'native_center_response'
-              else:
-                  assert result.max() > 0, name
-              print(name, data['device'], result.shape, flush=True)
+              for device in os.environ['SCIEFIG_TEST_DEVICES'].split(','):
+                  output = temp/f'{name}-{device}.npy'
+                  run = subprocess.run([worker, source, output, '--model', name, '--min-size', '10',
+                                        '--device', device], timeout=180, capture_output=True, text=True)
+                  assert run.returncode == 0, run.stderr
+                  result = np.load(output, allow_pickle=False)
+                  data = json.loads(output.with_suffix('.json').read_text())
+                  assert result.shape == image.shape and np.isfinite(result).all(), name
+                  assert data['model'] == name and data['device'] == device, data
+                  if name == 'truefad_myotube':
+                      assert data['output'] == 'native_center_response'
+                  else:
+                      assert result.max() > 0, name
+                  print(name, device, result.shape, flush=True)
 
           invalid = temp/'invalid-restormer.pt'
           invalid.touch()
@@ -160,10 +193,10 @@ jobs:
                                capture_output=True, text=True)
           assert run.returncode == 2 and 'focus_model_invalid' in run.stderr, run.stderr
           PY
-      - name: Retain Intel release candidate
+      - name: Retain verified macOS disk image
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ScieFig-1.2.7-macOS-x86_64
+          name: ScieFig-1.2.7-macOS-${{ matrix.arch }}
           path: artifacts/ScieFig_1.2.7_macOS_x86_64.dmg
           if-no-files-found: error
           compression-level: 0

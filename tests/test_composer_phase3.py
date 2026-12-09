@@ -300,14 +300,22 @@ def test_composer_canvas_guide_toggle_is_visual_only_and_not_persisted() -> None
     app.processEvents()
 
 
-def test_composer_asset_shelf_lists_panels_and_drop_places_panel() -> None:
+def test_composer_asset_shelf_lists_panels_and_drop_places_panel(tmp_path) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
     window.set_module("composer")
-    panel_uuid = window.project.panels[0].panel_uuid
+    shelf = window.composer_workspace.assets
+    assert shelf.count() == 0
+    assert any(isinstance(panel, QPCRPanel) for panel in window.project.panels)
 
-    assert window.composer_workspace.assets.count() >= 1
+    image_path = tmp_path / "shelf_placement.png"
+    image = QImage(100, 80, QImage.Format.Format_RGB32)
+    image.fill(0xFFDDDDDD)
+    assert image.save(str(image_path))
+    window.import_external_images_to_shelf([str(image_path)])
+    assert shelf.count() == 1
+    panel_uuid = shelf.item(0).data(Qt.ItemDataRole.UserRole)
     window.composer_workspace.place_asset(panel_uuid, QPointF(10, 10))
 
     assert window.project.get_composer_layout().cells[0].panel_uuid == panel_uuid
@@ -466,11 +474,16 @@ def test_composer_imports_external_tiff_to_asset_shelf(tmp_path) -> None:
     app.processEvents()
 
 
-def test_composer_asset_shelf_drag_mime_matches_canvas() -> None:
+def test_composer_asset_shelf_drag_mime_matches_canvas(tmp_path) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
     window.set_module("composer")
+    path = tmp_path / "drag_from_shelf.png"
+    image = QImage(100, 80, QImage.Format.Format_RGB32)
+    image.fill(0xFFDDDDDD)
+    assert image.save(str(path))
+    window.import_external_images_to_shelf([str(path)])
     item = window.composer_workspace.assets.item(0)
 
     mime = window.composer_workspace.assets.panel_drag_mime_data(item)
@@ -480,6 +493,47 @@ def test_composer_asset_shelf_drag_mime_matches_canvas() -> None:
     assert bytes(mime.data(PANEL_UUID_MIME)).decode("utf-8") == item.data(Qt.ItemDataRole.UserRole)
     window.close()
     app.processEvents()
+
+
+def test_composer_canvas_drops_image_files_at_scene_position_and_undoes_as_one_action(tmp_path, qt_application):
+    image = QImage(100, 80, QImage.Format.Format_RGB32)
+    image.fill(0xFFDEBBAA)
+    paths = [tmp_path / "first.png", tmp_path / "second.png"]
+    for path in paths:
+        assert image.save(str(path))
+
+    window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
+    window.set_module("composer")
+    window.show()
+    qt_application.processEvents()
+    workspace = window.composer_workspace
+    workspace.canvas._view_controller.zoom_by(1.5)
+    qt_application.processEvents()
+    view = workspace.canvas.view
+    point = view.mapFromScene(QPointF(180, 150))
+    expected = view.mapToScene(point)
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+    args = (Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    enter = QDragEnterEvent(point, *args)
+    drop = QDropEvent(QPointF(point), *args)
+    QApplication.sendEvent(view.viewport(), enter)
+    QApplication.sendEvent(view.viewport(), drop)
+
+    assert enter.isAccepted() and drop.isAccepted()
+    placed = workspace.canvas.current_figure().panel_refs
+    assert len(placed) == workspace.assets.count() == 2
+    assert [window.project.get_panel(ref.panel_uid).data["raw_source"] for ref in placed] == [
+        path.name for path in paths
+    ]
+    assert abs(placed[0].x_mm * MM_TO_PX - expected.x()) < 0.01
+    assert abs(placed[0].y_mm * MM_TO_PX - expected.y()) < 0.01
+    assert placed[1].x_mm > placed[0].x_mm and placed[1].y_mm > placed[0].y_mm
+    workspace.controller.undo()
+    assert workspace.canvas.current_figure().panel_refs == []
+    assert workspace.assets.count() == 2
+    workspace.controller.redo()
+    assert len(workspace.canvas.current_figure().panel_refs) == 2
 
 
 def test_composer_external_file_drop_mime_is_accepted(tmp_path) -> None:

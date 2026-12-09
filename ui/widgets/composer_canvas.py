@@ -53,7 +53,10 @@ from core.chart_payload import (
 from core.plotting.chart_kinds import normalize_chart_kind
 from core.utils.svg_text import apply_svg_text_overrides, build_svg_text_override, normalize_svg_text_overrides, svg_text_entries, strip_svg_text_layers
 from core.utils.i18n import tr
-from core.utils.image_formats import COMMON_RASTER_SUFFIXES, compound_suffix
+from core.utils.image_formats import (
+    COMMON_RASTER_SUFFIXES, COMPOSER_IMAGE_SUFFIXES, FLUORESCENCE_MICROSCOPY_SUFFIXES,
+    compound_suffix, dropped_image_paths,
+)
 from core.utils.time import utc_now_iso
 from ui.widgets.canvas_presentation import configure_canvas_layout
 from ui.widgets.canvas_graphics_adapter import (
@@ -402,6 +405,7 @@ class ComposerShapeItem(SharedShapeItem):
 
 class ComposerGraphicsView(CanvasGraphicsView):
     panel_dropped = pyqtSignal(str, QPointF)
+    files_dropped = pyqtSignal(list, QPointF)
 
     def __init__(self, scene: QGraphicsScene, parent=None) -> None:
         super().__init__(scene, parent)
@@ -431,13 +435,13 @@ class ComposerGraphicsView(CanvasGraphicsView):
         painter.restore()
 
     def dragEnterEvent(self, event) -> None:
-        if event.mimeData().hasFormat(PANEL_UUID_MIME):
+        if event.mimeData().hasFormat(PANEL_UUID_MIME) or dropped_image_paths(event.mimeData(), COMPOSER_IMAGE_SUFFIXES):
             event.acceptProposedAction()
             return
         super().dragEnterEvent(event)
 
     def dragMoveEvent(self, event) -> None:
-        if event.mimeData().hasFormat(PANEL_UUID_MIME):
+        if event.mimeData().hasFormat(PANEL_UUID_MIME) or dropped_image_paths(event.mimeData(), COMPOSER_IMAGE_SUFFIXES):
             event.acceptProposedAction()
             return
         super().dragMoveEvent(event)
@@ -446,6 +450,11 @@ class ComposerGraphicsView(CanvasGraphicsView):
         if event.mimeData().hasFormat(PANEL_UUID_MIME):
             panel_uuid = bytes(event.mimeData().data(PANEL_UUID_MIME)).decode("utf-8")
             self.panel_dropped.emit(panel_uuid, self.mapToScene(event.position().toPoint()))
+            event.acceptProposedAction()
+            return
+        paths = dropped_image_paths(event.mimeData(), COMPOSER_IMAGE_SUFFIXES)
+        if paths:
+            self.files_dropped.emit(paths, self.mapToScene(event.position().toPoint()))
             event.acceptProposedAction()
             return
         super().dropEvent(event)
@@ -1307,6 +1316,12 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                 suffix = compound_suffix(source_path)
                 if suffix in OME_RASTER_SUFFIXES:
                     pixmap = self._native_external_pixmap(panel, source_path, suffix)
+                elif suffix in FLUORESCENCE_MICROSCOPY_SUFFIXES:
+                    try:
+                        image = panel.render_preview(width / MM_TO_PX, height / MM_TO_PX, dpi=COMPOSER_PREVIEW_DPI)
+                        pixmap = QPixmap.fromImage(image)
+                    except (OSError, ValueError, RuntimeError):
+                        pixmap = None
                 else:
                     pixmap = self._external_pixmap(source_path, width, height)
         else:

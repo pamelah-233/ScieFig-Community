@@ -1,6 +1,7 @@
 """Presentation-only color and focus corrections for single brightfield images."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 import subprocess
 import sys
@@ -20,6 +21,13 @@ _HE_DIRECTIONS = np.array(((0.65, 0.70, 0.29), (0.07, 0.99, 0.11)), dtype=np.flo
 
 class ColorCorrectionError(ValueError):
     """An image cannot be corrected reliably with the selected method."""
+
+
+@dataclass(frozen=True)
+class HEColorProfile:
+    vectors: np.ndarray
+    levels: np.ndarray
+    chroma: np.ndarray | None
 
 
 def load_rgb(path: Path, *, require_color: bool = True) -> np.ndarray:
@@ -71,7 +79,7 @@ def _lab(rgb: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(rgb.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
 
 
-def _he_profile(sample: np.ndarray) -> np.ndarray:
+def _he_stains(sample: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     density = _optical_density(sample).reshape(-1, 3)
     tissue = density[(np.linalg.norm(density, axis=1) > 0.22) & (np.max(density, axis=1) < 3.5)]
     if len(tissue) < 64:
@@ -94,7 +102,77 @@ def _he_profile(sample: np.ndarray) -> np.ndarray:
     if float(vectors[0] @ vectors[1]) > 0.993:
         raise ColorCorrectionError("color_stains_unclear")
     scores = vectors @ (_HE_DIRECTIONS[0] - _HE_DIRECTIONS[1])
-    return vectors[np.argsort(scores)[::-1]]
+    vectors = vectors[np.argsort(scores)[::-1]]
+    concentrations = np.maximum(tissue @ np.linalg.pinv(vectors), 0)
+    levels = np.zeros(2, dtype=np.float32)
+    for index in range(2):
+        stain = concentrations[:, index]
+        other = concentrations[:, 1 - index]
+        informative = stain[(stain > 0.10) & (other < 1.4 * stain)]
+        if informative.size >= max(64, 0.004 * len(tissue)):
+            levels[index] = np.percentile(informative, 95)
+    return vectors, levels
+
+
+def _he_chroma_groups(rgb: np.ndarray, lab: np.ndarray) -> tuple[np.ndarray, ...]:
+    pixels = lab.reshape(-1, 3)
+    tissue = np.flatnonzero((pixels[:, 0] > 16) & (pixels[:, 0] < 91)
+                            & (np.linalg.norm(pixels[:, 1:], axis=1) > 12))
+    if tissue.size < 64:
+        return ()
+    # Heavily clipped RGB samples cannot reliably describe residual color.
+    colors = rgb.reshape(-1, 3)[tissue]
+    clipped = np.any((colors <= 2) | (colors >= 253), axis=1)
+    if np.mean(clipped) > 0.60:
+        return ()
+    order = tissue[np.argsort(pixels[tissue, 0], kind="stable")]
+    return tuple(np.split(order, (round(0.30 * len(order)), round(0.70 * len(order)))))
+
+
+def _he_chroma(lab: np.ndarray, groups: tuple[np.ndarray, ...]) -> np.ndarray:
+    pixels = lab.reshape(-1, 3)
+    return np.array([np.median(pixels[group, 1:], axis=0) for group in groups])
+
+
+def _correct_he(
+    rgb: np.ndarray, coefficients: np.ndarray, stain_delta: np.ndarray, amount: float,
+) -> np.ndarray:
+    density = _optical_density(rgb)
+    weights = np.maximum(density @ coefficients, 0)
+    # Protect clear glass and lightly tinted background.
+    coverage = np.clip((np.linalg.norm(density, axis=2) - 0.07) / 0.23, 0, 1)
+    delta = weights @ stain_delta
+    return np.clip(rgb * np.exp(np.clip(-delta * (amount * coverage[..., None]), -2, 2)), 0, 255)
+
+
+def _he_adjustment(sample: np.ndarray, reference: HEColorProfile) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    vectors, levels = _he_stains(sample)
+    coefficients = np.linalg.pinv(vectors)
+    levels = np.divide(reference.levels, levels, out=np.ones(2, dtype=np.float32),
+                       where=(levels > 0) & (reference.levels > 0))
+    gains = np.clip(levels ** 0.75, 0.70, 1.40)
+    stain_delta = reference.vectors * gains[:, None] - vectors
+    lab = _lab(sample)
+    groups = _he_chroma_groups(sample, lab)
+    if reference.chroma is None or not groups:
+        return coefficients, stain_delta, np.zeros(2, dtype=np.float32)
+
+    original = _he_chroma(lab, groups)
+    predicted = _he_chroma(_lab(_correct_he(sample, coefficients, stain_delta, 1.0)), groups)
+    direction = reference.chroma - original
+    shift = predicted - original
+    starting_error = np.linalg.norm(direction)
+    fraction = np.clip(np.sum(direction * shift) / (np.sum(shift * shift) + 1e-6), 0, 1)
+    # Keep more of the stain-specific correction when the projected colors
+    # already approach the reference across the three lightness groups.
+    if np.linalg.norm(direction - shift) < starting_error + 0.75:
+        fraction = (1 + fraction) / 2
+
+    residual = np.median(direction - fraction * shift, axis=0)
+    # Limit the remaining color shift and fade it out for already similar images.
+    limit = 5 * np.clip((starting_error - 2.5) / 7, 0, 1)
+    residual *= min(1, limit / max(1e-4, np.linalg.norm(residual)))
+    return coefficients, fraction * stain_delta, residual
 
 
 def _background_gains(sample: np.ndarray) -> np.ndarray:
@@ -116,10 +194,13 @@ def _background_gains(sample: np.ndarray) -> np.ndarray:
     raise ColorCorrectionError("color_background_missing")
 
 
-def color_profile(rgb: np.ndarray, mode: str) -> np.ndarray:
+def color_profile(rgb: np.ndarray, mode: str) -> np.ndarray | HEColorProfile:
     sample = _sample(rgb)
     if mode == "he":
-        return _he_profile(sample)
+        vectors, levels = _he_stains(sample)
+        lab = _lab(sample)
+        groups = _he_chroma_groups(sample, lab)
+        return HEColorProfile(vectors, levels, _he_chroma(lab, groups) if groups else None)
     if mode == "white":
         return _background_gains(sample)
 
@@ -132,7 +213,7 @@ def color_profile(rgb: np.ndarray, mode: str) -> np.ndarray:
 
 
 def correct_rgb(
-    rgb: np.ndarray, mode: str, strength: int, reference: np.ndarray | None = None,
+    rgb: np.ndarray, mode: str, strength: int, reference: np.ndarray | HEColorProfile | None = None,
     *, preview_size: int | None = None, focus_method: str = "adaptive",
     restormer_weights: Path | None = None,
 ) -> np.ndarray:
@@ -142,29 +223,31 @@ def correct_rgb(
         raise ColorCorrectionError("color_reference_required")
     if not strength:
         return _preview_size(rgb, preview_size)
-    source = color_profile(rgb, mode)
-    rgb = _preview_size(rgb, preview_size)
     amount = strength / 100
     if mode == "he":
-        # Keep the original optical-density residual and change the two stain colors only.
-        # The separate coefficients are retained so a very pink field need not become darker.
-        coefficients = np.linalg.pinv(source)
-    elif mode == "match":
-        chroma_shift = np.clip(reference - source, -32, 32) * amount
+        coefficients, stain_delta, residual = _he_adjustment(_sample(rgb), reference)
+        chroma_shift = residual * amount
+        has_chroma_shift = np.any(chroma_shift)
     else:
-        gains = 1 + (source - 1) * amount
+        source = color_profile(rgb, mode)
+        if mode == "match":
+            chroma_shift = np.clip(reference - source, -32, 32) * amount
+        else:
+            gains = 1 + (source - 1) * amount
 
+    rgb = _preview_size(rgb, preview_size)
     result = np.empty_like(rgb)
     rows = max(1, 600_000 // rgb.shape[1])
     for start in range(0, rgb.shape[0], rows):
         block = rgb[start:start + rows]
         if mode == "he":
-            density = _optical_density(block)
-            weights = np.clip(density @ coefficients, 0, None)
-            delta = weights @ (reference - source)
-            # Protect nearly unstained glass and lightly tinted background.
-            coverage = np.clip((np.linalg.norm(density, axis=2) - 0.07) / 0.23, 0, 1)
-            adjusted = block * np.exp(np.clip(-delta * (amount * coverage[..., None]), -2, 2))
+            adjusted = _correct_he(block, coefficients, stain_delta, amount)
+            if has_chroma_shift:
+                lab = _lab(adjusted)
+                chroma = np.linalg.norm(lab[..., 1:], axis=2)
+                coverage = np.clip((chroma - 8) / 15, 0, 1) * np.clip((97 - lab[..., 0]) / 14, 0, 1)
+                lab[..., 1:] += coverage[..., None] * chroma_shift
+                adjusted = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB) * 255
         elif mode == "match":
             lab = _lab(block)
             chroma = np.linalg.norm(lab[..., 1:], axis=2)

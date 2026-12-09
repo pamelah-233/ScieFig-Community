@@ -708,14 +708,19 @@ def test_fluoro_ai_assist_mode_runs_local_heuristic_and_populates_results(tmp_pa
     window.set_module("fluoro")
     window.import_fluorescence_images([str(image_path)])
 
+    from core.utils.i18n import tr
+
     workspace = window.fluoro_workspace
-    workspace._set_measure_mode("ai_assisted")
+    task = window.measurement_tasks["fluoro"]
+    window._set_fluoro_workflow_step(2)
+    task.select("ai_assisted")
 
     assert workspace.measure_params_stack.currentWidget() is workspace.ai_assisted_params_panel
-    assert "Cell Area" in workspace.ai_assisted_group.title()
+    assert task.task_title.text() == task.selector.currentText()
     assert workspace.ai_run_button.isEnabled()
     assert workspace.ai_channel_list.selectedItems()
 
+    workspace.ai_backend_combo.setCurrentIndex(workspace.ai_backend_combo.findData("local_heuristic"))
     workspace.ai_run_button.click()
     _wait_for_fluoro_analysis(window, "ai")
 
@@ -730,7 +735,6 @@ def test_fluoro_ai_assist_mode_runs_local_heuristic_and_populates_results(tmp_pa
         workspace.ai_results_table.horizontalHeaderItem(column).text()
         for column in range(workspace.ai_results_table.columnCount())
     ]
-    from core.utils.i18n import tr
     assert detail_headers[:7] == [tr(key) for key in ('measurement_object_id', 'measurement_channel', 'area_px', 'area_um2', 'measurement_centroid_x', 'measurement_centroid_y', 'mean_intensity')]
     detail_areas = [
         int(workspace.ai_results_table.item(row, detail_headers.index(tr('area_px'))).text())

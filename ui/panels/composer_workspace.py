@@ -1,11 +1,11 @@
 """Canvas-first Composer workspace. Tools are owned here, not by the main window."""
 from pathlib import Path
-from PyQt6.QtCore import Qt,QPoint,QSize,pyqtSignal
+from PyQt6.QtCore import Qt,QPoint,QPointF,QSize,pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QBoxLayout,QFormLayout,QPushButton,
     QToolButton,QLabel,QComboBox,QDoubleSpinBox,QCheckBox,QDialog,QScrollArea,
     QListWidget,QListWidgetItem,QMessageBox,QGraphicsView,QSizePolicy,QButtonGroup,QMenu,QTabWidget)
-from core.models import ExternalImagePanel,QPCRPanel
+from core.models import ExternalImagePanel
 from core.utils.i18n import get_language
 from core.utils.image_formats import COMPOSER_IMAGE_SUFFIXES,dropped_image_paths
 from core.models.composer import LAYOUT_PRESETS
@@ -50,6 +50,7 @@ class ComposerWorkspace(QWidget):
     status_changed=pyqtSignal(str)
     import_requested=pyqtSignal()
     files_import_requested=pyqtSignal(list)
+    canvas_files_import_requested=pyqtSignal(list,QPointF)
     remove_asset_requested=pyqtSignal(str)
     focus_changed=pyqtSignal(bool)
 
@@ -160,6 +161,7 @@ class ComposerWorkspace(QWidget):
         self.asset_dialog.layout().addLayout(asset_actions)
         self.assets.itemDoubleClicked.connect(lambda item:self.place_asset(str(item.data(Qt.ItemDataRole.UserRole))))
         self.assets.files_dropped.connect(self.files_import_requested)
+        self.canvas.view.files_dropped.connect(self.canvas_files_import_requested)
         self.canvas.view.panel_dropped.connect(self.place_asset)
         self.inspector_dialog=self._dialog('对象属性 / 图层',320)
         self.inspector_dialog.setProperty('parameterScrollSurface',True)
@@ -294,9 +296,10 @@ class ComposerWorkspace(QWidget):
         self.assets.clear()
         for panel in project.panels:
             thumbnail=self.canvas.panel_thumbnail(panel)
-            if thumbnail is None and not isinstance(panel,(ExternalImagePanel,QPCRPanel)):continue
+            if thumbnail is None:
+                continue
             name=str(panel.data.get('raw_source') or Path(str(panel.data.get('image_path',''))).name or panel.panel_id) if isinstance(panel,ExternalImagePanel) else f'{panel.panel_id} | {panel.panel_type}'
-            item=QListWidgetItem(QIcon(thumbnail) if thumbnail is not None else QIcon(),name)
+            item=QListWidgetItem(QIcon(thumbnail),name)
             item.setData(Qt.ItemDataRole.UserRole,panel.panel_uuid)
             item.setToolTip(f'{name}\n{panel.source_module}')
             self.assets.addItem(item)
@@ -339,8 +342,17 @@ class ComposerWorkspace(QWidget):
         uid=self.selected_asset_uuid()
         if uid:self.remove_asset_requested.emit(uid)
 
-    def place_asset(self,uid,scene_pos=None):
-        self.controller.perform('放置素材',lambda:self.canvas.place_panel(uid,scene_pos))
+    def place_asset(self, uid, scene_pos=None):
+        self.place_assets([uid], scene_pos)
+
+    def place_assets(self, panel_uuids, scene_pos=None):
+        def place():
+            for index, uid in enumerate(panel_uuids):
+                offset = index * 4 * MM_TO_PX
+                position = scene_pos + QPointF(offset, offset) if scene_pos is not None else None
+                self.canvas.place_panel(uid, position)
+
+        self.controller.perform('放置素材', place)
         self.sync_layers()
 
     def show_assets(self):

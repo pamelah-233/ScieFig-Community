@@ -160,6 +160,7 @@ class CanvasViewController(QObject):
         self._updating = False
         self._content_identity = object()
         self._viewport = None
+        self._zoom_anchor = None
         host = backend.host_widget()
         if isinstance(backend, GraphicsViewBackend):
             host.installEventFilter(self)
@@ -169,6 +170,9 @@ class CanvasViewController(QObject):
         self._fit_timer_late = QTimer(host)
         self._fit_timer_late.setSingleShot(True)
         self._fit_timer_late.timeout.connect(self._apply_scheduled_fit)
+        self._zoom_anchor_timer = QTimer(host)
+        self._zoom_anchor_timer.setSingleShot(True)
+        self._zoom_anchor_timer.timeout.connect(self._restore_zoom_anchor)
         if zoom_controls is not None:
             zoom_controls.fit_requested.connect(self.fit)
             zoom_controls.zoom_out_requested.connect(self.zoom_out)
@@ -190,6 +194,7 @@ class CanvasViewController(QObject):
     def fit(self) -> None:
         if self._updating:
             return
+        self._zoom_anchor = None
         self._updating = True
         try:
             self.fit_mode = True
@@ -202,6 +207,7 @@ class CanvasViewController(QObject):
     def zoom_by(self, factor: float, anchor=None) -> None:
         if self._updating:
             return
+        self._zoom_anchor = None
         self._updating = True
         try:
             self.fit_mode = False
@@ -210,8 +216,18 @@ class CanvasViewController(QObject):
             self._sync_controls()
             self._notify(fit=False)
             self.backend.keep_anchor(captured)
+            if (isinstance(self.backend, GraphicsViewBackend)
+                    and self.backend.view.resizeAnchor() == QGraphicsView.ViewportAnchor.AnchorViewCenter):
+                # A scrollbar can resize the viewport after the zoom's anchor has been applied.
+                self._zoom_anchor = captured, self._viewport.size()
+                self._zoom_anchor_timer.start(0)
         finally:
             self._updating = False
+
+    def _restore_zoom_anchor(self) -> None:
+        pending, self._zoom_anchor = self._zoom_anchor, None
+        if pending is not None and self._viewport.size() != pending[1]:
+            self.backend.keep_anchor(pending[0])
 
     def zoom_in(self) -> None:
         self.zoom_by(ZOOM_STEP)
@@ -221,6 +237,7 @@ class CanvasViewController(QObject):
 
     def pan_by(self, dx: int, dy: int) -> None:
         if not self.fit_mode and (dx or dy):
+            self._zoom_anchor = None
             self.backend.pan_by(dx, dy)
 
     def handle_wheel(self, event, anchor=None) -> bool:
@@ -263,6 +280,7 @@ class CanvasViewController(QObject):
     def set_content_identity(self, identity) -> None:
         """New content starts fitted; presentation-only refreshes keep the view."""
         if identity != self._content_identity:
+            self._zoom_anchor = None
             self._content_identity = identity
             if isinstance(self.backend, GraphicsViewBackend):
                 self.backend.reset_content_frame()
