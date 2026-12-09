@@ -27,7 +27,8 @@ def installer_entries(root, runtime_override=None):
         relative_source=str(source.relative_to(root)).replace('/', '\\')
         relative_dir=str(file.parent.relative_to(root)).replace('/', '\\')
         destination='{app}'+('\\'+relative_dir if relative_dir!='.' else '')
-        lines.append(f'Source: "{{#DistDir}}\\{relative_source}"; DestDir: "{destination}"; Flags: ignoreversion')
+        executable = '; DestName: "{#ScieFigExecutableName}"' if file == root / 'ScieFig_R10.exe' else ''
+        lines.append(f'Source: "{{#DistDir}}\\{relative_source}"; DestDir: "{destination}"{executable}; Flags: ignoreversion')
     if runtime_override:
         runtime=Path(runtime_override).resolve()
         for file in sorted(path for path in runtime.rglob('*') if path.is_file()):

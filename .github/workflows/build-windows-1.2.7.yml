@@ -20,7 +20,7 @@ jobs:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: '1'
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: community-v1.2.7
+      RELEASE_DRAFT_ID: '474734416'
     defaults:
       run:
         shell: pwsh
@@ -92,6 +92,10 @@ jobs:
           if ($LASTEXITCODE) { throw 'Published model/source mismatch' }
       - name: Check formal source and packaging
         run: |
+          $draft=gh api "repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_DRAFT_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -or -not $draft.draft -or $draft.name -ne 'ScieFig 1.2.7' -or $draft.target_commitish -ne $env:GITHUB_SHA) {
+            throw 'The unified release draft is not set to this Windows revision'
+          }
           .venv/Scripts/python.exe -c "from core.constants import SOFTWARE_VERSION; assert SOFTWARE_VERSION == '1.2.7'"
           if ($LASTEXITCODE) { throw 'Formal version mismatch' }
           $tests=@(
@@ -172,7 +176,7 @@ jobs:
           )
           $processes=@()
           foreach ($variant in $variants) {
-            $compilerArguments=@("/F$($variant.Name)", "/DAppVersionValue=1.2.7","/DDistDir=`"$($variant.App)`"","/DOutputDir=`"$PWD/artifacts/windows`"","/DIconFile=`"$PWD/resources/icons/sciefig_app_icon.ico`"","/DFilesList=`"$($variant.Files)`"","`"$($variant.Script)`"")
+            $compilerArguments=@("/F$($variant.Name)", "/DAppVersionValue=1.2.7","/DVersionedExecutable=1","/DDistDir=`"$($variant.App)`"","/DOutputDir=`"$PWD/artifacts/windows`"","/DIconFile=`"$PWD/resources/icons/sciefig_app_icon.ico`"","/DFilesList=`"$($variant.Files)`"","`"$($variant.Script)`"")
             $processes+=@{Variant=$variant;Process=(Start-Process -FilePath $iscc -ArgumentList $compilerArguments -WindowStyle Hidden -PassThru -RedirectStandardOutput "build/logs/$($variant.Name).log" -RedirectStandardError "build/logs/$($variant.Name)-error.log")}
             Write-Output "Started $($variant.Name)"
           }
@@ -196,6 +200,7 @@ jobs:
             $setup="$PWD/artifacts/windows/$($variant.Name).exe"
             $process=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',"/DIR=`"$target`"","/LOG=`"$PWD/build/logs/$($variant.Flavor)-install.log`"") -WindowStyle Hidden -PassThru -Wait
             if ($process.ExitCode) { throw "Actual installation failed: $($variant.Name)" }
+            if (Test-Path -LiteralPath "$target/ScieFig_R10.exe") { throw "Fresh install created an unexpected legacy executable" }
             .venv/Scripts/python.exe packaging/windows_candidate_checks.py verify-app $target $variant.Flavor "$PWD/build/reuse/gpu-cache" "$PWD/build/checks/$($variant.Flavor)"
             if ($LASTEXITCODE) { throw "Installed application checks failed: $($variant.Name)" }
           }
@@ -205,6 +210,8 @@ jobs:
           $process=Start-Process -FilePath "$PWD/artifacts/windows/ScieFig_1.2.7_Windows_CPU_Setup.exe" -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',"/DIR=`"$upgrade`"") -WindowStyle Hidden -PassThru -Wait
           if ($process.ExitCode) { throw '1.2.2 to 1.2.7 upgrade failed' }
           if ((Get-Content "$upgrade/user-project-preservation.txt") -ne 'user content') { throw 'Upgrade removed user content' }
+          $legacy=Get-Item -LiteralPath "$upgrade/ScieFig_R10.exe" -Force
+          if (-not ($legacy.Attributes -band [IO.FileAttributes]::Hidden) -or $legacy.VersionInfo.FileVersion -ne '1.2.7') { throw 'Legacy paths must launch the current version and stay hidden' }
           .venv/Scripts/python.exe packaging/windows_candidate_checks.py verify-app $upgrade cpu "$PWD/build/reuse/gpu-cache" "$PWD/build/checks/upgrade"
           if ($LASTEXITCODE) { throw 'Upgraded application checks failed' }
           @{version='1.2.7';commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;packages=@(Get-ChildItem artifacts/windows/*.exe | Select-Object Name,Length);upgrade='passed';gpu_component='cellpose3-torch212-win64-v1'} | ConvertTo-Json -Depth 5 | Set-Content artifacts/windows/windows-candidate.json -Encoding utf8NoBOM
@@ -232,30 +239,39 @@ jobs:
           if ($result.version -ne '1.2.7' -or $result.commit -ne $sha -or $result.upgrade -ne 'passed') { throw 'Windows acceptance summary mismatch' }
           $names=@('ScieFig_1.2.7_Windows_Setup.exe','ScieFig_1.2.7_Windows_CPU_Setup.exe','ScieFig_1.2.7_Windows_English_CPU_Setup.exe')
           $installers=@(foreach ($name in $names) { (Get-Item -LiteralPath "artifacts/windows/$name").FullName })
-          $drafts=@(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == `"$env:RELEASE_TAG`")" | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($drafts.Count -gt 1 -or ($drafts.Count -eq 1 -and -not $drafts[0].draft)) { throw 'Refusing to modify a public release or duplicate drafts' }
-          if ($drafts.Count -eq 0) {
-            $notes=Get-Content .github/release-notes/sciefig-1.2.7-windows.md -Raw
-            $notes.Replace('@WINDOWS_COMMIT@',$sha).Replace('@WINDOWS_RUN@',$env:GITHUB_RUN_ID) |
-              Set-Content "$env:RUNNER_TEMP/sciefig-1.2.7.md" -Encoding utf8NoBOM
-            gh release create $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --draft --target $sha --title 'ScieFig 1.2.7' --notes-file "$env:RUNNER_TEMP/sciefig-1.2.7.md" @installers
-          } else {
-            if ($drafts[0].target_commitish -ne $sha) { throw 'Draft source differs from the Windows build' }
-            foreach ($installer in $installers) {
-              $asset=$drafts[0].assets | Where-Object name -eq ([IO.Path]::GetFileName($installer))
-              if (-not $asset -or $asset.state -ne 'uploaded' -or $asset.size -ne (Get-Item -LiteralPath $installer).Length) {
-                gh release upload $env:RELEASE_TAG $installer --repo $env:GITHUB_REPOSITORY --clobber
-              }
+          $endpoint="repos/$env:GITHUB_REPOSITORY/releases/$env:RELEASE_DRAFT_ID"
+          $draft=gh api $endpoint | ConvertFrom-Json
+          if (-not $draft.draft -or $draft.name -ne 'ScieFig 1.2.7' -or $draft.target_commitish -ne $sha) {
+            throw 'Release draft does not match the verified Windows source'
+          }
+          $upload=($draft.upload_url -split '\{',2)[0]
+          if ($upload -ne "https://uploads.github.com/$endpoint/assets") {
+            throw 'Unexpected release asset endpoint'
+          }
+          $auth='header = "Authorization: Bearer '+$env:GH_TOKEN+'"'
+          foreach ($installer in $installers) {
+            $file=Get-Item -LiteralPath $installer
+            $asset=@($draft.assets | Where-Object name -EQ $file.Name)
+            if ($asset.Count -gt 1) { throw "Duplicate draft asset $($file.Name)" }
+            if ($asset.Count -eq 1) {
+              if ($asset[0].state -eq 'uploaded' -and $asset[0].size -eq $file.Length) { continue }
+              if ($asset[0].download_count -ne 0) { throw "Draft asset has already been downloaded: $($file.Name)" }
+              gh api --method DELETE "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset[0].id)"
+            }
+            $uri=$upload+'?name='+[Uri]::EscapeDataString($file.Name)
+            $created=$auth | curl.exe --config - --silent --show-error --fail-with-body --max-time 1200 --request POST --header 'Content-Type: application/octet-stream' --upload-file $file.FullName $uri | ConvertFrom-Json
+            if ($created.name -ne $file.Name -or $created.state -ne 'uploaded' -or $created.size -ne $file.Length) {
+              throw "Upload did not match $($file.Name)"
             }
           }
-          $release=gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,targetCommitish,assets,url | ConvertFrom-Json
-          if (-not $release.isDraft -or $release.targetCommitish -ne $sha) { throw 'Release is not the expected draft' }
+          $draft=gh api $endpoint | ConvertFrom-Json
+          if (-not $draft.draft -or $draft.target_commitish -ne $sha) { throw 'Release draft changed during upload' }
           foreach ($name in $names) {
-            $asset=@($release.assets | Where-Object name -eq $name)
+            $asset=@($draft.assets | Where-Object name -EQ $name)
             if ($asset.Count -ne 1 -or $asset[0].state -ne 'uploaded' -or $asset[0].size -ne (Get-Item -LiteralPath "artifacts/windows/$name").Length) { throw "Draft asset verification failed: $name" }
             Write-Output "$name $($asset[0].size) bytes"
           }
-          Write-Output $release.url
+          Write-Output $draft.html_url
 
       - name: Retain verified installers if draft staging fails
         if: failure() && steps.stage.outcome == 'failure'

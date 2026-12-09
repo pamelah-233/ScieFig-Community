@@ -69,7 +69,7 @@ def verify_application(folder, flavor, cache, output):
     from core.image_analysis.multiplex_spatial import measure_multiplex
 
     output.mkdir(parents=True, exist_ok=True)
-    exe = folder / 'ScieFig_R10.exe'
+    exe = folder / 'ScieFig_1.2.7.exe'
     archive = CArchiveReader(str(exe))
     pyz = archive.open_embedded_archive(next(name for name, entry in archive.toc.items() if entry[-1] == 'z'))
     constants = {}
