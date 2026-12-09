@@ -1,0 +1,268 @@
+name: Build and stage Windows 1.2.7 installers
+
+on:
+  push:
+    branches: [windows-1.2.7]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-candidate-1.2.7
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: community-v1.2.7
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare the published worker update interpreter
+        run: |
+          python -m venv .venv-worker
+          .venv-worker/Scripts/python.exe -m pip install pyinstaller==6.22.3
+          if ($LASTEXITCODE) { throw 'Worker update tool installation failed' }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Prepare build tools
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($PSVersionTable.PSVersion -lt [version]'7.6.4') {
+            $release=gh api repos/PowerShell/PowerShell/releases/latest | ConvertFrom-Json
+            if ([version]$release.tag_name.TrimStart('v') -lt [version]'7.6.4') { throw 'PowerShell Core 7.6.4+ required' }
+            $asset=$release.assets | Where-Object name -Like '*-win-x64.zip' | Select-Object -First 1
+            Invoke-WebRequest $asset.browser_download_url -OutFile "$env:RUNNER_TEMP/pwsh.zip"
+            Expand-Archive "$env:RUNNER_TEMP/pwsh.zip" "$env:RUNNER_TEMP/pwsh"
+            "$env:RUNNER_TEMP/pwsh" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+          }
+          python -m venv .venv
+          .venv/Scripts/python.exe -m pip install -r requirements.txt pyinstaller==6.22.3
+          if ($LASTEXITCODE) { throw 'Application dependencies failed' }
+          if (-not (Test-Path 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe')) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -notin 0,1641,3010) { throw 'Inno Setup installation failed' }
+          }
+          New-Item -ItemType Directory -Force build/reuse,build/checks,build/logs,artifacts/windows | Out-Null
+      - name: Reuse published CPU and optional GPU workers
+        run: |
+          $ErrorActionPreference='Stop'
+          gh release download community-v1.2.2 --repo $env:GITHUB_REPOSITORY --pattern ScieFig_1.2.2_CPU_Setup.exe --pattern ScieFig_GPU_cellpose3_torch212_win64_v1.zip --dir build/reuse
+          if ($LASTEXITCODE) { throw 'Published runtime download failed' }
+          $cpu=Join-Path $PWD 'build/reuse/cpu-app'
+          $installer=Join-Path $PWD 'build/reuse/ScieFig_1.2.2_CPU_Setup.exe'
+          $installArguments=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',"/DIR=`"$cpu`"","/LOG=`"$PWD/build/logs/baseline-install.log`"")
+          $process=Start-Process -FilePath $installer -ArgumentList $installArguments -WindowStyle Hidden -PassThru -Wait
+          if ($process.ExitCode) { throw 'CPU baseline installation failed' }
+          $runtime=Get-Content "$cpu/cellpose/runtime.json" -Raw | ConvertFrom-Json
+          if ($runtime.id -ne 'cellpose3-torch212-win64-v1' -or $runtime.device -ne 'cpu') { throw 'CPU runtime identity mismatch' }
+          $release=gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/community-v1.2.2" | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'Published GPU metadata failed' }
+          $gpu=@($release.assets | Where-Object name -EQ ScieFig_GPU_cellpose3_torch212_win64_v1.zip)
+          if ($gpu.Count -ne 1 -or $gpu[0].digest -notmatch '^sha256:[a-f0-9]{64}$') { throw 'Published GPU digest missing' }
+          @{id=$runtime.id;url=$gpu[0].browser_download_url;size=$gpu[0].size;sha256=$gpu[0].digest.Substring(7)} | ConvertTo-Json | Set-Content build/reuse/model_runtime.json -Encoding utf8NoBOM
+          .venv/Scripts/python.exe packaging/windows_candidate_checks.py prepare-gpu build/reuse/ScieFig_GPU_cellpose3_torch212_win64_v1.zip build/reuse/model_runtime.json build/reuse/gpu-cache
+          if ($LASTEXITCODE) { throw 'Existing GPU component import failed' }
+          @'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'packaging')
+          from installer_files import identical_bytes
+          cpu=Path('build/reuse/cpu-app/cellpose/_internal/models')
+          gpu=Path('build/reuse/gpu-cache/cellpose3-torch212-win64-v1/cuda/_internal/models')
+          custom=('cyto3_dapi_reviewed_v1','cyto3_he_fiber_boundary_v1','cyto3_laminin_final_v1','truefad_myotube.pt')
+          for name in ('cyto3','nucleitorch_0',*custom):
+              assert identical_bytes(cpu/name,gpu/name), name
+          for name in custom:
+              assert identical_bytes(cpu/name,Path('packaging/models')/name), name
+          print('Published CPU/GPU models match the formal source assets')
+          '@ | .venv/Scripts/python.exe -
+          if ($LASTEXITCODE) { throw 'Published model/source mismatch' }
+      - name: Check formal source and packaging
+        run: |
+          .venv/Scripts/python.exe -c "from core.constants import SOFTWARE_VERSION; assert SOFTWARE_VERSION == '1.2.7'"
+          if ($LASTEXITCODE) { throw 'Formal version mismatch' }
+          $tests=@(
+            'tests/test_installer_files.py','tests/test_english_package.py','tests/test_public_source.py',
+            'tests/test_project_welcome_dialog.py','tests/test_transwell.py',
+            'tests/test_composer_phase3.py::test_composer_canvas_drops_image_files_at_scene_position_and_undoes_as_one_action',
+            'tests/test_composer_phase3.py::test_composer_asset_shelf_lists_panels_and_drop_places_panel',
+            'tests/test_wb_phase4.py::test_wb_applying_dragged_crop_keeps_one_strip_in_labels_and_density',
+            'tests/test_svg_text_overrides.py','tests/test_canvas_content_transitions.py'
+          )
+          foreach ($test in $tests) {
+            .venv/Scripts/python.exe -m pytest -x -q -p no:faulthandler $test
+            if ($LASTEXITCODE) { throw "Source check failed: $test" }
+          }
+          if ($LASTEXITCODE) { throw 'Source checks failed' }
+      - name: Freeze the formal Windows application
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:PATH="$PWD/.venv/Scripts;$env:PATH"
+          $gpu="$PWD/build/reuse/gpu-cache/cellpose3-torch212-win64-v1/cuda"
+          $ocr="$PWD/build/reuse/cpu-app/_internal/build/local_style_runtime"
+          & packaging/build_r10.ps1 -PublicKeyPath resources/license_public_key.pem -DistRoot "$PWD/build/windows127" -CellposeDir $gpu -StyleRuntimeDir $ocr -GpuRuntimeManifest "$PWD/build/reuse/model_runtime.json" -SkipInstaller
+          if ($LASTEXITCODE) { throw 'Application freeze failed' }
+          $version=(Get-Item build/windows127/ScieFig_R10/ScieFig_R10.exe).VersionInfo
+          if ($version.FileVersion -ne '1.2.7' -or $version.ProductVersion -ne '1.2.7') { throw 'Executable version mismatch' }
+      - name: Update both offline workers for Restormer
+        run: |
+          $ErrorActionPreference='Stop'
+          $workers=@(
+            'build/reuse/cpu-app/cellpose/ScieFig_Cellpose.exe',
+            'build/windows127/ScieFig_R10/cellpose/ScieFig_Cellpose.exe'
+          )
+          foreach ($worker in $workers) {
+            .venv-worker/Scripts/python.exe packaging/update_frozen_application.py $worker --root packaging --entry-point cellpose_worker --module restormer_worker
+            if ($LASTEXITCODE) { throw "Worker source update failed: $worker" }
+          }
+      - name: Verify the newly frozen application exits cleanly
+        run: |
+          .venv/Scripts/python.exe packaging/windows_candidate_checks.py verify-startup build/windows127/ScieFig_R10/ScieFig_R10.exe build/checks/frozen-startup
+          if ($LASTEXITCODE) { throw 'Frozen Windows shutdown check failed' }
+      - name: Verify modern and legacy ND2 in the packaged runtime
+        run: |
+          .venv/Scripts/python.exe packaging/verify_frozen_nd2.py build/windows127/ScieFig_R10/ScieFig_R10.exe build/checks/nd2
+          if ($LASTEXITCODE) { throw 'Frozen ND2 pixel verification failed' }
+      - name: Prepare English-only application
+        run: |
+          $ErrorActionPreference='Stop'
+          .venv/Scripts/python.exe packaging/prepare_english.py build/english-source
+          if ($LASTEXITCODE) { throw 'English source preparation failed' }
+          .venv/Scripts/python.exe -c "from pathlib import Path; import shutil; source=Path('build/windows127/ScieFig_R10'); shutil.copytree(source,'build/english-app',ignore=lambda folder,names: ['cellpose'] if Path(folder)==source else [])"
+          if ($LASTEXITCODE) { throw 'English application staging failed' }
+          .venv/Scripts/python.exe packaging/update_frozen_application.py build/english-app/ScieFig_R10.exe --root build/english-source --module core.utils.i18n --module ui.main_window --module ui.controllers.workflow_presentation_controller --module ui.widgets.project_welcome_dialog
+          if ($LASTEXITCODE) { throw 'English frozen modules failed' }
+      - name: Compile three installers
+        run: |
+          $ErrorActionPreference='Stop'
+          $app="$PWD/build/windows127/ScieFig_R10"
+          $cpu="$PWD/build/reuse/cpu-app/cellpose"
+          $english="$PWD/build/english-app"
+          .venv/Scripts/python.exe packaging/installer_files.py $app build/full.iss
+          if ($LASTEXITCODE) { throw 'Full installer listing failed' }
+          .venv/Scripts/python.exe packaging/installer_files.py $app build/cpu.iss $cpu
+          if ($LASTEXITCODE) { throw 'CPU installer listing failed' }
+          .venv/Scripts/python.exe packaging/installer_files.py $english build/english-files.iss $cpu
+          if ($LASTEXITCODE) { throw 'English installer listing failed' }
+          if (Select-String -Path build/cpu.iss,build/english-files.iss -Pattern 'torch_cuda\.dll|cublas.*\.dll') { throw 'CUDA payload in CPU installer listing' }
+          $iss=Get-Content packaging/ScieFig_R10.iss -Raw
+          $iss=$iss.Replace('AppId={{0C73A76E-0E1D-49D2-A2D1-9809DE8926BE}','AppId={{3DD29264-84D7-4DFA-9413-0504AAEC2106}')
+          $iss=$iss.Replace('#define ScieFigName "ScieFig"','#define ScieFigName "ScieFig English"')
+          $iss=$iss.Replace('ScieFig.Project','ScieFig.English.Project').Replace('LicenseFile=..\LICENSE',"LicenseFile=$PWD\LICENSE")
+          $iss=$iss.Replace('[Tasks]',"[Languages]`nName: `"english`"; MessagesFile: `"compiler:Default.isl`"`n`n[Tasks]")
+          $iss | Set-Content build/english.iss -Encoding utf8NoBOM
+          $iscc='C:/Program Files (x86)/Inno Setup 6/ISCC.exe'
+          $variants=@(
+            @{Name='ScieFig_1.2.7_Windows_Setup';App=$app;Files="$PWD/build/full.iss";Script="$PWD/packaging/ScieFig_R10.iss"},
+            @{Name='ScieFig_1.2.7_Windows_CPU_Setup';App=$app;Files="$PWD/build/cpu.iss";Script="$PWD/packaging/ScieFig_R10.iss"},
+            @{Name='ScieFig_1.2.7_Windows_English_CPU_Setup';App=$english;Files="$PWD/build/english-files.iss";Script="$PWD/build/english.iss"}
+          )
+          $processes=@()
+          foreach ($variant in $variants) {
+            $compilerArguments=@("/F$($variant.Name)", "/DAppVersionValue=1.2.7","/DDistDir=`"$($variant.App)`"","/DOutputDir=`"$PWD/artifacts/windows`"","/DIconFile=`"$PWD/resources/icons/sciefig_app_icon.ico`"","/DFilesList=`"$($variant.Files)`"","`"$($variant.Script)`"")
+            $processes+=@{Variant=$variant;Process=(Start-Process -FilePath $iscc -ArgumentList $compilerArguments -WindowStyle Hidden -PassThru -RedirectStandardOutput "build/logs/$($variant.Name).log" -RedirectStandardError "build/logs/$($variant.Name)-error.log")}
+            Write-Output "Started $($variant.Name)"
+          }
+          foreach ($item in $processes) {
+            $item.Process.WaitForExit()
+            Get-Content "build/logs/$($item.Variant.Name).log" -Tail 8
+            if ($item.Process.ExitCode) { throw "Installer compilation failed: $($item.Variant.Name)" }
+          }
+          $installers=@(Get-ChildItem artifacts/windows/*.exe)
+          if ($installers.Count -ne 3 -or ($installers | Where-Object Length -GE 2GB)) { throw 'Unexpected installer count or release asset size' }
+      - name: Install and verify the actual packages
+        run: |
+          $ErrorActionPreference='Stop'
+          $variants=@(
+            @{Name='ScieFig_1.2.7_Windows_Setup';Flavor='full'},
+            @{Name='ScieFig_1.2.7_Windows_CPU_Setup';Flavor='cpu'},
+            @{Name='ScieFig_1.2.7_Windows_English_CPU_Setup';Flavor='english'}
+          )
+          foreach ($variant in $variants) {
+            $target="$PWD/build/installed/$($variant.Flavor)"
+            $setup="$PWD/artifacts/windows/$($variant.Name).exe"
+            $process=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',"/DIR=`"$target`"","/LOG=`"$PWD/build/logs/$($variant.Flavor)-install.log`"") -WindowStyle Hidden -PassThru -Wait
+            if ($process.ExitCode) { throw "Actual installation failed: $($variant.Name)" }
+            .venv/Scripts/python.exe packaging/windows_candidate_checks.py verify-app $target $variant.Flavor "$PWD/build/reuse/gpu-cache" "$PWD/build/checks/$($variant.Flavor)"
+            if ($LASTEXITCODE) { throw "Installed application checks failed: $($variant.Name)" }
+          }
+          # Upgrade the real 1.2.2 CPU installation in place as a separate check.
+          $upgrade="$PWD/build/reuse/cpu-app"
+          Set-Content "$upgrade/user-project-preservation.txt" 'user content'
+          $process=Start-Process -FilePath "$PWD/artifacts/windows/ScieFig_1.2.7_Windows_CPU_Setup.exe" -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',"/DIR=`"$upgrade`"") -WindowStyle Hidden -PassThru -Wait
+          if ($process.ExitCode) { throw '1.2.2 to 1.2.7 upgrade failed' }
+          if ((Get-Content "$upgrade/user-project-preservation.txt") -ne 'user content') { throw 'Upgrade removed user content' }
+          .venv/Scripts/python.exe packaging/windows_candidate_checks.py verify-app $upgrade cpu "$PWD/build/reuse/gpu-cache" "$PWD/build/checks/upgrade"
+          if ($LASTEXITCODE) { throw 'Upgraded application checks failed' }
+          @{version='1.2.7';commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;packages=@(Get-ChildItem artifacts/windows/*.exe | Select-Object Name,Length);upgrade='passed';gpu_component='cellpose3-torch212-win64-v1'} | ConvertTo-Json -Depth 5 | Set-Content artifacts/windows/windows-candidate.json -Encoding utf8NoBOM
+      - name: Retain build verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScieFig-1.2.7-Windows-checks
+          path: |
+            build/checks/**/*.json
+            build/checks/**/*-ok.txt
+            build/checks/**/*-stderr.txt
+            build/checks/**/*-fault.txt
+            build/logs/*.log
+          retention-days: 30
+
+      - name: Attach verified Windows installers to the unified draft
+        id: stage
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          $sha=(git rev-parse HEAD)
+          if ($sha -ne $env:GITHUB_SHA -or $env:GITHUB_REF -ne 'refs/heads/windows-1.2.7') { throw 'Unexpected Windows source revision' }
+          $result=Get-Content artifacts/windows/windows-candidate.json -Raw | ConvertFrom-Json
+          if ($result.version -ne '1.2.7' -or $result.commit -ne $sha -or $result.upgrade -ne 'passed') { throw 'Windows acceptance summary mismatch' }
+          $names=@('ScieFig_1.2.7_Windows_Setup.exe','ScieFig_1.2.7_Windows_CPU_Setup.exe','ScieFig_1.2.7_Windows_English_CPU_Setup.exe')
+          $installers=@(foreach ($name in $names) { (Get-Item -LiteralPath "artifacts/windows/$name").FullName })
+          $drafts=@(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == `"$env:RELEASE_TAG`")" | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($drafts.Count -gt 1 -or ($drafts.Count -eq 1 -and -not $drafts[0].draft)) { throw 'Refusing to modify a public release or duplicate drafts' }
+          if ($drafts.Count -eq 0) {
+            $notes=Get-Content .github/release-notes/sciefig-1.2.7-windows.md -Raw
+            $notes.Replace('@WINDOWS_COMMIT@',$sha).Replace('@WINDOWS_RUN@',$env:GITHUB_RUN_ID) |
+              Set-Content "$env:RUNNER_TEMP/sciefig-1.2.7.md" -Encoding utf8NoBOM
+            gh release create $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --draft --target $sha --title 'ScieFig 1.2.7' --notes-file "$env:RUNNER_TEMP/sciefig-1.2.7.md" @installers
+          } else {
+            if ($drafts[0].target_commitish -ne $sha) { throw 'Draft source differs from the Windows build' }
+            foreach ($installer in $installers) {
+              $asset=$drafts[0].assets | Where-Object name -eq ([IO.Path]::GetFileName($installer))
+              if (-not $asset -or $asset.state -ne 'uploaded' -or $asset.size -ne (Get-Item -LiteralPath $installer).Length) {
+                gh release upload $env:RELEASE_TAG $installer --repo $env:GITHUB_REPOSITORY --clobber
+              }
+            }
+          }
+          $release=gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,targetCommitish,assets,url | ConvertFrom-Json
+          if (-not $release.isDraft -or $release.targetCommitish -ne $sha) { throw 'Release is not the expected draft' }
+          foreach ($name in $names) {
+            $asset=@($release.assets | Where-Object name -eq $name)
+            if ($asset.Count -ne 1 -or $asset[0].state -ne 'uploaded' -or $asset[0].size -ne (Get-Item -LiteralPath "artifacts/windows/$name").Length) { throw "Draft asset verification failed: $name" }
+            Write-Output "$name $($asset[0].size) bytes"
+          }
+          Write-Output $release.url
+
+      - name: Retain verified installers if draft staging fails
+        if: failure() && steps.stage.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScieFig-1.2.7-Windows-installers
+          path: artifacts/windows/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
