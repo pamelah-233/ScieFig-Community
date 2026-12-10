@@ -1,159 +1,146 @@
 # ScieFig
 
-科研数据与图像分析、绘图和组版。<br>
-Scientific data and image analysis, plotting and figure assembly.
+用 ScieFig 分析实验表格和显微图像、绘制图表，再把结果排进同一张图版。  
+Analyze experimental tables and microscopy images, make plots, and assemble the results into a figure.
 
-## 下载 / Download
+## 下载 / Downloads
 
-### Windows 1.2.6
+当前公开版为 1.2.6。 / The current public release is 1.2.6.
+
+### Windows x64
+
+| 安装包 / Installer | 适用情况 / Choose this if |
+| --- | --- |
+| [完整离线包 / Full offline installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_Setup.exe) | 需要内置的 CPU 和 NVIDIA GPU 运行库。 / You want the CPU and NVIDIA GPU runtimes included. |
+| [CPU 安装包 / CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_CPU_Setup.exe) | 使用 CPU，需要中英文界面。 / You run on CPU and want a choice of Chinese or English. |
+| [纯英文 CPU 包 / English-only CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_English_CPU_Setup.exe) | 使用 CPU，界面固定为英文。 / You run on CPU and prefer an English-only interface. |
+
+两个 CPU 包都可另装 NVIDIA GPU 补充包。 / Either CPU edition supports the optional NVIDIA GPU add-on. [下载补充包 / Download add-on](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.2/ScieFig_GPU_cellpose3_torch212_win64_v1.zip)
 
 > [!IMPORTANT]
 > **Windows 11 智能应用控制 / Smart App Control**
 >
-> 如果 ScieFig 启动失败、CPU/GPU 显示无连接或分析功能异常，并且 Windows 提示智能应用控制已阻止程序或组件，请暂时关闭智能应用控制，然后重启 ScieFig。入口是 **Windows 安全中心 → 应用和浏览器控制 → 智能应用控制设置 → 关闭**。
+> 如果 Windows 提示智能应用控制拦截了 ScieFig 或模型组件，请在 **Windows 安全中心 → 应用和浏览器控制** 查看拦截提示。关闭智能应用控制会影响整台电脑。
 >
-> If ScieFig fails to start, shows CPU/GPU as disconnected, or has analysis errors and Windows reports a Smart App Control block, temporarily turn off Smart App Control and restart ScieFig. Go to **Windows Security → App & browser control → Smart App Control settings → Off**.
->
-> 此设置对整台电脑生效。 / This setting applies to the whole PC.
+> If Windows reports that Smart App Control blocked ScieFig or a model component, check **Windows Security → App & browser control**. Turning off Smart App Control affects the whole PC.
 
-| 安装包 / Installer | 下载 / Download |
-| --- | --- |
-| 完整离线包，包含 CPU / NVIDIA GPU 运行库 / Full offline package | [Windows 完整安装包](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_Setup.exe) |
-| CPU 基础包 / CPU package | [Windows CPU 安装包](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_CPU_Setup.exe) |
-| 纯英文 CPU 包 / English-only CPU package | [Windows English CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Windows_English_CPU_Setup.exe) |
-| NVIDIA GPU 补充包 / GPU component | [现有 GPU 补充包 / Existing GPU component](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.2/ScieFig_GPU_cellpose3_torch212_win64_v1.zip) |
+### macOS
 
-CPU 基础包和纯英文 CPU 包可加装上方 NVIDIA GPU 补充包。<br>
-The CPU and English CPU packages support the existing NVIDIA GPU component.
+适用于 Apple 芯片 Mac。安装包包含运行库和离线模型，可在应用内选择 CPU 或 Apple GPU。  
+For Macs with Apple silicon. The package includes the runtime and offline models. Choose CPU or Apple GPU in the app. [下载 Apple Silicon DMG / Download Apple Silicon DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_macOS_arm64.dmg)
 
-### macOS 1.2.6
+### Linux
 
-**[macOS DMG · Apple Silicon](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_macOS_arm64.dmg)**
+Ubuntu x86-64 的 CPU 安装包保留在 1.2.6。  
+Version 1.2.6 remains available for Ubuntu x86-64 on CPU. [下载 .deb / Download .deb](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb)
 
-Mac 安装包包含运行库与离线模型，可在界面选择 CPU 或 Apple GPU。<br>
-The Mac package includes runtimes and offline models, with CPU or Apple GPU selection.
-
-### Linux 1.2.6
-
-**[Ubuntu x86-64 CPU 安装包 / CPU installer (.deb)](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb)**
-
-Linux 最后提供的版本为 1.2.6。 / Linux downloads remain available for version 1.2.6.
-
-打包源码 / Build source: [Windows 1.2.6](https://github.com/pamelah-233/ScieFig-Community/tree/c5df4b9a8510438c8ef18e14e52392cdd16c858c) · [macOS 1.2.6](https://github.com/pamelah-233/ScieFig-Community/tree/44883d565800950cb9379d62b972e7e6fbbb61f0)。源码快照中的旧下载链接仅作历史记录，请使用上方安装包链接。 / Use the installer links above; source snapshots can contain historical download links.
-
-[1.2.6 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.6) · [Windows 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/windows-v1.2.5) · [macOS 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/macos-v1.2.5) · [1.2.4 更新详情 / What's new](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.4) · [使用说明 / Getting started](docs/GETTING_STARTED.md) · [历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases)
+[安装与使用 / Getting started](docs/GETTING_STARTED.md) · [所有版本 / All releases](https://github.com/pamelah-233/ScieFig-Community/releases)
 
 ## 1.2.6 更新 / What's new in 1.2.6
 
-- **Western blot**：可手动调整泳道定量边界，切换绝对灰度与归一化值，并导出 Excel 统计结果。 / Edit lane boundaries, switch between absolute and normalized values, and export statistics to Excel.
-- **实验测定 / Assays**：保留 IHC，新增 Transwell 计数及划痕宽度、面积测量。划痕边界可手动调整及导出。 / The workbench includes IHC, Transwell counting, and scratch width and area measurements with editable, exportable boundaries.
-- **表格分析 / Table analysis**：支持更多 qPCR 仪器结果表，并将明确分组的 CCK-8 吸光度数据直接汇总成图。 / Import more qPCR result layouts and plot grouped CCK-8 absorbance data.
-- **分割复核 / Segmentation review**：明场和荧光的叠加图标出结果表编号，支持按图像原始尺寸导出。DAPI 默认分割减少单个核内的重复切分。 / Brightfield and fluorescence overlays carry result-table IDs and export at native dimensions. DAPI segmentation reduces splitting within individual nuclei.
+- **Western blot**。拖动泳道两侧的定量边界，切换绝对灰度与归一化结果，并把统计表导出到 Excel。 / Drag the lane boundaries, switch between absolute and normalized values, and export the statistics to Excel.
+- **实验测定 / Assays**。在同一工作台做 IHC、Transwell 计数或划痕测量。划痕的宽度和面积可自动计算，边界可手动调整和导出。 / Use one workbench for IHC, Transwell counting, and scratch assays. Measure gap width and area, then edit the boundaries and export them.
+- **表格导入 / Table import**。qPCR 可读取更多仪器结果表。已有时间或剂量分组的 CCK-8 吸光度表可直接汇总并绘图。 / Import more qPCR instrument formats and plot CCK-8 absorbance tables with defined time or dose groups.
+- **分割复核 / Segmentation review**。在明场和荧光叠加图上对照结果表编号，按原图尺寸导出。DAPI 的默认分割减少同一细胞核被重复切分的情况。 / Match labeled objects to the results table and export overlays at native size. The default DAPI settings reduce splits within individual nuclei.
 
-![实图上的 Transwell 检测标记与划痕测量边界 / Transwell markers and scratch boundaries on experimental images](docs/showcase/1.2.6/assays.png)
+![Transwell 计数标记和划痕边界 / Transwell count markers and scratch boundaries](docs/showcase/1.2.6/assays.png)
 
-**图像来源 / Image credits**：左图为 Xia 等（2023）Fig. 4C 的侵袭实验原图 `T-1 241.tif`；右图为 Mariotto 等（2026）划痕数据集的 `Snap-58_209.png`。图像按比例缩放，标记和边界由 ScieFig 添加。 / Left: Xia et al. (2023), original invasion field for Fig. 4C. Right: Mariotto et al. (2026), scratch assay image. Images were resized for display, and ScieFig added markers and boundaries. [Transwell 论文 / Article](https://doi.org/10.1371/journal.pone.0291693) · [Transwell 原始数据 / Raw data](https://doi.org/10.6084/m9.figshare.24114909.v1) · [划痕数据集 / Scratch dataset](https://doi.org/10.5281/zenodo.21779854) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+左图取自 Xia 等（2023）图 4C 的侵袭实验原图 `T-1 241.tif`，右图为 Mariotto 等（2026）划痕数据集中的 `Snap-58_209.png`。两张图等比例缩放，图上的标记和边界由 ScieFig 生成。  
+The left image is the original invasion field `T-1 241.tif` for Xia et al. (2023), Fig. 4C. The right image is `Snap-58_209.png` from the scratch dataset by Mariotto et al. (2026). Both were scaled for display. ScieFig generated the markers and boundaries. [Transwell 论文 / Paper](https://doi.org/10.1371/journal.pone.0291693) · [原始数据 / Raw data](https://doi.org/10.6084/m9.figshare.24114909.v1) · [划痕数据集 / Scratch dataset](https://doi.org/10.5281/zenodo.21779854) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-![DAPI 分割复核 / DAPI segmentation comparison on simulated nuclei](docs/showcase/1.2.6/dapi.png)
+![模拟 DAPI 视野的分割对比 / Segmentation comparison on a simulated DAPI field](docs/showcase/1.2.6/dapi.png)
 
-## 1.2.4 更新 / What's new in 1.2.4
+[1.2.6 发布说明 / 1.2.6 release notes](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.6)
 
-- **ND2 导入修复 / ND2 import fix**：修复部分 ND2 导入后卡住或崩溃，Windows 安装包补齐旧版 ND2 所需的 JPEG 2000 解码器。 / Fixed freezes and crashes when opening some ND2 images; Windows installers now include the legacy JPEG 2000 decoder.
-- **软件更新提示 / Update notice**：启动后在后台检查正式版，有较新的本平台安装包时显示下载入口。 / ScieFig checks for stable releases after startup and shows a link when a newer installer is available for your platform.
+## 早期更新 / Earlier updates
 
-## 1.2.3 重要更新：多标记表型与细胞邻域
-### New in 1.2.3: multi-marker phenotypes and cell neighborhoods
+### 1.2.4 · ND2 导入与更新提示 / ND2 import and update checks
 
-从多通道组织图像出发，在同一工作台完成核分割复核、标记组合识别和空间邻域分析。<br>
-Review nuclear segmentation, classify marker combinations, and analyze cell neighborhoods in one workbench.
+修复部分 ND2 读取时的卡顿和崩溃。Windows 包含旧版 ND2 所需的 JPEG 2000 解码器。应用可在后台检查正式发布，并在本平台有新版安装包时提供下载入口。  
+Fixed freezes and crashes with some ND2 files. Windows installers include the JPEG 2000 decoder needed by legacy ND2 files. The app checks stable releases in the background and links to a newer installer when one is available for your platform. [1.2.4 发布说明 / 1.2.4 release notes](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.4)
 
-- **多标记表型**：复用 DAPI 核分割，按原始 marker 信号和可调整阈值识别组合。
-- **最近邻距离**：选择来源表型 A 与目标表型 B，逐个计算 A 细胞到最近 B 细胞的核质心距离。
-- **邻域组成与结果联动**：统计指定半径内的细胞，点选查看位置、marker 均值和邻居，支持 CSV 导出。
-- **界面与性能**：修复分析完成时侧栏文字挤压；完整结果表按需加载，减少打开等待。
+### 1.2.3 · 多标记表型与细胞邻域 / Multi-marker phenotypes and cell neighborhoods
 
-Reuse DAPI nuclei for marker combinations, calculate A→B nearest-neighbor distances, inspect radius-based neighborhoods, and export per-cell CSV results. Detailed result tables load on demand.
+先复核 DAPI 核分割，再按各通道的原始信号和阈值识别标记组合。可以测量某组细胞到另一组最近细胞的核质心距离，也可以统计指定半径内的细胞组成。点选细胞即可查看位置、标记信号均值和邻居，结果可导出为 CSV。详细表格按需加载。  
+Review the DAPI segmentation, then use raw channel intensities and adjustable thresholds to identify marker combinations. Measure nucleus-centroid distances to the nearest cell of a selected target group, or inspect the cells within a fixed radius. Select a cell to see its position, mean marker intensities, and neighbors. Export the results as CSV. Detailed tables load on demand.
 
-![ScieFig 扁桃体多标记表型与细胞邻域工作台](docs/showcase/1.2.3/tonsil-overview.png)
+![扁桃体的多标记表型和细胞邻域 / Marker phenotypes and cell neighborhoods in tonsil tissue](docs/showcase/1.2.3/tonsil-overview.png)
 
 <details>
-<summary>查看核分割和最近邻分析操作 / View the workflow screenshots</summary>
+<summary>核分割与最近邻测量截图 / Screenshots of segmentation and nearest-neighbor measurement</summary>
 
-![DAPI 核分割操作](docs/showcase/1.2.3/tonsil-nuclei.png)
+![复核 DAPI 核轮廓 / Reviewing DAPI nuclear contours](docs/showcase/1.2.3/tonsil-nuclei.png)
 
-![来源 A、目标 B 与最近邻计算](docs/showcase/1.2.3/tonsil-nearest-neighbor.png)
+![选择来源和目标表型 / Selecting source and target phenotypes](docs/showcase/1.2.3/tonsil-nearest-neighbor.png)
 
 </details>
 
-**图片来源 / Image credit**：Anna Pascual-Reguant et al., *Multiplexed histology analyses for the phenotypic and spatial characterization of human innate lymphoid cells*, **Nature Communications 12, 1737 (2021)**。[原论文 / Paper](https://www.nature.com/articles/s41467-021-21994-8) · [MELC 扁桃体原始数据 / Dataset](https://doi.org/10.5281/zenodo.3744152) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。本例从同一视野选取 DAPI、CD3、CD8、CD45；伪彩、分割轮廓与界面截图由 ScieFig 生成。标记阈值应结合实验对照校准，图示组合不等同于已验证的细胞类型。<br>
-Original tissue images are from the cited MELC dataset. ScieFig generated the false-color views, contours and interface screenshots. Marker cutoffs require experimental controls; displayed combinations do not establish cell identity.
+示例使用 Anna Pascual-Reguant 等（2021）发表的 MELC 扁桃体数据，取同一视野的 DAPI、CD3、CD8、CD45 通道。伪彩和轮廓由 ScieFig 生成。表型阈值需用实验对照校准，示例仅展示标记组合。  
+The example uses the same field from the DAPI, CD3, CD8, and CD45 channels in the MELC tonsil dataset published by Anna Pascual-Reguant et al. (2021). ScieFig generated the false colors and contours. Calibrate marker thresholds against experimental controls. The example shows marker combinations. [原论文 / Paper](https://www.nature.com/articles/s41467-021-21994-8) · [原始数据 / Dataset](https://doi.org/10.5281/zenodo.3744152) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-## qPCR
+[Windows 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/windows-v1.2.5) · [macOS 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/macos-v1.2.5)
 
-Excel 一键导入，自动识别支持的仪器导出格式、样本、靶标和 Ct；选择内参和对照后计算并绘图。下图使用本机真实 Excel，展示导入记录和表达量，不进行显著性推断。<br>
-Import Excel in one step to recognize supported instrument exports, samples, targets and Ct values. Select a reference gene and control to calculate and plot expression. The example uses a real local workbook and shows no significance inference.
+## 分析示例 / Example workflows
 
-![qPCR](docs/showcase/qpcr.jpg)
+### qPCR
 
-## Western Blot
+导入受支持的 Excel 仪器结果表，识别样本、靶标和 Ct 值，再选内参和对照计算表达量。下图用实测工作簿示范导入和绘图，不做显著性检验。  
+Import a supported Excel instrument export to read samples, targets, and Ct values. Select a reference gene and control to calculate expression. The example uses a real workbook to show import and plotting without a test of statistical significance.
 
-裁切条带、自动对齐，添加分组、处理和蛋白标记，并计算灰度。示例中两条带上下排列，分为两组、标出两种处理；右侧为带点柱状图：以实测灰度为中心生成每个条件的三个模拟重复，误差线为模拟点的标准差，仅展示绘图效果，不作为实验结果。分组与处理标签仅作排版示例。<br>
-Crop and align strips, add group, treatment and protein labels, and measure density. Two strips are stacked with two groups and two treatment labels. The bar-and-dot chart uses three simulated replicates per condition centered on the measured density; error bars show their simulated standard deviation. It demonstrates plotting only and is not an experimental result. Group and treatment labels illustrate layout only.
+![qPCR 样本导入与表达量图 / qPCR sample import and expression plot](docs/showcase/qpcr.jpg)
 
-![Western blot](docs/showcase/wb.jpg)
+### Western blot
 
-## IHC
+逐条裁切并对齐条带，标记分组、处理和蛋白，再测量灰度。示例用实测灰度作中心，为每个条件生成三个模拟重复。误差线表示模拟点的标准差，分组和处理标签用于示范排版。  
+Crop and align strips, label groups, treatments, and proteins, then measure density. The example generates three simulated replicates per condition around the measured density. Error bars show the simulated standard deviation. Group and treatment labels demonstrate how to lay out the figure.
 
-识别 DAB 阳性区域并测量面积，原图和叠加结果可切换检查。下图为同一局部视野。<br>
-Detect DAB-positive regions and measure area, with original/overlay switching for review. The paired images show the same cropped field.
+![Western blot 条带与定量图 / Western blot strips and density plot](docs/showcase/wb.jpg)
 
-![IHC](docs/showcase/ihc.jpg)
+### IHC
 
-## 荧光核计数 / Fluorescence nucleus counting
+检测 DAB 阳性区域并测量面积。在同一视野切换原图和叠加图，复核阳性区域。  
+Detect DAB-positive regions and measure their area. Toggle between the original and the overlay to review the same field.
 
-选择通道进行核分割，使用优化核模型处理亮核和较暗的核，并逐个检查轮廓。显示调整与分割输入分别选择。<br>
-Segment nuclei from a selected channel with the adapted nucleus model and review individual contours, including dim objects. Display adjustments and segmentation input are selected separately.
+![IHC 原图与检测结果 / IHC image and detected regions](docs/showcase/ihc.jpg)
 
-![Fluorescence nuclei](docs/showcase/fluorescence.jpg)
+### 荧光核计数 / Fluorescence nucleus counting
 
-## 明场细胞测量 / Brightfield cell measurements
+选定通道后分割细胞核，逐个检查亮核和暗核的轮廓。可以单独选择用于显示和用于分割的图像。  
+Segment nuclei in the selected channel and review contours for both bright and dim nuclei. Choose the display image and the segmentation input independently.
 
-使用 Cellpose 分割细胞轮廓，统计个数、面积和尺寸；可使用局部对比增强策略。<br>
-Use Cellpose to segment cells and measure count, area and size, with an optional local contrast normalization strategy.
+![荧光核轮廓 / Fluorescence nuclear contours](docs/showcase/fluorescence.jpg)
 
-![Brightfield cells](docs/showcase/brightfield.jpg)
+### 明场细胞测量 / Brightfield cell measurements
 
-## Laminin 膜分割 / Laminin membrane segmentation
+用 Cellpose 分割细胞，统计数量、面积和尺寸。需要时可先做局部对比增强。  
+Segment cells with Cellpose and measure counts, areas, and sizes. Apply local contrast enhancement when needed.
 
-根据 Laminin 通道识别肌纤维边界，得到单根纤维轮廓，用于计数和面积测量。下图为局部结果。<br>
-Segment muscle-fiber boundaries from a Laminin channel to obtain individual contours for counting and area measurements. A cropped result is shown below.
+![明场细胞的分割轮廓 / Brightfield cell contours](docs/showcase/brightfield.jpg)
 
-![Laminin segmentation](docs/showcase/laminin.jpg)
+### 肌纤维面积与计数 / Muscle-fiber area and count
 
-## HE 肌纤维面积计数 / H&E muscle-fiber area and count
+Laminin 图像可按膜信号分割纤维。H&E 图像可分割肌纤维横截面。两种流程均可按轮廓复核计数和单根面积。  
+Segment fibers by membrane signal in Laminin images or by cross-section in H&E images. Review the contours to check counts and individual fiber areas.
 
-在 HE 图像中分割肌纤维横截面，计算个数与单根面积，并可复核分割结果。下图为局部结果。<br>
-Segment muscle-fiber cross-sections in H&E images to measure counts and individual areas, with reviewable segmentation results. A cropped result is shown below.
+![Laminin 肌纤维轮廓 / Muscle-fiber contours from Laminin staining](docs/showcase/laminin.jpg)
 
-![HE fiber segmentation](docs/showcase/he-fiber.jpg)
+![H&E 肌纤维横截面 / Muscle-fiber cross-sections in H&E](docs/showcase/he-fiber.jpg)
 
-配图由本机真实素材和软件分析接口生成。轮廓未进行人工补画；参数可根据图像调整，示例不代表所有图像都具有相同识别效果。<br>
-Examples use real local materials and the application's analysis interfaces. Contours were not manually redrawn. Parameters can be adjusted for each image; these examples do not imply identical performance on all images.
+这些示例的轮廓由软件从实图生成。实际分析时可按图像调整参数。  
+ScieFig generated the contours shown here from real images. Adjust the analysis settings to suit your images.
 
-## 组版与风格 / Layout and style
+### 组版与绘图样式 / Figure assembly and plot styles
 
-Composer 用于组合图片、图表、文字和图形，并导出图版。Style 支持从参考图像或 PDF 提取样式后应用于绘图。<br>
-Composer assembles images, plots, text and shapes for figure export. Style extracts styles from reference images or PDFs for use in plotting.
+在 Composer 中排布图片、图表、文字和图形，再导出图版。Style 可从参考图或 PDF 提取绘图样式。  
+Arrange images, plots, text, and shapes in Composer, then export the figure. Use Style to extract plot styling from a reference image or PDF.
 
-## 运行源码 / Run from source
+## 源码与许可 / Source and license
 
-使用 Python 3.14，安装 `requirements.txt`，运行 `python main.py`。离线模型环境见[使用说明](docs/GETTING_STARTED.md)。Windows 安装版无需机器码激活。<br>
-Use Python 3.14, install `requirements.txt`, and run `python main.py`. See the [guide](docs/GETTING_STARTED.md) for the offline model runtime. The Windows installer does not require device activation.
+从源码运行需要 Python 3.14。安装 `requirements.txt` 中的依赖后运行 `python main.py`。离线模型的配置步骤见使用说明。  
+To run from source, use Python 3.14, install the dependencies in `requirements.txt`, and run `python main.py`. See the guide for offline model setup. [使用说明 / Guide](docs/GETTING_STARTED.md)
 
-## 联系 / Contact
-
-如需定制功能或反馈问题，可通过 [GitHub Issues](https://github.com/pamelah-233/ScieFig-Community/issues) 联系作者。<br>
-For custom features or feedback, contact the maintainer through [GitHub Issues](https://github.com/pamelah-233/ScieFig-Community/issues).
+[Windows 1.2.6 构建源码 / Windows 1.2.6 build source](https://github.com/pamelah-233/ScieFig-Community/tree/c5df4b9a8510438c8ef18e14e52392cdd16c858c) · [macOS 1.2.6 构建源码 / macOS 1.2.6 build source](https://github.com/pamelah-233/ScieFig-Community/tree/44883d565800950cb9379d62b972e7e6fbbb61f0)
 
 [许可 / License](LICENSE) · [第三方声明 / Third-party notices](THIRD_PARTY_NOTICES.md)
 
+问题反馈和功能需求可提交到 GitHub。 / Use GitHub to report a problem or request a feature. [GitHub Issues](https://github.com/pamelah-233/ScieFig-Community/issues)
