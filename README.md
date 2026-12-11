@@ -1,7 +1,7 @@
 # ScieFig
 
-用 ScieFig 分析实验表格和显微图像、绘制图表，再把结果排进同一张图版。  
-Analyze experimental tables and microscopy images, make plots, and assemble the results into a figure.
+ScieFig 是一款桌面软件，用于显微图像定量、实验数据分析与绘图，以及论文组版。  
+ScieFig is a desktop application for quantifying microscopy images, analyzing and plotting experimental data, and assembling figures for publication.
 
 ## 下载 / Downloads
 
