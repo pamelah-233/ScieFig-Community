@@ -2,20 +2,36 @@
 
 ## 下载与安装 / Download and install
 
-**当前正式版 / Current releases: [Windows 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/windows-v1.2.5) · [macOS 1.2.5](https://github.com/pamelah-233/ScieFig-Community/releases/tag/macos-v1.2.5)**
+当前正式版为 [ScieFig 1.2.7](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7)。 / The current stable release is ScieFig 1.2.7.
 
-- **Windows x64** — [完整安装包 / Full installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/windows-v1.2.5/ScieFig_1.2.5_Windows_Setup.exe) · [CPU 基础包 / CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/windows-v1.2.5/ScieFig_1.2.5_Windows_CPU_Setup.exe) · [纯英文 CPU 包 / English CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/windows-v1.2.5/ScieFig_1.2.5_Windows_English_CPU_Setup.exe)。完整包已含 NVIDIA GPU 运行库。CPU 包可从发布页获取兼容的 GPU 补充包。 / The full installer includes NVIDIA GPU support. The release page links to the compatible GPU component for the CPU installers.
-- **macOS 14+ · Apple Silicon** — [下载 1.2.5 DMG / Download the 1.2.5 DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/macos-v1.2.5/ScieFig_1.2.5_macOS_arm64.dmg)。打开 DMG，将 ScieFig 拖入「应用程序」。如果已有安装，在原位置替换。 / Open the DMG and drag ScieFig into Applications. Replace any existing copy in place.
+### Windows x64 · Windows 10 / 11
 
-安装包无需另装 Python 或激活。 / The installers require neither a separate Python installation nor activation.
+[完整安装包 / Full installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_Setup.exe) · [CPU 版 / CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_CPU_Setup.exe) · [纯英文 CPU 版 / English-only CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_English_CPU_Setup.exe)
 
-[1.2.3 历史版本 / Previous release](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.3)
+完整包内置 NVIDIA CUDA 运行库。两个 CPU 版均可选装 GPU 补充包。安装后的主程序文件名为 `ScieFig_1.2.7.exe`。 / The full installer includes the NVIDIA CUDA runtime. Either CPU edition supports the optional GPU add-on. The installed executable is named `ScieFig_1.2.7.exe`. [下载 GPU 补充包 / Download the GPU add-on](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.2/ScieFig_GPU_cellpose3_torch212_win64_v1.zip)
+
+> [!IMPORTANT]
+> 如果 Windows 11 提示智能应用控制拦截了 ScieFig 或模型组件，请在 **Windows 安全中心 → 应用和浏览器控制** 查看提示。 / If Windows 11 Smart App Control blocks ScieFig or a model component, check **Windows Security → App & browser control**.
+
+### macOS 14+
+
+[Apple Silicon DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_arm64.dmg) · [Intel DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_x86_64.dmg)
+
+选择与 Mac 芯片对应的 DMG，打开后把 ScieFig 拖入「应用程序」。Apple 芯片版可选 CPU 或 Apple GPU。Intel 版使用 CPU。 / Open the DMG for your Mac and drag ScieFig to Applications. Apple silicon supports CPU and Apple GPU inference. The Intel edition uses the CPU.
+
+### Linux
+
+Ubuntu x86-64 CPU 安装包保留在 1.2.6。 / Version 1.2.6 remains available for Ubuntu x86-64 on CPU. [下载 .deb / Download .deb](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb)
+
+安装包无需另装 Python 或激活。 / The installers run without a separate Python installation or activation.
+
+[历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases) · [1.2.3](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.3)
 
 ## 源码运行 / Running from source
 
 ### 中文
 
-下面是默认分支的源码运行说明。Windows 1.2.5 与 macOS 1.2.5 的打包源码请查阅发布页中各平台的源码入口。
+下面是默认分支的源码运行说明。1.2.7 的打包源码按平台列在[发布页](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7)。
 
 1. 安装 Python 3.14，创建虚拟环境。
 2. 安装依赖：`python -m pip install -r requirements.txt`。
@@ -50,8 +66,7 @@ TRUEFAD 权重已经随公开源码候选提供。原始两份权重使用固定
 
 ### English
 
-These instructions apply to the default branch. See the release page for the
-Windows 1.2.5 and macOS 1.2.5 build source references.
+These instructions apply to the default branch. The [1.2.7 release page](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7) links to the exact source used for each platform.
 
 - Create a Python 3.14 virtual environment and install `requirements.txt`.
 - Run `python main.py`; use the labelled synthetic qPCR CSV for a first run.
