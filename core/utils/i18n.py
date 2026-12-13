@@ -183,7 +183,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         'relation_signal_summary':'Eligible {n} · Negative {negative} · Weak {weak} · Strong {strong}',
         'relation_fusion_summary':'Eligible nuclei {n} · Nuclei in multinucleated myotubes {fused} · Multinucleated myotubes {fibers}',
         'task_cells':'Cell size','task_area':'Stained area','task_fiber':'Fiber area',
-        'task_myotube':'Myotubes','task_select':'Measurement tasks · select to switch',
+        'task_myotube':'Myotubes','task_select':'Analysis tasks',
+        'task_select_collapse':'Hide','task_select_collapse_hint':'Hide the task buttons',
+        'task_select_expand':'Show','task_select_expand_hint':'Show the task buttons',
         'task_parameters':'Advanced settings','task_display_calibration':'Display & calibration',
         'task_open_fibers':'Open fiber segmentation →','task_open_nuclei':'Open H&E nuclear count →',
         'task_hint_he':'Count nuclei only. Fiber boundaries are not needed; check outlines before using results.',
@@ -540,7 +542,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "apply_threshold": "Apply Threshold",
         "count_spots": "Count Spots",
         "run_statistics": "Run Statistics",
-        "add_plot_to_layout": "Add Plot to Layout",
+        "add_plot_to_layout": "Add result chart",
         "preview_layout": "Preview Layout",
         "sync_lines": "Sync Lines",
         "recenter": "Recenter",
@@ -774,7 +776,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "v9_right_ihc": "Assay Workflow",
         "v9_right_brightfield": "Brightfield Workflow",
         "v9_right_viewer": "Image Browser",
-        "v9_right_composer": "Composer Workbench",
+        "v9_right_composer": "Layout and properties",
+        "composer_label_overlaps_panel": "Panel label {label} overlaps another panel.",
         "v9_right_stylelab": "Style Lab Reserve",
         'workflow_task_roi_intensity': 'ROI fluorescence',
         'task_description_roi_intensity': 'Measure mean and total fluorescence in a selected region.',
@@ -987,7 +990,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         'relation_signal_summary':'有效 {n} · 阴性 {negative} · 弱阳性 {weak} · 强阳性 {strong}',
         'relation_fusion_summary':'有效核 {n} · 多核肌管内核 {fused} · 多核肌管 {fibers}',
         'task_cells':'细胞尺寸','task_area':'染色面积','task_fiber':'肌纤维面积',
-        'task_myotube':'肌管测量','task_select':'测量功能 · 点击切换',
+        'task_myotube':'肌管测量','task_select':'分析功能',
+        'task_select_collapse':'收起','task_select_collapse_hint':'收起功能按钮',
+        'task_select_expand':'展开','task_select_expand_hint':'展开功能按钮',
         'task_parameters':'高级设置','task_display_calibration':'显示与校准',
         'task_open_fibers':'查看／重新分割纤维 →','task_open_nuclei':'查看／重新数核 →',
         'task_hint_he':'只数细胞核，不依赖肌纤维边界。使用结果前请复核轮廓。',
@@ -1344,7 +1349,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "apply_threshold": "应用阈值",
         "count_spots": "开始计数",
         "run_statistics": "运行统计",
-        "add_plot_to_layout": "添加图到布局",
+        "add_plot_to_layout": "添加结果图",
         "preview_layout": "预览布局",
         "sync_lines": "同步线条",
         "recenter": "重新居中",
@@ -1578,7 +1583,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "v9_right_ihc": "实验测定工作流",
         "v9_right_brightfield": "明场工作流",
         "v9_right_viewer": "图片浏览",
-        "v9_right_composer": "排版工作台",
+        "v9_right_composer": "智能排版与属性",
+        "composer_label_overlaps_panel": "角标 {label} 与其他子图重叠。",
         "v9_right_stylelab": "风格实验室",
         'workflow_task_roi_intensity': '区域荧光定量',
         'task_description_roi_intensity': '测量所选区域的平均与总荧光强度。',
@@ -2183,8 +2189,8 @@ _UI_TRANSLATIONS = {
         "qpcr_imported_title": "qPCR data imported",
         "qpcr_imported_body": "Select reference gene and control group, then Run Analysis.",
         "brightfield_mask_preview_status": "Showing mask overlay preview for the current Brightfield route.",
-        "add_frequency_bar_to_layout": "Add Frequency Bar to Layout",
-        "add_frequency_line_to_layout": "Add Frequency Line to Layout",
+        "add_frequency_bar_to_layout": "Add frequency bar chart",
+        "add_frequency_line_to_layout": "Add frequency line chart",
         "preview_initial_body": "Import data or images to begin. Figures and layouts appear here.",
         "draw_he_scale_tooltip": "Draw a scale line on the current H&E image. Horizontal by default; hold Shift for free angle.",
         "apply_he_scale_tooltip": "Apply the entered measurement scale and refresh area units.",
@@ -3146,8 +3152,8 @@ _UI_TRANSLATIONS = {
         "qpcr_imported_title": "qPCR 数据已导入",
         "qpcr_imported_body": "请选择参考基因和对照组，然后运行分析。",
         "brightfield_mask_preview_status": "正在显示当前明场流程的掩膜叠加预览。",
-        "add_frequency_bar_to_layout": "将频数柱图添加到布局",
-        "add_frequency_line_to_layout": "将频数折线图添加到布局",
+        "add_frequency_bar_to_layout": "添加频数柱状图",
+        "add_frequency_line_to_layout": "添加频数折线图",
         "preview_initial_body": "导入数据或图像开始工作，图表与排版将在此显示。",
         "draw_he_scale_tooltip": "在当前 H&E 图片上绘制比例线。默认水平，按住 Shift 可任意角度。",
         "apply_he_scale_tooltip": "应用输入的测量比例并刷新面积单位。",
@@ -3940,6 +3946,38 @@ def _set_i18n_attribute(widget, attribute: str, value: str) -> None:
     }.get(attribute)
     if setter is not None and hasattr(widget, setter):
         getattr(widget, setter)(value)
+
+
+TRANSLATIONS['zh'].update(step_qpcr_layout_hint='选择靶标，调整图型和配色，再导出或发送到 Composer。',
+                          step_wb_layout_hint='选择条带或定量图，检查标注与成稿字号。',
+                          step_fluoro_layout_hint='选择通道图或统计图，检查通道排列和比例尺。')
+TRANSLATIONS['en'].update(step_qpcr_layout_hint='Choose a target, adjust the chart and colors, then export or send to Composer.',
+                          step_wb_layout_hint='Choose a blot or chart and check its labels and final font sizes.',
+                          step_fluoro_layout_hint='Select an image or chart. Check channel order and scale bars.')
+
+TRANSLATIONS['zh']['composer_image_filter']='图片和矢量文件'
+TRANSLATIONS['en']['composer_image_filter']='Images and vector files'
+TRANSLATIONS['zh']['qpcr_input_filter']='qPCR 数据 (*.csv *.tsv *.txt *.xlsx *.xlsm *.xls)'
+TRANSLATIONS['en']['qpcr_input_filter']='qPCR data (*.csv *.tsv *.txt *.xlsx *.xlsm *.xls)'
+
+
+def translate_result_options(combo):
+    labels={
+        'auto':('自动识别','Auto-detect'), 'applied_biosystems':('Applied Biosystems','Applied Biosystems'),
+        'roche_lightcycler':('Roche LightCycler','Roche LightCycler'),
+        'top':('上方','Top'), 'bottom':('下方','Bottom'), 'left':('左侧','Left'), 'right':('右侧','Right'),
+        'none':('隐藏','Hide'), 'None':('不扣背景','None'), 'Auto':('自动','Auto'),
+        'Local Edge':('局部边缘','Local edge'), 'Rolling Ball':('滚动球','Rolling ball'),
+        'Dark bands on light bg':('浅底深色条带','Dark bands on light background'),
+        'Bright bands on dark bg':('深底亮色条带','Bright bands on dark background'),
+        'Unpaired t-test':('独立样本 t 检验','Unpaired t-test'), 'Paired t-test':('配对 t 检验','Paired t-test'),
+        'Welch t-test':('Welch t 检验','Welch t-test'), 'Mann-Whitney U':('Mann–Whitney U 检验','Mann–Whitney U test'),
+        'Wilcoxon signed-rank':('Wilcoxon 符号秩检验','Wilcoxon signed-rank test'),
+        'One-way ANOVA':('单因素方差分析','One-way ANOVA'), 'Kruskal-Wallis':('Kruskal–Wallis 检验','Kruskal–Wallis test')}
+    for index in range(combo.count()):
+        if combo.itemData(index) is None:
+            combo.setItemData(index,combo.itemText(index))
+    retranslate_combo(combo,{k:v[0 if get_language()=='zh' else 1] for k,v in labels.items()})
 
 
 def retranslate_combo(combo, labels: dict[object, str]) -> None:

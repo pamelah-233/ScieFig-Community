@@ -2,26 +2,26 @@ from __future__ import annotations
 import sys
 
 DARK = {
-    "bg": "#16130f",
-    "surface": "#221d17",
-    "hover": "#2c2620",
-    "raised": "#342d25",
+    "bg": "#161412",
+    "surface": "#1f1b17",
+    "hover": "#2a241f",
+    "raised": "#332c25",
     "border": "#38302a",
-    "border2": "#4a3f36",
+    "border2": "#4d4137",
     "text": "#f0eae2",
-    "muted": "#a39689",
-    "dim": "#6e6258",
+    "muted": "#b4a89c",
+    "dim": "#8d8074",
     "accent": "#d97757",
-    "accent2": "#e08a6e",
+    "accent2": "#e2886a",
     "paper": "#ffffff",
-    "canvas": "#2c2620",
+    "canvas": "#161412",
     "error": "#f87171",
     "warning": "#fbbf24",
     "success": "#34d399",
     "info": "#7dd3fc",
-    "input": "#2c2620",
-    "handle": "#5a4b40",
-    "badge_bg": "#2c2620",
+    "input": "#1b1714",
+    "handle": "#5a4b3f",
+    "badge_bg": "#28221d",
 }
 
 LIGHT = {
@@ -296,34 +296,86 @@ def stylesheet(theme: str) -> str:
     if sys.platform in {'darwin', 'win32'}:
         text += """
 QWidget { font-size: 12px; }
-QFrame#Pane { border: none; border-radius: 0; }
-QFrame#TokenRow { border: none; border-bottom: 1px solid $border; border-radius: 0; }
+QFrame#Pane { border: none; border-radius: 0; background: $bg; }
+QFrame#TokenRow { border: none; border-bottom: 1px solid $border; border-radius: 0; background: $surface; }
 QFrame#TokenRow[selected="true"] { background: $hover; border-color: $border2; }
 QLabel#TitleLabel, QLabel#BrandLabel { font-weight: 500; }
 QLabel#DimLabel, QLabel#CropLabel { color: $muted; }
-QLabel#WarnLabel, QLabel#StatusEstimated { color: #d5b18a; }
-QLabel#StatusDetected { color: #91b5a0; }
-QWidget#StyleActionRow QPushButton, QWidget#StylePaneTools QPushButton {
-    min-height: 18px; padding: 3px 5px; font-size: 12px;
+QLabel#WarnLabel, QLabel#StatusEstimated { color: #e2b483; }
+QLabel#StatusDetected { color: #7ec8a3; }
+QPushButton {
+    border-radius: 6px;
+    border: 1px solid $border2;
+    background: $hover;
 }
-QWidget#StyleActionRow QLineEdit { min-height: 18px; padding: 3px 5px; }
+QPushButton:hover {
+    background: $raised;
+    border-color: $accent;
+}
+QPushButton#PrimaryButton {
+    background: #c58d6c;
+    border: 1px solid #c58d6c;
+    color: #201a16;
+    font-weight: 500;
+}
+QPushButton#PrimaryButton:hover {
+    background: #d39a79;
+    border-color: #d39a79;
+}
+QPushButton#PrimaryButton:pressed {
+    background: #b98162;
+    border-color: #b98162;
+}
+QPushButton#PrimaryButton:disabled {
+    background: #332c27;
+    border-color: #443b34;
+    color: #827a71;
+}
+QWidget#StyleActionRow QPushButton, QWidget#StylePaneTools QPushButton {
+    min-height: 18px; padding: 3px 7px; font-size: 12px; border-radius: 6px;
+}
+QWidget#StyleActionRow QLineEdit {
+    min-height: 18px; padding: 3px 7px; border-radius: 6px; background: $input; border: 1px solid $border2;
+}
 QWidget#StyleActionRow QPushButton[styleIconOnly="true"], QWidget#StylePaneTools QPushButton[styleIconOnly="true"] {
     min-width: 0px; padding: 3px 0px;
 }
 QWidget#StylePaneTools { background: $surface; border-bottom: 1px solid $border; }
-QWidget#StylePaneTools QComboBox, QWidget#StylePaneTools QSpinBox { min-height: 18px; padding: 2px 3px; }
-QWidget#StylePaneTools QSpinBox, QWidget#StylePaneTools QDoubleSpinBox { padding-right: 32px; }
-QPushButton#StageButton, QPushButton#StyleParameterTab { background: transparent; border-color: transparent; padding: 3px 4px; }
+QWidget#StylePaneTools QComboBox, QWidget#StylePaneTools QSpinBox { min-height: 18px; padding: 2px 6px; border-radius: 6px; }
+QComboBox, QFontComboBox { padding-right: 22px; border-radius: 6px; background: $input; border: 1px solid $border2; }
+QComboBox::drop-down, QFontComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 20px; border: none; }
+QComboBox::down-arrow, QFontComboBox::down-arrow { image: url(sciefigSpin:spin-down.svg); width: 9px; height: 6px; }
+QWidget#StylePaneTools QSpinBox, QWidget#StylePaneTools QDoubleSpinBox { padding-right: 26px; }
+QSpinBox, QDoubleSpinBox { padding-right: 26px; border-radius: 6px; background: $input; border: 1px solid $border2; }
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-origin: border; subcontrol-position: top right; width: 22px;
+    background: $hover; border-left: 1px solid $border; border-bottom: 1px solid $border; border-top-right-radius: 5px;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border; subcontrol-position: bottom right; width: 22px;
+    background: $hover; border-left: 1px solid $border; border-bottom-right-radius: 5px;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url(sciefigSpin:spin-up.svg); width: 8px; height: 5px; }
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url(sciefigSpin:spin-down.svg); width: 8px; height: 5px; }
+QCheckBox::indicator { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid #6b5d50; background: $input; }
+QCheckBox::indicator:hover { border-color: $accent; }
+QCheckBox::indicator:checked { background: #c58d6c; border: 1px solid #c58d6c; image: url(sciefigSpin:check-dark.svg); }
+QPushButton#StageButton, QPushButton#StyleParameterTab {
+    background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 3px 6px; color: $muted;
+}
+QPushButton#StageButton:hover, QPushButton#StyleParameterTab:hover {
+    background: $hover; color: $text;
+}
 QPushButton#StageButton:checked, QPushButton#StyleParameterTab:checked,
 QPushButton#LayoutButton:checked, QPushButton#ThemeButton:checked {
-    color: $accent; background: $hover; border: 1px solid $border2; font-weight: 500;
+    color: #ffe0cc; background: rgba(217, 119, 87, 0.24); border: 1px solid $accent; font-weight: 500;
 }
 QFrame#TokenRow QPushButton { min-height: 0; padding: 0; }
-QLabel#StylePaneCaption { color: $muted; font-size: 11px; padding: 3px 7px; border-top: 1px solid $border; }
-QFrame#BottomBar QPushButton { min-height: 18px; padding: 2px 5px; font-size: 11px; }
+QLabel#StylePaneCaption { color: $muted; font-size: 11px; padding: 4px 8px; border-top: 1px solid $border; background: $surface; }
+QFrame#BottomBar QPushButton { min-height: 18px; padding: 2px 7px; font-size: 11px; border-radius: 5px; }
 QStatusBar QLabel { color: $muted; font-size: 11px; }
-QScrollBar:horizontal { height: 10px; border: 0; }
-QScrollBar:vertical { width: 8px; border: 0; }
+QScrollBar:horizontal { height: 6px; border: 0; background: transparent; }
+QScrollBar:vertical { width: 6px; border: 0; background: transparent; }
 """
     for key in sorted(tokens, key=len, reverse=True):
         value = tokens[key]

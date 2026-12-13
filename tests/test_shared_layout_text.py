@@ -67,15 +67,14 @@ def test_font_change_updates_document_after_plain_text_was_serialized():
     assert cursor.charFormat().fontPointSize()==13.5
 
 
-@pytest.mark.parametrize('module',['composer','qpcr','fluoro','wb'])
+@pytest.mark.parametrize('module',['composer','fluoro','wb'])
 def test_canvas_backspace_edits_text_instead_of_deleting_an_object(module):
     from ui.widgets.composer_canvas import ComposerCanvas
-    from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
     from ui.widgets.fluoro_canvas import FluorescenceCanvas
     from ui.widgets.wb_canvas import WBCanvas
     from PyQt6.QtGui import QTextCursor
     from PyQt6.QtTest import QTest
-    canvas={'composer':ComposerCanvas,'qpcr':QPCRLayoutCanvas,'fluoro':FluorescenceCanvas,'wb':WBCanvas}[module]()
+    canvas={'composer':ComposerCanvas,'fluoro':FluorescenceCanvas,'wb':WBCanvas}[module]()
     if module=='fluoro':canvas.current_step=4
     item=SharedTextItem(LayoutObject('keyboard','text',0,0,150,40,text='ABC'))
     canvas.scene.addItem(item)

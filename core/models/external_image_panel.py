@@ -88,6 +88,18 @@ class ExternalImagePanel(BasePanel):
             }
         )
         self.raw_source_path = source
+        if suffix == '.png':
+            from PIL import Image
+            from core.image_analysis.whole_slide import slide_crop_calibration
+            from core.measurement_scale import resolve_calibration
+
+            try:
+                with Image.open(source, formats=['PNG']) as image:
+                    calibration = resolve_calibration(slide_crop_calibration(image.info))
+                if calibration.get('calibrated'):
+                    self.data['microscopy_calibration'] = calibration
+            except (OSError, Image.DecompressionBombError):
+                pass
         self.append_audit("import_external_image", source.name)
 
     def render_preview(self, target_width_mm: float, target_height_mm: float, dpi: int = 150) -> QImage:

@@ -6,7 +6,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from core.models.layout_editor import LayoutCanvasSpec, LayoutObject
-from ui.widgets.layout_editor_canvas import LayoutEditorCanvas
+from ui.widgets.composer_canvas import ComposerCanvas
 
 APP = QApplication.instance() or QApplication([])
 LEFT = Qt.MouseButton.LeftButton
@@ -15,17 +15,18 @@ NONE = Qt.KeyboardModifier.NoModifier
 
 @pytest.fixture
 def canvas():
-    widget = LayoutEditorCanvas()
-    widget.resize(760, 570)
-    image = QImage(120, 100, QImage.Format.Format_RGB32)
-    image.fill(Qt.GlobalColor.darkGreen)
-    widget.set_layout_objects(
-        LayoutCanvasSpec(canvas_id='interaction', width_px=640, height_px=440),
-        [LayoutObject('text', 'text', 70, 60, 150, 40, text='Move me'),
-         LayoutObject('image', 'image', 70, 130, 150, 120),
-         LayoutObject('shape', 'shape', 300, 150, 80, 60)],
-        lambda _: QPixmap.fromImage(image),
-    )
+    from ui.widgets.shared_layout_shapes import SharedShapeItem
+    from ui.widgets.shared_layout_text import SharedTextItem
+    widget=ComposerCanvas()
+    widget.resize(760,570)
+    widget.scene.clear()
+    widget.scene.setSceneRect(0,0,640,440)
+    items={'text':SharedTextItem(LayoutObject('text','text',70,60,150,40,text='Move me')),
+           'image':SharedShapeItem(LayoutObject('image','image',70,130,150,120)),
+           'shape':SharedShapeItem(LayoutObject('shape','shape',300,150,80,60))}
+    for item in items.values():widget.scene.addItem(item)
+    widget.item_for_object_id=items.get
+    widget.zoom_controls.snap_button.setChecked(False)
     widget.show()
     APP.processEvents()
     yield widget
@@ -149,15 +150,6 @@ def test_explicit_hand_pan_mode_is_not_claimed_by_object_selection(canvas):
     from PyQt6.QtWidgets import QGraphicsView
     canvas.view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
     assert not canvas.view.object_interaction.enabled()
-
-
-def test_layout_root_is_not_an_editable_object(canvas):
-    from ui.widgets.layout_editor_items import layout_editor_item_for
-    root=layout_editor_item_for(LayoutObject('root','ihc_layout_root',0,0,600,400))
-    canvas.scene.addItem(root)
-    QTest.keyClick(canvas.view,Qt.Key.Key_A,Qt.KeyboardModifier.ControlModifier)
-    assert not root.isSelected()
-    assert len(canvas.view.object_interaction.selected())==3
 
 
 def test_space_during_object_drag_cancels_gesture_cleanly(canvas):

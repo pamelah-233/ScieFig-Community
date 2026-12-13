@@ -1,11 +1,11 @@
-"""Presentation-only tools shared by source layouts and Composer pages."""
+"""Presentation commands for Composer pages."""
 from copy import deepcopy
 import json
 from uuid import uuid4
 from PyQt6.QtCore import QObject, QSettings, QPointF, QRectF, pyqtSignal
 from PyQt6.QtWidgets import QMenu
 from PyQt6 import sip
-from core.utils.i18n import get_language
+from ui.labels import label
 from core.models.layout_editor import LayoutObject
 from ui.widgets.canvas_object_interaction import locked
 from ui.widgets.shared_layout_controls import _text_formats
@@ -14,14 +14,9 @@ from ui.widgets.shared_layout_shapes import SharedShapeItem
 from ui.widgets.layout_editing import EditableLayoutRecord, align_records, distribute_records, make_records_same_size
 
 
-def label(zh, en):
-    return zh if get_language() == 'zh' else en
-
-
 class LayoutToolsController(QObject):
     message = pyqtSignal(str)
     properties_requested = pyqtSignal()
-    insert_requested = pyqtSignal(str)
     _copied_style = None
 
     def __init__(self, owner):
@@ -44,7 +39,7 @@ class LayoutToolsController(QObject):
             if self.bar is not None and not sip.isdeleted(self.bar):
                 self.bar.setParent(self.owner.window);self.bar.hide()
             return
-        from ui.widgets.layout_tools_bar import LayoutToolsBar
+        from ui.widgets.composer_tools import LayoutToolsBar
         if self.bar is None or sip.isdeleted(self.bar):self.bar = LayoutToolsBar(self)
         self.canvas.zoom_controls.layout().insertWidget(1,self.bar)
         self._bound_zoom=self.canvas.zoom_controls
@@ -87,26 +82,13 @@ class LayoutToolsController(QObject):
         return str(item.data(1) or '')
 
     def _layout_state(self, create=False):
-        if hasattr(self.owner, 'undo_stack'):
-            return self.canvas.current_figure().canvas if self.canvas.project is not None else {}
-        panel = self.owner.panel
-        if panel is None: return {}
-        key = f'{self.owner.module}_layout'
-        return panel.data.setdefault(key, {}) if create else panel.data.get(key, {})
+        return self.canvas.current_figure().canvas if self.canvas.project is not None else {}
 
     def groups(self):
         return self._layout_state().get('layout_groups', {})
 
     def _set_editor_state(self,key,value):
         self._layout_state(create=True)[key]=deepcopy(value)
-        if getattr(self.owner,'module',None) in {'ihc','brightfield'}:
-            module=self.owner.module
-            for item in self.canvas.layout_items():
-                obj=item.layout_object
-                if obj.metadata.get(f'{module}_kind')=='layout_root':
-                    payload=obj.to_dict()
-                    payload['metadata'][f'{module}_layout'][key]=deepcopy(value)
-                    item.layout_object=LayoutObject.from_dict(payload)
 
     def image_aspect_locked(self,item):
         if hasattr(item,'ref'): return bool(item.ref.aspect_locked)
@@ -128,7 +110,7 @@ class LayoutToolsController(QObject):
                     locks=deepcopy(self._layout_state().get('image_aspect_locks',{}))
                     locks[self.item_key(item)]=bool(value)
                     self._set_editor_state('image_aspect_locks',locks)
-            if hasattr(self.owner,'undo_stack'):self.canvas.reference_changed()
+            self.canvas.reference_changed()
         self.transaction(label('图片宽高比','Image aspect ratio'),change)
 
     def set_geometry(self, delta):
@@ -155,7 +137,7 @@ class LayoutToolsController(QObject):
 
     def _set_groups(self, groups):
         self._set_editor_state('layout_groups',groups)
-        if hasattr(self.owner, 'undo_stack'): self.canvas.reference_changed()
+        self.canvas.reference_changed()
 
     def group_members(self, items):
         available = {self.item_key(i): i for i in self.canvas.view.object_interaction.items()}
@@ -199,18 +181,8 @@ class LayoutToolsController(QObject):
         if groups != self.groups(): self._set_groups(groups)
 
     def transaction(self, title, operation):
-        if hasattr(self.owner, 'perform'):
-            self.owner.flush_edits()
-            return self.owner.perform(title, operation)
-        self.owner.flush()
-        self.owner._begin_interaction()
-        try:
-            result=operation()
-            if self.owner.module=='wb':self.owner._persist()
-            return result
-        finally:
-            self.owner._end_interaction()
-            self.owner.sync_selection()
+        self.owner.flush_edits()
+        return self.owner.perform(title,operation)
 
     @staticmethod
     def style_kind(item):
@@ -380,22 +352,11 @@ class LayoutToolsController(QObject):
         return True
 
     def change_layer(self, command):
-        if hasattr(self.owner,'undo_stack'):
-            self.transaction(label('图层', 'Layer'), lambda:self.canvas.layer_selected(command))
-            return
-        items = self.selected()
-        all_items = self.canvas.view.object_interaction.items()
-        z = (max(i.zValue() for i in all_items)+1) if command == 'front' else min(i.zValue() for i in all_items)-len(items)
-        self.transaction(label('图层', 'Layer'),lambda:[i.setZValue(z+n) for n,i in enumerate(items) if not locked(i)])
+        self.transaction(label('图层', 'Layer'), lambda:self.canvas.layer_selected(command))
 
     def toggle_lock(self):
-        if not self.available('lock')[0]: return False
-        if hasattr(self.owner,'undo_stack'):
-            self.transaction(label('锁定 / 解锁', 'Lock / Unlock'),self.canvas.toggle_lock_selected)
-        else:
-            items = self.selected()
-            state = any(not locked(i) for i in items)
-            self.transaction(label('锁定 / 解锁', 'Lock / Unlock'),lambda:[i.set_flags_for_locked(state) for i in items])
+        if not self.available('lock')[0]:return False
+        self.transaction(label('锁定 / 解锁','Lock / Unlock'),self.canvas.toggle_lock_selected)
         return True
 
     def execute(self, command):

@@ -275,12 +275,11 @@ def test_top_export_routes_per_module(tmp_path, monkeypatch) -> None:
 
         window.set_module("fluoro")
         monkeypatch.setattr(window._active_fluoro_panel(), "active_image", lambda: {"uid": "f1"})
-        monkeypatch.setattr(window.fluoro_workspace, "persist_layout_edits_from_scene", lambda: None)
         monkeypatch.setattr(window.fluoro_workspace.canvas, "set_step", lambda *_args, **_kwargs: None)
         monkeypatch.setattr(window.fluoro_workspace, "include_metadata", lambda: False)
         monkeypatch.setattr(window.fluoro_workspace, "include_measurements", lambda: False)
         monkeypatch.setattr(window.fluoro_workspace, "include_source", lambda: False)
-        monkeypatch.setattr(window, "_export_fluorescence_figure_scene", lambda path, dpi: calls.append(f"fluoro:{path}") or Path(path))
+        monkeypatch.setattr(window.results, "export_to", lambda path: calls.append(f"fluoro:{path}") or Path(path))
         monkeypatch.setattr(main_window_module.QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(tmp_path / "fl.pdf"), "PDF (*.pdf)"))
         _trigger(_open_export_menu(window, monkeypatch), ACTION_FIGURE)
         assert calls[-1].startswith("fluoro:")
@@ -387,16 +386,15 @@ def test_wb_fluoro_figure_uses_selected_filter(tmp_path, monkeypatch) -> None:
 
         window.set_module("fluoro")
         monkeypatch.setattr(window._active_fluoro_panel(), "active_image", lambda: {"uid": "f1"})
-        monkeypatch.setattr(window.fluoro_workspace, "persist_layout_edits_from_scene", lambda: None)
         monkeypatch.setattr(window.fluoro_workspace.canvas, "set_step", lambda *_args, **_kwargs: None)
         monkeypatch.setattr(window.fluoro_workspace, "export_format", lambda: "pdf")
         monkeypatch.setattr(window.fluoro_workspace, "include_metadata", lambda: False)
         monkeypatch.setattr(window.fluoro_workspace, "include_measurements", lambda: False)
         monkeypatch.setattr(window.fluoro_workspace, "include_source", lambda: False)
         monkeypatch.setattr(
-            window,
-            "_export_fluorescence_figure_scene",
-            lambda path, dpi: written.append(str(path)) or Path(path),
+            window.results,
+            "export_to",
+            lambda path: written.append(str(path)) or Path(path),
         )
         monkeypatch.setattr(
             main_window_module.QFileDialog,
@@ -447,57 +445,3 @@ def test_local_figure_buttons_use_leaf_not_menu(monkeypatch) -> None:
     finally:
         window.switch_language("en")
         _close(window, app)
-
-
-def test_ihc_and_brightfield_layout_figure_uses_renderer(tmp_path, monkeypatch) -> None:
-    app = _app()
-    set_language("en")
-    window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
-    rendered: list[tuple[str, int | None]] = []
-    natives: list[str] = []
-    layout = QImage(12, 8, QImage.Format.Format_ARGB32)
-    layout.fill(QColor("#CC2030"))
-    monkeypatch.setattr(QMessageBox, "information", lambda *args, **kwargs: None)
-    monkeypatch.setattr(window, "export_ihc_original_image_to_path", lambda path: natives.append("ihc-orig") or Path(path))
-    monkeypatch.setattr(window, "export_ihc_overlay_image_to_path", lambda path: natives.append("ihc-over") or Path(path))
-    monkeypatch.setattr(window, "export_brightfield_original_image_to_path", lambda path: natives.append("bf-orig") or Path(path))
-    monkeypatch.setattr(window, "export_brightfield_overlay_image_to_path", lambda path: natives.append("bf-over") or Path(path))
-    try:
-        window.set_module("ihc")
-        monkeypatch.setattr(window, "_prepare_ihc_layout_for_export", lambda: True)
-        monkeypatch.setattr(
-            window.ihc_workspace.layout_canvas,
-            "render_full_layout",
-            lambda dpi=None: rendered.append(("ihc", dpi)) or QImage(layout),
-        )
-        monkeypatch.setattr(
-            main_window_module.QFileDialog,
-            "getSaveFileName",
-            lambda *args, **kwargs: (str(tmp_path / "ihc_layout.png"), "PNG (*.png)"),
-        )
-        _trigger(_open_export_menu(window, monkeypatch), ACTION_FIGURE)
-        assert rendered[-1] == ("ihc", 1200)
-        assert natives == []
-        saved = QImage(str(tmp_path / "ihc_layout.png"))
-        assert (saved.width(), saved.height()) == (12, 8)
-
-        window.set_module("brightfield")
-        monkeypatch.setattr(window, "_prepare_brightfield_layout_for_export", lambda: True)
-        monkeypatch.setattr(
-            window.brightfield_workspace.layout_canvas,
-            "render_full_layout",
-            lambda dpi=None: rendered.append(("bf", dpi)) or QImage(layout),
-        )
-        monkeypatch.setattr(
-            main_window_module.QFileDialog,
-            "getSaveFileName",
-            lambda *args, **kwargs: (str(tmp_path / "bf_layout.png"), "PNG (*.png)"),
-        )
-        _trigger(_open_export_menu(window, monkeypatch), ACTION_FIGURE)
-        assert rendered[-1] == ("bf", 1200)
-        assert natives == []
-        saved_bf = QImage(str(tmp_path / "bf_layout.png"))
-        assert (saved_bf.width(), saved_bf.height()) == (12, 8)
-    finally:
-        _close(window, app)
-        set_language("en")

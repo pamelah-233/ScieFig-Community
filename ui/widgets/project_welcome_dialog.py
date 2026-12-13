@@ -62,16 +62,34 @@ class ProjectWelcomeDialog(QDialog):
         self.setFixedWidth(365)
         self.setObjectName('ProjectWelcomeDialog')
         self.setStyleSheet('''
-            QDialog#ProjectWelcomeDialog { background: #292827; border: 1px solid #54493e; border-radius: 9px; }
-            QLabel { background: transparent; color: #e5e1da; }
-            QLabel#WelcomeBrand { font-size: 16px; font-weight: 600; }
-            QLabel#WelcomeVersion { color: #aaa095; font-size: 10px; }
-            QLabel#WelcomeTitle { font-size: 18px; font-weight: 500; }
-            QLabel#WelcomeDescription { color: #afa69c; font-size: 12px; }
-            QPushButton { padding: 7px 12px; font-size: 12px; }
-            QPushButton#WelcomeClose { border: none; background: transparent; padding: 0; font-size: 20px; color: #b5aaa0; }
-            QPushButton#WelcomeGithub { background: #c58d6c; border: 1px solid #c58d6c; color: #211a16; border-radius: 5px; }
-            QPushButton#WelcomeGithub:hover { background: #d39a79; }
+            QDialog#ProjectWelcomeDialog { background: #1f1b17; border: 1px solid #4d3f34; border-radius: 10px; }
+            QLabel { background: transparent; color: #f0eae2; }
+            QLabel#WelcomeBrand { font-size: 16px; font-weight: 700; color: #f4eee7; }
+            QLabel#WelcomeVersion {
+                color: #f0cab3; font-size: 11px; font-weight: 600;
+                background: #2b231d; border: 1px solid #4a3c32; border-radius: 9px; padding: 2px 8px;
+            }
+            QLabel#WelcomeTitle { font-size: 18px; font-weight: 600; color: #f5efe8; }
+            QLabel#WelcomeDescription { color: #b4a89c; font-size: 12px; }
+            QPushButton {
+                background: #2b2520; border: 1px solid #483d34; border-radius: 6px;
+                color: #f0eae2; padding: 7px 14px; font-size: 12px; font-weight: 500;
+            }
+            QPushButton:hover { background: #362d26; border-color: #d97757; color: #ffe0cc; }
+            QPushButton#WelcomeClose { border: none; background: transparent; padding: 0; font-size: 18px; color: #a89b8f; border-radius: 5px; }
+            QPushButton#WelcomeClose:hover { background: #322a23; color: #f0eae2; }
+            QPushButton#WelcomeGithub {
+                background: #c58d6c;
+                border: 1px solid #c58d6c; color: #201a16; border-radius: 5px; font-weight: 500;
+            }
+            QPushButton#WelcomeGithub:hover {
+                background: #d39a79;
+                border-color: #d39a79; color: #201a16;
+            }
+            QPushButton#WelcomeGithub:pressed {
+                background: #b98162;
+                border-color: #b98162;
+            }
         ''')
         layout = QVBoxLayout(self)
         layout.setContentsMargins(23, 21, 23, 22)

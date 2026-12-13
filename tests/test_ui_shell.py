@@ -595,8 +595,6 @@ def test_v9_shell_language_switch_retranslates_visible_chrome() -> None:
         window.fluoro_workspace.set_step(4)
         fluoro_labels = [label.text() for label in window.fluoro_workspace.workflow_panel.findChildren(QLabel)]
         assert "步骤 5/6：排布合并/拆分预览和比例尺。" == window.fluoro_workspace.step_hint.text()
-        assert "排列方式" in fluoro_labels
-        assert "统计图宽" in fluoro_labels
         assert window.fluoro_workspace.active_image_group.isHidden()
 
         window.set_module("qpcr")
@@ -604,10 +602,8 @@ def test_v9_shell_language_switch_retranslates_visible_chrome() -> None:
         qpcr_labels = [button.text().replace("✓ ", "").replace("• ", "").replace("○ ", "") for button in window.data_panel.qpcr_step_buttons]
         assert qpcr_labels == ["导入", "分析", "布局", "导出"]
         window.show_qpcr_layout()
-        qpcr_group_titles = [group.title() for group in window.qpcr_layout_workspace.tools_panel.findChildren(QGroupBox)]
-        assert "文字格式" in qpcr_group_titles
-        assert "统计图" in qpcr_group_titles
-        assert window.qpcr_layout_workspace.to_composer_button.text() == "添加 qPCR 图"
+        assert window.results.active()
+        assert window.results.title.text().startswith('本模块结果')
 
         window.set_module("wb")
         app.processEvents()
@@ -2006,15 +2002,14 @@ def test_ihc_module_switch_restores_layout_canvas_when_layout_step_is_active(tmp
     window.show_ihc_layout()
     app.processEvents()
 
-    assert window.ihc_workspace.canvas_stack.currentWidget() is window.ihc_workspace.layout_canvas
+    assert window.results.active()
 
     window.set_module("qpcr")
     window.set_module("ihc")
     app.processEvents()
 
     assert window.data_panel.ihc_context_stack.currentIndex() == 3
-    assert window.ihc_workspace.canvas_stack.currentWidget() is window.ihc_workspace.layout_canvas
-    assert window.ihc_workspace.canvas_tools_group.isHidden() is False
+    assert window.results.active()
     assert window.ihc_workspace.active_image_group.isHidden() is False
 
     _close_widget(window, app)
@@ -2031,14 +2026,8 @@ def test_ihc_layout_step_opens_editing_tools_without_measurement(tmp_path) -> No
     window.set_ihc_workflow_step(3)
     app.processEvents()
 
-    assert window.ihc_workspace.canvas_stack.currentWidget() is window.ihc_workspace.layout_canvas
-    assert window.ihc_workspace.canvas_tools_group.isHidden() is False
-    controller = window.layout_edit_controller
-    assert controller.canvas is window.ihc_workspace.layout_canvas
-    assert controller.tools.bar.properties.isVisibleTo(window.v9_shell.stagebar)
-    controller.tools.bar.properties.click()
-    assert controller.dialog.isVisible()
-    assert window.ihc_workspace.workflow_group.isHidden() is True
+    assert window.results.active()
+    assert window.results.editor is not None
 
     _close_widget(window, app)
 
@@ -2078,15 +2067,14 @@ def test_brightfield_module_switch_restores_layout_canvas_when_layout_step_is_ac
     window.show_brightfield_layout()
     app.processEvents()
 
-    assert window.brightfield_workspace.canvas_stack.currentWidget() is window.brightfield_workspace.layout_canvas
+    assert window.results.active()
 
     window.set_module("qpcr")
     window.set_module("brightfield")
     app.processEvents()
 
     assert window.data_panel.brightfield_context_stack.currentIndex() == 4
-    assert window.brightfield_workspace.canvas_stack.currentWidget() is window.brightfield_workspace.layout_canvas
-    assert window.brightfield_workspace.canvas_tools_group.isHidden() is False
+    assert window.results.active()
     assert window.brightfield_workspace.active_image_group.isHidden() is False
     assert window.data_panel.brightfield_workflow_group.isHidden() is True
 
@@ -2104,14 +2092,8 @@ def test_brightfield_layout_step_opens_editing_tools_without_measurement(tmp_pat
     window.set_brightfield_workflow_step(4)
     app.processEvents()
 
-    assert window.brightfield_workspace.canvas_stack.currentWidget() is window.brightfield_workspace.layout_canvas
-    assert window.brightfield_workspace.canvas_tools_group.isHidden() is False
-    controller = window.layout_edit_controller
-    assert controller.canvas is window.brightfield_workspace.layout_canvas
-    assert controller.tools.bar.properties.isVisibleTo(window.v9_shell.stagebar)
-    controller.tools.bar.properties.click()
-    assert controller.dialog.isVisible()
-    assert window.brightfield_workspace.workflow_group.isHidden() is True
+    assert window.results.active()
+    assert window.results.editor is not None
 
     _close_widget(window, app)
 
@@ -2809,7 +2791,7 @@ def test_ihc_and_brightfield_import_controls_use_add_remove_not_preview_layout(t
     assert window.ihc_workspace.import_button.parentWidget() is not None
     assert window.ihc_workspace.remove_button.parentWidget() is not None
     assert window.ihc_workspace.preview_button.parentWidget() is None
-    assert window.ihc_workspace.layout_button.parentWidget() is None
+    assert not hasattr(window.ihc_workspace, 'layout_button')
     window.import_ihc_images([str(ihc_first), str(ihc_second)])
     window.ihc_workspace.remove_button.click()
     app.processEvents()
@@ -2819,7 +2801,7 @@ def test_ihc_and_brightfield_import_controls_use_add_remove_not_preview_layout(t
     assert window.brightfield_workspace.import_button.parentWidget() is not None
     assert window.brightfield_workspace.remove_button.parentWidget() is not None
     assert window.brightfield_workspace.preview_button.parentWidget() is None
-    assert window.brightfield_workspace.layout_button.parentWidget() is None
+    assert not hasattr(window.brightfield_workspace, 'layout_button')
     window.import_brightfield_images([str(bf_first), str(bf_second)])
     assert "Scale:" in window.data_panel.brightfield_he_fiber_scale_status_label.text()
     window.brightfield_workspace.remove_button.click()
@@ -2845,7 +2827,7 @@ def test_brightfield_layout_preview_toggle_returns_to_requested_original_or_over
     window.run_brightfield_ai_object_count()
     window.show_brightfield_layout()
 
-    assert window.brightfield_workspace.canvas_stack.currentWidget() is window.brightfield_workspace.layout_canvas
+    assert window.results.active()
 
     window.brightfield_workspace.original_preview_button.click()
     app.processEvents()
@@ -3465,9 +3447,7 @@ def test_ihc_workflow_steps_switch_visible_context(tmp_path) -> None:
     window.data_panel.ihc_step_buttons[3].click()
     app.processEvents()
     assert window.data_panel.ihc_context_stack.currentIndex() == 3
-    assert window.ihc_workspace.canvas_stack.currentWidget() is window.ihc_workspace.layout_canvas
-    assert window.ihc_workspace.canvas_tools_group.isVisible()
-    assert window.ihc_workspace.workflow_group.isHidden()
+    assert window.results.active()
     assert not window.data_panel.ihc_stats_run_button.isVisible()
 
     _close_widget(window, app)

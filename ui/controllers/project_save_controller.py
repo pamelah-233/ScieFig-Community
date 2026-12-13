@@ -7,7 +7,6 @@ from core.utils.i18n import tr, trf
 
 
 def save_project(window, *, save_as: bool = False) -> bool:
-    window.layout_edit_controller.flush()
     window.composer_workspace.controller.flush_edits()
     path = window._project_path
     if save_as or path is None:

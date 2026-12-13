@@ -226,6 +226,7 @@ class ImageBrowserWorkspace(QWidget):
         self.thumbnail_list.setSpacing(8)
         self.thumbnail_list.setUniformItemSizes(True)
         self.thumbnail_list.setMinimumHeight(100)
+        self.thumbnail_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.thumbnail_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.thumbnail_list.currentItemChanged.connect(self._on_current_item_changed)
         self.thumbnail_list.itemSelectionChanged.connect(self._update_candidate_button)
@@ -638,6 +639,7 @@ class ImageBrowserWorkspace(QWidget):
             self._cached_image = None
             self.canvas.clear_figure()
             self._show_slide_mode(True)
+            self._sync_navigation()
             self._set_error('')
             self.status_changed.emit(tr('viewer_slide_opening'))
             self._start_job(self._generation, 'slide', resolved, lambda: self._open_slide(resolved))

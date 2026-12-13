@@ -147,12 +147,12 @@ class WorkflowDisclosure(QWidget):
         self.toggle.setToolTip('')
 
 
-class WorkflowTaskHeading(QWidget):
+class WorkflowTaskHeading(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setProperty('workflowPlain', True)
+        self.setObjectName('WorkflowTaskHeading')
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 4, 10, 6) if sys.platform in {'darwin', 'win32'} else layout.setContentsMargins(14, 4, 14, 12)
+        layout.setContentsMargins(12, 8, 12, 10) if sys.platform in {'darwin', 'win32'} else layout.setContentsMargins(14, 6, 14, 12)
         layout.setSpacing(4 if sys.platform in {'darwin', 'win32'} else 6)
         self.step = QLabel()
         self.step.setObjectName('WorkflowStepMeta')
@@ -185,8 +185,8 @@ class WorkflowActionFooter(QFrame):
         super().__init__(parent)
         self.setObjectName('WorkflowActionFooter')
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 8, 10, 8)
-        layout.setSpacing(6)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(7)
         self.hint = QLabel()
         self.hint.setObjectName('DimLabel')
         self.hint.setWordWrap(True)

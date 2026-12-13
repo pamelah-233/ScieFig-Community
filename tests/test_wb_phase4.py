@@ -1458,39 +1458,6 @@ def test_wb_stats_text_can_be_selected_and_moved_with_layout_controls(tmp_path) 
     app.processEvents()
 
 
-def test_wb_canvas_exposes_alignment_and_history_tools_only_in_layout_step() -> None:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    app = QApplication.instance() or QApplication([])
-    window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
-    window.set_module("wb")
-
-    button_names = {
-        window.wb_canvas.undo_button.objectName(),
-        window.wb_canvas.redo_button.objectName(),
-        window.wb_canvas.align_row_button.objectName(),
-        window.wb_canvas.align_column_button.objectName(),
-        window.wb_canvas.sync_lines_button.objectName(),
-        window.wb_canvas.recenter_labels_button.objectName(),
-    }
-
-    assert button_names == {
-        "WBCanvasUndoButton",
-        "WBCanvasRedoButton",
-        "WBCanvasAlignRowButton",
-        "WBCanvasAlignColumnButton",
-        "WBCanvasSyncLinesButton",
-        "WBCanvasRecenterLabelsButton",
-    }
-    assert not window.wb_canvas_toolbar_panel.isVisibleTo(window.wb_workflow_panel)
-    assert not window.wb_canvas_toolbar_panel.isVisibleTo(window.wb_canvas)
-
-    window.data_panel.set_wb_step(WB_STEP_LAYOUT)
-    app.processEvents()
-
-    assert window.wb_canvas_toolbar_panel.isVisibleTo(window.wb_workflow_panel)
-    assert window.wb_canvas_tools_group.isVisibleTo(window.wb_workflow_panel)
-    window.close()
-    app.processEvents()
 
 
 def test_wb_align_selected_row_uses_reference_text_and_saves_positions(tmp_path) -> None:

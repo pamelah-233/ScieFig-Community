@@ -36,7 +36,10 @@ UNDETERMINED = {"", "undetermined", "undet", "no cq", "no ct", "no cp", "n/a", "
 
 
 def _normalized(value: object) -> str:
-    return " ".join(unicodedata.normalize("NFKC", str(value)).replace("\ufeff", "").replace("_", " ").casefold().split())
+    header = unicodedata.normalize("NFKC", str(value))
+    # Copied Excel headers can contain zero-width or directional format characters.
+    header = "".join(char for char in header if unicodedata.category(char) != "Cf")
+    return " ".join(header.replace("_", " ").casefold().split())
 
 
 def _canonical_columns(columns: list[object]) -> dict:

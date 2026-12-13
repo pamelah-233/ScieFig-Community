@@ -71,7 +71,7 @@ class MeasurementWorkbenchController(QObject):
         self.selector.parentWidget().layout().removeWidget(self.selector)
         self.selector_wrap=QWidget();pick=QVBoxLayout(self.selector_wrap);pick.setContentsMargins(10,8,10,12);pick.setSpacing(7)
         self.selector_wrap.setProperty('workflowPlain',True)
-        pick.addWidget(bind_i18n(QLabel(),'task_select'));pick.addWidget(self.selector)
+        pick.addWidget(self.selector)
         if module=='fluoro':
             self.preview_row=QWidget();row=QHBoxLayout(self.preview_row);row.setContentsMargins(0,0,0,0)
             self.preview_row.setProperty('workflowPlain',True)

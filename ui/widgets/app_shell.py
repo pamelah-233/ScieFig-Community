@@ -25,8 +25,8 @@ from core.utils.i18n import tr
 DEFAULT_RAIL_WIDTH = 68 if sys.platform in {'darwin', 'win32'} else 76
 MIN_RAIL_WIDTH = DEFAULT_RAIL_WIDTH
 MAX_RAIL_WIDTH = 220
-MIN_RIGHT_WIDTH = 240
-DEFAULT_RIGHT_WIDTH = 300 if sys.platform in {'darwin', 'win32'} else 360
+MIN_RIGHT_WIDTH = 264
+DEFAULT_RIGHT_WIDTH = 316 if sys.platform in {'darwin', 'win32'} else 360
 MAX_RIGHT_WIDTH = 640
 
 
@@ -383,6 +383,17 @@ class V9AppShell(QWidget):
         self._workflow_controls_in_toolbar=False
         self.workflow_row.installEventFilter(self)
 
+    def show_result_navigation(self):
+        self.set_workflow_controls(None)
+        self.stage_tools_container.hide()
+        self.stage_title_label.hide()
+        self.workflow_row.show()
+        self.workflow_row_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+        self._workflow_navigation.setMaximumWidth(16777215)
+        if hasattr(self, 'workflow_divider'):
+            self.workflow_divider.hide()
+        self.stagebar.setFixedHeight(38)
+
     def set_workflow_controls(self,controls, *, in_global_toolbar=False):
         origin=self._workflow_control_origin
         if origin is not None and controls is not origin[0]:
@@ -406,6 +417,7 @@ class V9AppShell(QWidget):
             controls.layout().setContentsMargins(0,0,0,0)
             controls.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Fixed)
             if in_global_toolbar:
+                controls.layout().setContentsMargins(5, 2, 5, 2)
                 controls.retranslate()
                 target=self.global_toolbar.layout()
                 target.insertWidget(target.indexOf(self.preset_label),controls)
@@ -438,7 +450,19 @@ class V9AppShell(QWidget):
         required=nav_width+controls.minimumSizeHint().width()+6
         wrapped=required>available
         if hasattr(self, 'workflow_divider'):
-            self.workflow_divider.setVisible(not wrapped)
+            has_left_tools = any(
+                controls.layout().itemAt(i).widget() is not None
+                and controls.layout().itemAt(i).widget().isVisible()
+                for i in range(controls.layout().count())
+                if controls.layout().itemAt(i).spacerItem() is None
+                and controls.layout().itemAt(i).widget() not in (
+                    getattr(controls, 'fit_button', None),
+                    getattr(controls, 'zoom_out_button', None),
+                    getattr(controls, 'zoom_label', None),
+                    getattr(controls, 'zoom_in_button', None),
+                )
+            )
+            self.workflow_divider.setVisible(not wrapped and has_left_tools)
         direction=QBoxLayout.Direction.TopToBottom if wrapped else QBoxLayout.Direction.LeftToRight
         if self.workflow_row_layout.direction()!=direction:self.workflow_row_layout.setDirection(direction)
         base_height = 42 if sys.platform in {'darwin', 'win32'} else 38

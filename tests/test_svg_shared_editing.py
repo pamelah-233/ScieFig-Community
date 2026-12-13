@@ -4,16 +4,26 @@ from PyQt6.QtWidgets import QApplication, QGraphicsScene
 _APP = QApplication.instance() or QApplication([])
 
 
-def test_qpcr_inline_svg_uses_shared_font_and_persists_rich_style():
-    from ui.widgets.qpcr_layout_canvas import QPCRLayoutPlotItem
+def bind_label(scene,svg,saved,width,height):
+    from PyQt6.QtWidgets import QGraphicsPixmapItem
+    from PyQt6.QtGui import QPixmap
+    from ui.widgets.shared_svg_text import SvgTextBinding
+    plot=QGraphicsPixmapItem(QPixmap(width,height))
+    scene.addItem(plot)
+    plot._refresh_svg_payload=lambda:setattr(plot,'_export_svg_bytes',apply_svg_text_overrides(svg,saved))
+    plot._refresh_svg_payload()
+    binding=SvgTextBinding(plot,plot,lambda:plot._export_svg_bytes,lambda:saved,lambda i,v:saved.update({str(i):v}))
+    binding.rebuild()
+    plot._svg_text_items=binding.items
+    return plot
+
+
+def test_inline_svg_uses_shared_font_and_persists_rich_style():
     from ui.widgets.shared_svg_text import SvgEditableTextItem
     svg=b'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80" viewBox="0 0 200 80"><text x="100" y="30" style="font-size:8.5px;text-anchor:middle;fill:#123456">H2O</text></svg>'
     saved={}
     scene=QGraphicsScene()
-    plot=QPCRLayoutPlotItem(svg, {'plot_uuid':'p','x':0,'y':0,'width':400,'height':160}, lambda i,v:saved.update({str(i):v}))
-    scene.addItem(plot)
-    from ui.widgets.shared_layout_shapes import SharedResizeHandle
-    assert isinstance(plot.handles['se'],SharedResizeHandle)
+    plot=bind_label(scene,svg,saved,400,160)
     item=plot._svg_text_items[0]
     assert isinstance(item,SvgEditableTextItem)
     assert item.display_font_size_pt==8.5
@@ -73,10 +83,8 @@ def test_composer_svg_edits_are_inline_and_reference_local(tmp_path):
 
 def test_rotated_svg_label_keeps_its_anchor_at_the_svg_baseline():
     from PyQt6.QtCore import QPointF,QLineF
-    from ui.widgets.qpcr_layout_canvas import QPCRLayoutPlotItem
     svg=b'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80"><text x="20" y="40" transform="rotate(-90 20 40)" style="font-size:10px;text-anchor:middle">Y axis</text></svg>'
-    scene=QGraphicsScene();plot=QPCRLayoutPlotItem(svg,{'plot_uuid':'r','width':200,'height':80})
-    scene.addItem(plot)
+    scene=QGraphicsScene();plot=bind_label(scene,svg,{},200,80)
     item=plot._svg_text_items[0]
     anchor=item.mapToParent(QPointF(item.textWidth()*item._anchor,item._ascent))
     assert QLineF(anchor,QPointF(20*item.binding.sx,40*item.binding.sy)).length()<.01

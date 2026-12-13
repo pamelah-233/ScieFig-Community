@@ -151,21 +151,15 @@ def test_fluoro_overlays_follow_source_move_and_scale(tmp_path,kind):
     canvas.close()
 
 
-@pytest.mark.parametrize('module',['qpcr','fluoro'])
-def test_new_layout_chart_is_included_before_page_is_frozen(tmp_path,module):
-    from test_layout_chart_adapter import _qpcr_panel,_fluoro_panel
-    from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
-    if module=='qpcr':
-        panel=_qpcr_panel();canvas=QPCRLayoutCanvas();canvas.set_panel(panel)
-        records=panel.data['qpcr_layout']['plots'];record=deepcopy(records[0])
-    else:
-        image=QImage(240,160,QImage.Format.Format_RGB32);image.fill(Qt.GlobalColor.darkGreen)
-        path=tmp_path/'fluoro.png';image.save(str(path))
-        panel=FluorescencePanel(panel_id='chart');panel.import_image(path)
-        panel.active_image()['layout_mode']='merge_only'
-        canvas=FluorescenceCanvas();canvas.set_panel(panel);canvas.set_step(4)
-        records=panel.analysis.setdefault('fluoro_layout_plots',[])
-        record=deepcopy(_fluoro_panel().analysis['fluoro_layout_plots'][0])
+def test_new_layout_chart_is_included_before_page_is_frozen(tmp_path):
+    from test_layout_chart_adapter import _fluoro_panel
+    image=QImage(240,160,QImage.Format.Format_RGB32);image.fill(Qt.GlobalColor.darkGreen)
+    path=tmp_path/'fluoro.png';image.save(str(path))
+    panel=FluorescencePanel(panel_id='chart');panel.import_image(path)
+    panel.active_image()['layout_mode']='merge_only'
+    canvas=FluorescenceCanvas();canvas.set_panel(panel);canvas.set_step(4)
+    records=panel.analysis.setdefault('fluoro_layout_plots',[])
+    record=deepcopy(_fluoro_panel().analysis['fluoro_layout_plots'][0])
     canvas.resize(900,650);canvas.show();APP.processEvents()
     initial=canvas._view_controller.backend.content_rect()
     record.update(plot_uuid='new-chart',x=initial.right()+60,y=initial.top()+40)
@@ -213,6 +207,6 @@ def test_browser_scale_overlay_stays_on_source_pixels_through_zoom_and_pan():
         label=canvas.image_label
         point=label._map_source_point_to_label(90,100)
         image=label.grab().toImage()
-        assert image.pixelColor(point).name()=='#ffd13b'
+        assert image.pixelColor(point*image.devicePixelRatio()).name()=='#ffd13b'
         assert canvas.scale_bar_state==state
     canvas.close()

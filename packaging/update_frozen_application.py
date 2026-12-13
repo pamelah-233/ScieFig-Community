@@ -21,7 +21,9 @@ class _Archive(CArchiveWriter):
         return self._write_blob(stream, data, name, kind, compress=compressed)
 
 
-def update_application(executable, root, modules, entry_point='main'):
+def update_application(executable, root, modules, entry_point='main', remove_modules=()):
+    if set(remove_modules).intersection(modules):
+        raise ValueError('A module cannot be removed and updated in one operation')
     executable, root = Path(executable).resolve(), Path(root).resolve()
     if sys.platform == 'darwin':
         from PyInstaller.utils.osx import remove_signature_from_binary
@@ -39,6 +41,9 @@ def update_application(executable, root, modules, entry_point='main'):
     entries = {name:(name, None if kind == 3 else
                        name.replace('.', '/')+('/__init__.py' if kind == 1 else '.py'), 'PYMODULE')
                for name,(kind,_,_) in old_pyz.toc.items()}
+    for name in remove_modules:
+        entries.pop(name,None)
+        codes.pop(name,None)
     for name in modules:
         source = root/(name.replace('.', '/')+'.py')
         codes[name] = compile(source.read_text(encoding='utf-8-sig'), str(source), 'exec')
@@ -74,6 +79,7 @@ def update_application(executable, root, modules, entry_point='main'):
         update_exe_pe_checksum(str(executable))
     # Read back only the updated entries, without rescanning application dependencies.
     updated=CArchiveReader(str(executable)).open_embedded_archive(pyz_name)
+    assert all(name not in updated.toc for name in remove_modules)
     assert all(updated.extract(name) is not None for name in modules)
     print(f'Updated entry point and {len(modules)} modules; native dependencies and models reused.')
 
@@ -82,6 +88,7 @@ if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('executable'); parser.add_argument('--root',type=Path,default=Path(__file__).resolve().parents[1])
     parser.add_argument('--module',action='append',default=[])
+    parser.add_argument('--remove-module',action='append',default=[])
     parser.add_argument('--entry-point', default='main')
     args=parser.parse_args()
-    update_application(args.executable, args.root, args.module, args.entry_point)
+    update_application(args.executable, args.root, args.module, args.entry_point,args.remove_module)

@@ -58,14 +58,18 @@ def test_panel_label_is_independent_editable_and_can_reattach():
     assert label is not None and label.properties['follow_panel']
     item=next(i for i in canvas.scene.items() if isinstance(i,ComposerTextItem) and i.annotation is label)
     item.setPos(140,160)
-    assert not label.properties['follow_panel']
+    assert label.properties['follow_panel']
     assert label.x_mm==35 and label.y_mm==40
     item.setPlainText('Custom')
     item._sync_text()
     assert not ref.label_auto
     ref.x_mm += 20
     canvas.reference_changed()
-    assert label.x_mm==35
+    assert label.x_mm==55
+    assert canvas.set_label_follow(label.annotation_uid,False)
+    ref.x_mm += 10
+    canvas.reference_changed()
+    assert label.x_mm==55
     assert canvas.set_label_follow(label.annotation_uid,True)
     canvas._renumber_auto_labels()
     assert ref.figure_label=='Custom'

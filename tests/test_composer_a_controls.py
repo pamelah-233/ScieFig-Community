@@ -32,20 +32,26 @@ def test_composer_has_collapsible_properties_sidebar_and_restores_other_modules(
     assert shell.right_show_button.isVisible()
     shell.right_show_button.click();_APP.processEvents()
     assert not shell.is_right_panel_collapsed()
+    assert workspace.arrangement.page.layout_card.isVisible()
+    assert not workspace.format_controls.isVisible()
+    note=workspace.canvas.add_text_annotation('Caption')
+    workspace.controller._select([note.annotation_uid])
+    _APP.processEvents()
+    assert workspace.context.mode=='objects'
     assert workspace.format_controls.isVisible()
-    # First-level arrange/style commands intentionally sit between text format
-    # and geometry. Check adjacent visible sections, not across those commands.
-    previous=workspace.format_controls
+    assert not workspace.arrangement.page.layout_card.isVisible()
+    assert workspace.geometry_section.isVisible()
     body=workspace.inspector_body
-    for index in range(body.indexOf(previous)+1,body.indexOf(workspace.geometry)+1):
-        widget=body.itemAt(index).widget()
-        if widget is None or widget.isHidden():continue
-        gap=widget.mapTo(workspace.sidebar,QPoint()).y()-(previous.mapTo(workspace.sidebar,QPoint()).y()+previous.height())
+    cards=[body.itemAt(i).widget() for i in range(body.count())]
+    visible=[card for card in cards if card and card.isVisible() and card.objectName()=='ComposerSection']
+    assert 1<=len(visible)<=3
+    for previous,widget in zip(visible,visible[1:]):
+        gap=widget.geometry().top()-previous.geometry().bottom()-1
         assert 0<=gap<=12
-        previous=widget
     assert workspace.selection_label.height()<=workspace.selection_label.sizeHint().height()+4
     workspace.show_assets();_APP.processEvents()
-    assert shell.right_panel.isAncestorOf(workspace.assets)
+    assert workspace.asset_pane.isAncestorOf(workspace.assets)
+    assert not shell.right_panel.isAncestorOf(workspace.assets)
     assert workspace.assets.isVisible()
     assert not workspace.asset_dialog.isVisible()
     shell.collapse_right_panel()
@@ -74,7 +80,7 @@ def test_composer_has_collapsible_properties_sidebar_and_restores_other_modules(
 def test_left_tools_create_shapes_and_return_to_selection_after_draw_or_escape():
     workspace = ComposerWorkspace(); workspace.set_project(Project(title='tools'))
     workspace.resize(1100, 760); workspace.show(); _APP.processEvents()
-    assert set(workspace.tool_buttons) == {'select', 'pan', 'text', 'rectangle', 'ellipse', 'line', 'arrow'}
+    assert set(workspace.tool_buttons) == {'select', 'pan', 'text', 'rectangle', 'ellipse', 'line', 'arrow', 'bracket'}
     assert workspace.tool_rail.geometry().right() < workspace.canvas.geometry().left()
     workspace.tool_buttons['pan'].click()
     assert workspace.canvas.view.dragMode() == QGraphicsView.DragMode.ScrollHandDrag

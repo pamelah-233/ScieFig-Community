@@ -12,8 +12,6 @@ from core.models.layout_editor import LayoutCanvasSpec, LayoutObject
 from ui.widgets.canvas_zoom import MIN_ZOOM, ZOOM_STEP, graphics_view_zoom_factor
 from ui.widgets.composer_canvas import ComposerCanvas
 from ui.widgets.fluoro_canvas import FluorescenceCanvas
-from ui.widgets.layout_editor_canvas import LayoutEditorCanvas
-from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
 from ui.widgets.shared_layout_text import SharedTextItem
 from ui.widgets.wb_canvas import WBCanvas
 
@@ -75,13 +73,9 @@ def _large_scene(canvas, width: float = 12000.0, height: float = 9000.0) -> QGra
 def _scene_canvases():
     composer = ComposerCanvas()
     composer.set_project(Project(title="foundation"))
-    layout = LayoutEditorCanvas()
-    layout.set_layout_objects(LayoutCanvasSpec("layout", 1600, 1200), [])
     return [
         ("wb", WBCanvas()),
         ("fluoro", FluorescenceCanvas()),
-        ("qpcr", QPCRLayoutCanvas()),
-        ("layout", layout),
         ("composer", composer),
     ]
 
@@ -285,26 +279,6 @@ def test_backspace_edits_text_on_scene_canvases():
             _APP.processEvents()
 
 
-def test_space_while_editing_inserts_text_and_is_not_canvas_pan():
-    from PyQt6.QtGui import QTextCursor
-
-    canvas = _show(QPCRLayoutCanvas(), 480, 360)
-    item = SharedTextItem(LayoutObject("space-text", "text", 12, 12, 160, 40, text="A"))
-    canvas.scene.addItem(item)
-    canvas.view.setFocus()
-    item.setSelected(True)
-    assert item.begin_edit()
-    cursor = item.textCursor()
-    cursor.movePosition(QTextCursor.MoveOperation.End)
-    item.setTextCursor(cursor)
-    _APP.processEvents()
-    QTest.keyClick(canvas.view, Qt.Key.Key_Space)
-    _APP.processEvents()
-    assert item.is_editing
-    assert item.toPlainText() == "A "
-    assert not getattr(canvas.view, "_panning", False)
-    assert not getattr(canvas.view, "_space_pressed", False)
-    canvas.close()
 
 
 def test_space_pan_keeps_fit_until_manual_zoom():
@@ -359,40 +333,16 @@ def test_scene_canvas_property_does_not_rename_module_views():
     from ui.widgets.canvas_graphics_adapter import SCENE_CANVAS_PROPERTY
 
     fluoro = FluorescenceCanvas()
-    qpcr = QPCRLayoutCanvas()
-    layout = LayoutEditorCanvas()
     wb = WBCanvas()
     composer = ComposerCanvas()
     try:
         assert fluoro.view.property(SCENE_CANVAS_PROPERTY) is True
-        assert qpcr.view.property(SCENE_CANVAS_PROPERTY) is True
-        assert layout.view.property(SCENE_CANVAS_PROPERTY) is True
         assert fluoro.view.objectName() != "ComposerView"
-        assert qpcr.view.objectName() != "ComposerView"
-        assert layout.view.objectName() != "ComposerView"
         assert wb.view.objectName() == "WBCanvasView"
         assert composer.view.objectName() == "ComposerView"
     finally:
-        for canvas in (fluoro, qpcr, layout, wb, composer):
+        for canvas in (fluoro, wb, composer):
             canvas.close()
-
-
-def test_layout_editor_export_bounds_and_pixels_survive_view_navigation():
-    canvas = _show(LayoutEditorCanvas(), 420, 320)
-    spec = LayoutCanvasSpec("export-nav", 320, 240, background_color="#FFFFFF")
-    canvas.set_layout_objects(spec, [LayoutObject("label", "text", 16, 20, 120, 36, text="Nav")])
-    source = QRectF(canvas.scene.sceneRect())
-    before = canvas.render_full_layout()
-    canvas.fit_to_canvas()
-    canvas.zoom_by(ZOOM_STEP)
-    canvas.view.horizontalScrollBar().setValue(canvas.view.horizontalScrollBar().value() + 12)
-    canvas.view.verticalScrollBar().setValue(canvas.view.verticalScrollBar().value() + 8)
-    _APP.processEvents()
-    assert canvas.scene.sceneRect() == source
-    after = canvas.render_full_layout()
-    assert after.size() == before.size()
-    assert after == before
-    canvas.close()
 
 
 def test_owned_fit_timer_dies_with_view():

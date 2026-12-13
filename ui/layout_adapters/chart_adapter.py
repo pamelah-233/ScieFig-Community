@@ -794,3 +794,37 @@ def _has_finite(raw_groups: Mapping[str, list[float]]) -> bool:
         for values in raw_groups.values()
         for value in values
     )
+
+def result_context_hash(panel, item):
+    from core.utils.hashing import sha256_json
+    from copy import deepcopy
+    plot=plot_payload_for_export_item(panel,item)
+    if plot:
+        return sha256_json([panel.panel_uuid,item.export_item_key,plot])
+    if isinstance(panel,WesternBlotPanel) and item.export_item_key=='wb_layout':
+        from ui.layout_adapters.wb_layout_adapter import layout_context_hash
+        from copy import copy
+        view=copy(panel)
+        view.data=dict(panel.data)
+        layout=deepcopy(panel.data.get('wb_layout',{}))
+        layout.pop('stats_plot',None)
+        view.data['wb_layout']=layout
+        return layout_context_hash(view)
+    if isinstance(panel,FluorescencePanel) and item.export_item_key.startswith('fluorescence_plot:'):
+        row=next((r for r in panel.analysis.get('fluoro_layout_plots',[]) if r.get('plot_uuid')==item.source_record_id),None)
+        return sha256_json([panel.panel_uuid,item.export_item_key,row])
+    if isinstance(panel,FluorescencePanel) and item.export_item_key=='fluorescence_layout':
+        from ui.layout_adapters.fluorescence_layout_adapter import layout_context_hash
+        from copy import copy
+        view=copy(panel)
+        view.analysis=dict(panel.analysis,fluoro_layout_plots=[])
+        return layout_context_hash(view)
+    if isinstance(panel,(IHCPanel,BrightfieldPanel)) and item.export_item_key in ('source_image','measurement_overlay'):
+        uid=item.source_record_id
+        measurement=panel.measurement_by_uuid(uid) if item.export_item_key=='measurement_overlay' else None
+        image_uid=measurement.get('image_uid') if measurement else uid
+        image=next((im for im in panel.images() if im.get('uid')==image_uid),{})
+        return sha256_json([panel.panel_uuid,uid,image.get('source_hash'),image.get('white_balance'),measurement,
+                           panel.data.get('result_widths',{}).get(item.export_item_key+':'+uid),
+                           panel.data.get('result_scales',{}).get(item.export_item_key+':'+uid)])
+    return ''

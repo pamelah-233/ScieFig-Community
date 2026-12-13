@@ -255,36 +255,6 @@ def test_apply_ihc_layout_objects_rejects_foreign_or_unsupported_source_namespac
         apply_ihc_layout_objects(panel, [objects[0], LayoutObject.from_dict(unsupported), *objects[2:]])
 
 
-def test_ihc_layout_and_composer_button_route_supplies_active_measurement() -> None:
-    from ui.main_window import MainWindow
-
-    panel = _panel()
-    measurement = _measurement_with_uuid("button-measurement")
-
-    class WorkspaceDouble:
-        def __init__(self) -> None:
-            self.panel = None
-            self.objects = []
-
-        def set_panel(self, value) -> None:
-            self.panel = value
-
-        def prepare_layout(self, *, measurement=None, pixmap_provider=None) -> None:
-            self.objects = ihc_layout_objects(self.panel, measurement=measurement)
-
-    workspace = WorkspaceDouble()
-    window = type("WindowDouble", (), {})()
-    window._sync_chart_kind_controls = lambda: None
-    window.ihc_workspace = workspace
-    window._active_ihc_panel = lambda: panel
-    window._active_ihc_measurement = lambda value: measurement
-    window._ihc_layout_pixmap_provider = lambda value, active_measurement: object()
-
-    MainWindow.show_ihc_layout(window)
-
-    overlay = next(obj for obj in workspace.objects if obj.asset_key == IHC_OVERLAY_EXPORT_KEY)
-    assert overlay.source is not None
-    assert overlay.source.source_record_id == "button-measurement"
 
 
 def test_ihc_layout_and_composer_tracking_record_includes_full_layout_asset() -> None:

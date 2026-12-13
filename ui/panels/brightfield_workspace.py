@@ -13,7 +13,6 @@ from core.utils.image_formats import BRIGHTFIELD_IMAGE_SUFFIXES, dropped_image_p
 from core.utils.i18n import bind_i18n, retranslate_bound_widgets, retranslate_combo, tr
 from ui.layout_adapters.brightfield_layout_adapter import apply_brightfield_layout_objects, brightfield_canvas_spec, brightfield_layout_objects
 from ui.panels.placeholder_panel import STEP6_IMPORT_LIMITATION_TEXT
-from ui.widgets.layout_editor_canvas import LayoutEditorCanvas
 from ui.widgets.preview_canvas import PreviewCanvas, SelectableImageLabel
 
 SCALE_BAR_COLOR_OPTIONS = [
@@ -387,8 +386,6 @@ class BrightfieldWorkspace(QWidget):
     files_dropped = pyqtSignal(list)
     import_requested = pyqtSignal()
     remove_requested = pyqtSignal()
-    layout_requested = pyqtSignal()
-    layout_to_composer_requested = pyqtSignal()
     export_overlay_requested = pyqtSignal()
 
     def __init__(self, brightfield_context_panel: QWidget, parent=None) -> None:
@@ -400,11 +397,6 @@ class BrightfieldWorkspace(QWidget):
         self.canvas = BrightfieldPreviewCanvas()
         self.canvas.setAcceptDrops(False)
         self.canvas.files_dropped.connect(self.files_dropped.emit)
-        self.layout_canvas = LayoutEditorCanvas()
-        self.layout_canvas.scene.selectionChanged.connect(self.sync_text_controls_from_selection)
-        self.layout_canvas.scene.selectionChanged.connect(self._sync_scale_appearance_controls)
-        self._layout_pixmap_provider = None
-        self._layout_measurement = None
         self.import_button = QPushButton("+ Add Brightfield Images")
         self.import_button.setObjectName("PrimaryButton")
         self.import_button.setToolTip(f"Import Brightfield raster images.\n{STEP6_IMPORT_LIMITATION_TEXT}")
@@ -414,9 +406,6 @@ class BrightfieldWorkspace(QWidget):
         self.preview_button = QPushButton("Preview")
         self.preview_button.clicked.connect(self.show_preview)
         self.preview_button.hide()
-        self.layout_button = QPushButton("Layout")
-        self.layout_button.clicked.connect(self.layout_requested.emit)
-        self.layout_button.hide()
         self.original_preview_button = QPushButton("Original")
         self.original_preview_button.setObjectName("BrightfieldOriginalPreviewButton")
         self.original_preview_button.setCheckable(True)
@@ -437,71 +426,26 @@ class BrightfieldWorkspace(QWidget):
         self.preview_mode_group.addButton(self.original_preview_button)
         self.preview_mode_group.addButton(self.overlay_preview_button)
         self.canvas.preview_mode_changed.connect(self._sync_preview_toggle_buttons)
-        self.add_text_button = QPushButton("Add Text")
-        self.add_text_button.clicked.connect(self.add_layout_text)
-        self.add_shape_button = QPushButton("Add Shape")
-        self.add_shape_button.clicked.connect(self.add_layout_shape)
-        self.delete_button = QPushButton("Delete")
-        self.delete_button.clicked.connect(self.delete_selected_layout_items)
-        self.same_size_button = QPushButton("Same Size")
-        self.same_size_button.clicked.connect(lambda: self._apply_layout_operation("same_size"))
-        self.align_row_button = QPushButton("Align Row")
-        self.align_row_button.clicked.connect(lambda: self._apply_layout_operation("align_row"))
-        self.align_column_button = QPushButton("Align Column")
-        self.align_column_button.clicked.connect(lambda: self._apply_layout_operation("align_column"))
-        self.distribute_h_button = QPushButton("Distribute H")
-        self.distribute_h_button.clicked.connect(lambda: self._apply_layout_operation("distribute_h"))
-        self.distribute_v_button = QPushButton("Distribute V")
-        self.distribute_v_button.clicked.connect(lambda: self._apply_layout_operation("distribute_v"))
-        self.send_layout_to_composer_button = QPushButton("Send Layout to Composer")
-        self.send_layout_to_composer_button.setObjectName("PrimaryButton")
-        self.send_layout_to_composer_button.clicked.connect(self._request_layout_to_composer)
-        self._build_text_format_controls()
         self._build_scale_bar_controls()
-        self.layout_tool_buttons = [
-            self.add_text_button,
-            self.add_shape_button,
-            self.delete_button,
-            self.same_size_button,
-            self.align_row_button,
-            self.align_column_button,
-            self.distribute_h_button,
-            self.distribute_v_button,
-            self.send_layout_to_composer_button,
-        ]
-
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         self.canvas_stack = QStackedWidget()
         self.canvas_stack.addWidget(self.canvas)
-        self.canvas_stack.addWidget(self.layout_canvas)
         self.workflow_panel = self._build_side_panel(brightfield_context_panel)
         self.side_panel = self.workflow_panel
         root.addWidget(self.canvas_stack, 1)
         self._bind_static_i18n()
         self.retranslate()
-        self._set_layout_tools_visible(False)
 
     def _bind_static_i18n(self) -> None:
         for widget, key in (
             (self.import_button, "add_brightfield_images"),
             (self.remove_button, "remove_selected"),
             (self.preview_button, "v9_preview"),
-            (self.layout_button, "layout"),
             (self.original_preview_button, "original"),
             (self.overlay_preview_button, "v9_overlay"),
             (self.export_image_button, "export_image"),
-            (self.add_text_button, "add_text"),
-            (self.add_shape_button, "add_shape"),
-            (self.delete_button, "delete"),
-            (self.same_size_button, "same_size"),
-            (self.align_row_button, "align_row"),
-            (self.align_column_button, "align_column"),
-            (self.distribute_h_button, "distribute_h"),
-            (self.distribute_v_button, "distribute_v"),
-            (self.send_layout_to_composer_button, "send_layout_to_composer"),
-            (self.text_apply_button, "apply"),
             (self.scale_bar_apply_current_button, "scale_bar_apply_current"),
             (self.scale_bar_apply_all_button, "scale_bar_apply_all_images"),
             (self.scale_bar_remove_current_button, "scale_bar_remove_current"),
@@ -573,19 +517,7 @@ class BrightfieldWorkspace(QWidget):
         content_layout.addWidget(self.white_balance.widget,0)
         content_layout.addWidget(self.preview_toggle_panel, 0)
 
-        self.layout_tools_panel = QWidget()
-        layout_tools_layout = QVBoxLayout(self.layout_tools_panel)
-        layout_tools_layout.setContentsMargins(0, 0, 0, 0)
-        layout_tools_layout.setSpacing(6)
-        for button in self.layout_tool_buttons:
-            layout_tools_layout.addWidget(button)
-        layout_tools_layout.addWidget(self.text_format_controls_panel)
         content_layout.addWidget(self.scale_bar_controls_panel, 0)
-        self.canvas_tools_group = self._workflow_group("canvas_tools")
-        self.canvas_tools_group.layout().addWidget(self.layout_tools_panel)
-        self.canvas_tools_group.setVisible(False)
-        content_layout.addWidget(self.canvas_tools_group, 0)
-
         workflow_group = self._workflow_group("workflow")
         workflow_group.layout().addWidget(brightfield_context_panel, 1)
         self.workflow_group = workflow_group
@@ -631,20 +563,9 @@ class BrightfieldWorkspace(QWidget):
         self.import_button.setText("+ " + tr("add_brightfield_images"))
         self.remove_button.setText(tr("remove_selected"))
         self.preview_button.setText(tr("v9_preview"))
-        self.layout_button.setText(tr("layout"))
         self.original_preview_button.setText(tr("original"))
         self.overlay_preview_button.setText(tr("v9_overlay"))
         self.export_image_button.setText(tr("export_image"))
-        self.add_text_button.setText(tr("add_text"))
-        self.add_shape_button.setText(tr("add_shape"))
-        self.delete_button.setText(tr("delete"))
-        self.same_size_button.setText(tr("same_size"))
-        self.align_row_button.setText(tr("align_row"))
-        self.align_column_button.setText(tr("align_column"))
-        self.distribute_h_button.setText(tr("distribute_h"))
-        self.distribute_v_button.setText(tr("distribute_v"))
-        self.send_layout_to_composer_button.setText(tr("send_layout_to_composer"))
-        self.text_apply_button.setText(tr("apply"))
         self.scale_bar_apply_current_button.setText(tr("scale_bar_apply_current"))
         self.scale_bar_apply_all_button.setText(tr("scale_bar_apply_all_images"))
         self.scale_bar_remove_current_button.setText(tr("scale_bar_remove_current"))
@@ -653,8 +574,6 @@ class BrightfieldWorkspace(QWidget):
         self.subtitle_label.setText(tr("brightfield_workflow_subtitle"))
         if hasattr(self.canvas, "zoom_controls"):
             self.canvas.zoom_controls.retranslate()
-        if hasattr(self.layout_canvas, "zoom_controls"):
-            self.layout_canvas.zoom_controls.retranslate()
 
     def set_panel(self, panel: BrightfieldPanel) -> None:
         self.panel = panel
@@ -688,7 +607,6 @@ class BrightfieldWorkspace(QWidget):
 
     def show_preview(self) -> None:
         self.canvas_stack.setCurrentWidget(self.canvas)
-        self._set_layout_tools_visible(False)
 
     def show_original_preview(self) -> None:
         self.show_preview()
@@ -717,122 +635,6 @@ class BrightfieldWorkspace(QWidget):
             self.active_image_group.setVisible(True)
         if hasattr(self, "preview_toggle_panel"):
             self.preview_toggle_panel.setVisible(self.canvas.has_original_pixmap())
-
-    def prepare_layout(self, measurement: dict | None = None, pixmap_provider=None) -> None:
-        if self.panel is None:
-            return
-        self._layout_measurement = measurement
-        self._layout_pixmap_provider = pixmap_provider
-        self.layout_canvas.set_layout_objects(
-            brightfield_canvas_spec(self.panel),
-            brightfield_layout_objects(self.panel, measurement=measurement),
-            pixmap_provider,
-            svg_text_changed_callback=self.persist_layout_edits,
-        )
-        self.canvas_stack.setCurrentWidget(self.layout_canvas)
-        self._set_layout_tools_visible(True)
-        self.sync_text_controls_from_selection()
-        self._sync_scale_appearance_controls()
-
-    def _build_text_format_controls(self) -> None:
-        self.text_format_controls_panel = QFrame()
-        self.text_format_controls_panel.setObjectName("V9RightWorkbenchGroup")
-        root = QVBoxLayout(self.text_format_controls_panel)
-        root.setContentsMargins(10, 8, 10, 10)
-        root.setSpacing(8)
-        title = bind_i18n(QLabel(), "text_formatting")
-        title.setObjectName("SectionLabel")
-        root.addWidget(title)
-        form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.text_font_combo = QFontComboBox()
-        self.text_font_combo.setCurrentFont(QFont("Arial"))
-        self.text_size_spin = QDoubleSpinBox()
-        self.text_size_spin.setRange(4.0, 72.0)
-        self.text_size_spin.setValue(10.0)
-        self.text_bold_button = QPushButton("B")
-        self.text_bold_button.setCheckable(True)
-        self.text_bold_button.setFont(QFont("Arial", 10, QFont.Weight.Bold))
-        self.text_italic_button = QPushButton("I")
-        self.text_italic_button.setCheckable(True)
-        italic_font = QFont("Arial", 10)
-        italic_font.setItalic(True)
-        self.text_italic_button.setFont(italic_font)
-        self.text_color_combo = QComboBox()
-        for label, value in SCALE_BAR_COLOR_OPTIONS:
-            self.text_color_combo.addItem(label, value)
-        self.text_x_spin = QDoubleSpinBox()
-        self.text_y_spin = QDoubleSpinBox()
-        self.text_rotation_spin = QDoubleSpinBox()
-        self.text_rotation_spin.setRange(-180.0, 180.0)
-        for spin in (self.text_x_spin, self.text_y_spin):
-            spin.setRange(-100000.0, 100000.0)
-        style_row = QHBoxLayout()
-        style_row.addWidget(self.text_bold_button)
-        style_row.addWidget(self.text_italic_button)
-        style_row.addWidget(self.text_color_combo, 1)
-        form.addRow(bind_i18n(QLabel(), "font"), self.text_font_combo)
-        form.addRow(bind_i18n(QLabel(), "size"), self.text_size_spin)
-        form.addRow(bind_i18n(QLabel(), "style"), style_row)
-        form.addRow("X", self.text_x_spin)
-        form.addRow("Y", self.text_y_spin)
-        form.addRow(bind_i18n(QLabel(), "rotation"), self.text_rotation_spin)
-        root.addLayout(form)
-        self.text_apply_button = QPushButton("Apply")
-        self.text_apply_button.setObjectName("PrimaryButton")
-        self.text_apply_button.clicked.connect(self.apply_text_style_to_selected)
-        root.addWidget(self.text_apply_button)
-        self.text_format_controls_panel.setEnabled(False)
-
-    def sync_text_controls_from_selection(self) -> None:
-        selected = self.layout_canvas.selected_text_items()
-        self.text_format_controls_panel.setEnabled(bool(selected))
-        if len(selected) != 1:
-            return
-        item = selected[0]
-        font = item.font()
-        widgets = [
-            self.text_font_combo,
-            self.text_size_spin,
-            self.text_bold_button,
-            self.text_italic_button,
-            self.text_color_combo,
-            self.text_x_spin,
-            self.text_y_spin,
-            self.text_rotation_spin,
-        ]
-        for widget in widgets:
-            widget.blockSignals(True)
-        self.text_font_combo.setCurrentFont(font)
-        self.text_size_spin.setValue(float(font.pointSizeF() if font.pointSizeF() > 0 else 10.0))
-        self.text_bold_button.setChecked(font.bold())
-        self.text_italic_button.setChecked(font.italic())
-        color = item.defaultTextColor().name().upper()
-        index = self.text_color_combo.findData(color)
-        if index >= 0:
-            self.text_color_combo.setCurrentIndex(index)
-        self.text_x_spin.setValue(float(item.pos().x()))
-        self.text_y_spin.setValue(float(item.pos().y()))
-        self.text_rotation_spin.setValue(float(item.rotation()))
-        for widget in widgets:
-            widget.blockSignals(False)
-
-    def apply_text_style_to_selected(self) -> None:
-        changed = self.layout_canvas.apply_text_style_to_selected(
-            {
-                "font_family": self.text_font_combo.currentFont().family(),
-                "font_size_pt": float(self.text_size_spin.value()),
-                "bold": bool(self.text_bold_button.isChecked()),
-                "italic": bool(self.text_italic_button.isChecked()),
-                "text_color": str(self.text_color_combo.currentData() or "#111111"),
-                "x": float(self.text_x_spin.value()),
-                "y": float(self.text_y_spin.value()),
-                "rotation_deg": float(self.text_rotation_spin.value()),
-            }
-        )
-        if changed:
-            self.persist_layout_edits()
 
     def _build_scale_bar_controls(self) -> None:
         self.scale_bar_controls_panel = QWidget()
@@ -906,13 +708,10 @@ class BrightfieldWorkspace(QWidget):
         images = [image for image in self.panel.images() if str(image['uid']) in targets]
         if not validate_import_scale(self, images):
             return
-        self.persist_layout_edits()
         template = self._scale_bar_template_from_controls()
         manual = self.scale_bar_manual_um_per_px_spin.value() if self.current_step != 0 else 0
         layout = self.panel.data.setdefault("brightfield_layout", {})
         apply_target_scale_style(layout, "scale_bars", self._scale_bar_target_ids(current_only), template, manual)
-        if self.current_step != 0 and self.layout_canvas.canvas_spec is None:
-            self.layout_requested.emit()
         self._refresh_layout_after_scale_bar_change()
         self._sync_scale_appearance_controls()
 
@@ -928,120 +727,8 @@ class BrightfieldWorkspace(QWidget):
         layout["scale_bars"] = list(existing.values())
         self._refresh_layout_after_scale_bar_change()
 
-    def _refresh_layout_after_scale_bar_change(self) -> None:
+    def _refresh_layout_after_scale_bar_change(self):
         self.canvas._refresh_image_display()
-        if self.panel is None or self.layout_canvas.canvas_spec is None:
-            return
-        self.layout_canvas.set_layout_objects(
-            brightfield_canvas_spec(self.panel),
-            brightfield_layout_objects(self.panel, measurement=self._layout_measurement),
-            self._layout_pixmap_provider,
-            svg_text_changed_callback=self.persist_layout_edits,
-        )
-
-    def _set_layout_tools_visible(self, visible: bool) -> None:
-        if hasattr(self, "canvas_tools_group"):
-            self.canvas_tools_group.setVisible(visible)
-        if hasattr(self, "workflow_group"):
-            self.workflow_group.setVisible(not visible)
-        for button in self.layout_tool_buttons:
-            button.setVisible(visible and button is self.send_layout_to_composer_button)
-        self.text_format_controls_panel.hide()
-
-    def persist_layout_edits(self) -> None:
-        if self.panel is None or self.layout_canvas.canvas_spec is None:
-            return
-        apply_brightfield_layout_objects(self.panel, self.layout_canvas.layout_objects(), append_audit=False)
-
-    def add_layout_text(self) -> None:
-        if self.panel is None:
-            return
-        if self.layout_canvas.canvas_spec is None:
-            self.layout_requested.emit()
-            if self.layout_canvas.canvas_spec is None:
-                self.prepare_layout()
-        spec = self.layout_canvas.canvas_spec
-        if spec is None:
-            return
-        objects = self.layout_canvas.layout_objects() if self.layout_canvas.layout_items() else brightfield_layout_objects(self.panel)
-        text_uuid = f"brightfield_text_{uuid4().hex}"
-        objects.append(
-            LayoutObject(
-                object_id=f"{self.panel.panel_uuid}:brightfield_text:{text_uuid}",
-                object_type="text",
-                x=24.0,
-                y=24.0,
-                width=140.0,
-                height=24.0,
-                z_order=300,
-                style=LayoutObjectStyle(text_color="#111111", font_family="Arial", font_size_pt=10.0),
-                text="Text",
-                metadata={"brightfield_kind": "layout_text", "text_uuid": text_uuid, "text_record": {}},
-            )
-        )
-        self.layout_canvas.set_layout_objects(
-            spec,
-            objects,
-            self._layout_pixmap_provider,
-            svg_text_changed_callback=self.persist_layout_edits,
-        )
-        self.persist_layout_edits()
-
-    def add_layout_shape(self) -> None:
-        if self.panel is None:
-            return
-        if self.layout_canvas.canvas_spec is None:
-            self.layout_requested.emit()
-            if self.layout_canvas.canvas_spec is None:
-                self.prepare_layout()
-        spec = self.layout_canvas.canvas_spec
-        if spec is None:
-            return
-        objects = self.layout_canvas.layout_objects() if self.layout_canvas.layout_items() else brightfield_layout_objects(self.panel)
-        shape_uuid = f"brightfield_shape_{uuid4().hex}"
-        objects.append(
-            LayoutObject(
-                object_id=f"{self.panel.panel_uuid}:brightfield_shape:{shape_uuid}",
-                object_type="shape",
-                x=48.0,
-                y=48.0,
-                width=120.0,
-                height=70.0,
-                z_order=260,
-                style=LayoutObjectStyle(stroke_color="#C0392B", fill_color="#FFFFFF", stroke_width=2.0),
-                metadata={"brightfield_kind": "layout_shape", "shape_uuid": shape_uuid, "shape_type": "rectangle", "shape": {}},
-            )
-        )
-        self.layout_canvas.set_layout_objects(
-            spec,
-            objects,
-            self._layout_pixmap_provider,
-            svg_text_changed_callback=self.persist_layout_edits,
-        )
-        self.persist_layout_edits()
-
-    def delete_selected_layout_items(self) -> None:
-        if self.layout_canvas.delete_selected():
-            self.persist_layout_edits()
-
-    def _apply_layout_operation(self, operation: str) -> None:
-        changed = False
-        if operation == "same_size":
-            changed = self.layout_canvas.make_selected_same_size()
-        elif operation == "align_row":
-            changed = self.layout_canvas.align_selected("vcenter")
-        elif operation == "align_column":
-            changed = self.layout_canvas.align_selected("hcenter")
-        elif operation == "distribute_h":
-            changed = self.layout_canvas.distribute_selected("horizontal")
-        elif operation == "distribute_v":
-            changed = self.layout_canvas.distribute_selected("vertical")
-        if changed:
-            self.persist_layout_edits()
-
-    def _request_layout_to_composer(self) -> None:
-        self.persist_layout_edits()
-        self.layout_to_composer_requested.emit()
 
     def set_roi_selection_enabled(self, enabled: bool) -> None:
         self.canvas.set_roi_selection_enabled(enabled)

@@ -79,12 +79,13 @@ def test_loaded_histology_layout_first_paint_has_final_geometry(window, tmp_path
     panel = getattr(window, f'_active_{module}_panel')()
     panel.import_image(source)
     panel.data['active_step'] = step
-    canvas = getattr(window, f'{module}_workspace').layout_canvas
-    probe = PaintFrames(canvas)
     window.set_module(module)
     QTest.qWait(180)
-    assert probe.frames
-    assert len(set(probe.frames)) == 1, probe.frames
+    assert window.results.active()
+    assert window.results.editor.preview.renderer().isValid()
+    size=window.results.editor.size()
+    QTest.qWait(80)
+    assert window.results.editor.size()==size
 
 
 def test_long_analysis_status_does_not_resize_window_or_canvas_on_module_return(window):

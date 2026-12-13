@@ -1462,7 +1462,7 @@ class FluorescenceCanvas(SceneCanvasOwnerMixin, QWidget):
             saved_style=dict(record.get("style", {})),
         )
         if plot_type == "line_profile":
-            return self._build_line_profile_figure(list(record.get("rows", [])), style)
+            return self._build_line_profile_figure(list(record.get("rows", [])), {**style,**record.get("style",{})})
         if plot_type == "colocalization":
             return self._build_colocalization_figure(list(record.get("rows", [])), style)
         if plot_type in {"frequency_bar", "frequency_line"}:
@@ -1501,7 +1501,11 @@ class FluorescenceCanvas(SceneCanvasOwnerMixin, QWidget):
                 if row_unit == "um":
                     axis_unit = "um"
                 ax.plot(distances, values, color=colors[index % len(colors)], linewidth=float(style.get("line_width", 1.2)), label=str(row.get("channel_name", f"Ch{index + 1}")))
-        self._style_simple_axes(ax, style, f"Distance ({axis_unit})", "Intensity (a.u.)")
+        self._style_simple_axes(ax, style, style.get('profile_x') or f"Distance ({axis_unit})", style.get('profile_y') or "Intensity (a.u.)")
+        ax.set_title(style.get('profile_title',''))
+        for text in [ax.title,ax.xaxis.label,ax.yaxis.label,*ax.get_xticklabels(),*ax.get_yticklabels()]:
+            if style.get('font_family'):text.set_fontfamily(style['font_family'])
+            if style.get('profile_pt'):text.set_fontsize(style['profile_pt'])
         if len(rows) > 1:
             ax.legend(frameon=False, fontsize=float(style.get("legend_size_pt", 7.0)))
         return figure

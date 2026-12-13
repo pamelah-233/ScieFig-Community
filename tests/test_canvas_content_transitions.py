@@ -14,7 +14,6 @@ from PyQt6.QtTest import QTest
 from core.models import FluorescencePanel, WesternBlotPanel
 from ui.widgets.fluoro_canvas import FluorescenceCanvas
 from ui.widgets.wb_canvas import WBCanvas
-from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
 from ui.widgets.canvas_presentation import REFERENCE_PAPER_SIZE
 
 _APP = QApplication.instance() or QApplication([])
@@ -36,7 +35,7 @@ def assert_fitted(canvas):
     assert viewport.adjusted(-2,-2,2,2).contains(mapped)
 
 
-@pytest.mark.parametrize('canvas_type',[FluorescenceCanvas,WBCanvas,QPCRLayoutCanvas])
+@pytest.mark.parametrize('canvas_type',[FluorescenceCanvas,WBCanvas])
 def test_empty_hint_is_standard_rectangle_not_a_text_strip(canvas_type):
     canvas = shown(canvas_type())
     canvas.refresh() if hasattr(canvas,'refresh') else canvas.render()

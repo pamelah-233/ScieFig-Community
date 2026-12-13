@@ -717,27 +717,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         layout = QVBoxLayout(self)
         configure_canvas_layout(layout)
         self.zoom_controls = CanvasZoomControls()
-        self.toolbar_widget = QWidget()
-        toolbar = QVBoxLayout(self.toolbar_widget)
-        toolbar.setContentsMargins(0, 0, 0, 0)
-        toolbar.setSpacing(6)
         layout.addWidget(self.zoom_controls)
-        self.undo_button = self._canvas_tool_button("Undo", "WBCanvasUndoButton", self.undo_requested)
-        self.redo_button = self._canvas_tool_button("Redo", "WBCanvasRedoButton", self.redo_requested)
-        self.align_row_button = self._canvas_tool_button("Align Row", "WBCanvasAlignRowButton", self.align_row_requested)
-        self.align_column_button = self._canvas_tool_button("Align Column", "WBCanvasAlignColumnButton", self.align_column_requested)
-        self.sync_lines_button = self._canvas_tool_button("Sync Lines", "WBCanvasSyncLinesButton", self.sync_lines_requested)
-        self.recenter_labels_button = self._canvas_tool_button("Recenter", "WBCanvasRecenterLabelsButton", self.recenter_labels_requested)
-        for button in [
-            self.undo_button,
-            self.redo_button,
-            self.align_row_button,
-            self.align_column_button,
-            self.sync_lines_button,
-            self.recenter_labels_button,
-        ]:
-            toolbar.addWidget(button)
-        layout.addWidget(self.toolbar_widget, 0)
         layout.addWidget(self.view)
         self.panel: WesternBlotPanel | None = None
         self._group: WBItemGroup | None = None
@@ -764,34 +744,8 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         clear_graphics_scene_for_cleanup(self.scene)
         super().closeEvent(event)
 
-    def _canvas_tool_button(self, text: str, object_name: str, signal) -> QPushButton:
-        button = QPushButton(text)
-        button.setObjectName(object_name)
-        button.setToolTip(text)
-        button.clicked.connect(signal.emit)
-        return button
-
-    def take_toolbar_widget(self) -> QWidget:
-        layout = self.layout()
-        if layout is not None:
-            layout.removeWidget(self.toolbar_widget)
-        self.toolbar_widget.setParent(None)
-        return self.toolbar_widget
-
     def retranslate(self) -> None:
         self.zoom_controls.retranslate()
-        labels = [
-            (self.undo_button, "v9_undo"),
-            (self.redo_button, "redo"),
-            (self.align_row_button, "align_row"),
-            (self.align_column_button, "align_column"),
-            (self.sync_lines_button, "sync_lines"),
-            (self.recenter_labels_button, "recenter"),
-        ]
-        for button, key in labels:
-            text = tr(key)
-            button.setText(text)
-            button.setToolTip(text)
         for item in self.scene.items():
             key=getattr(item,'_wb_ui_i18n_key',None)
             if key:item.setPlainText(tr(key))
@@ -1080,12 +1034,19 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         layout = self.panel.data.get("wb_layout", {})
         crops = self._layout_band_sources()
         bands = layout.get("bands", [])
+        order=layout.get('display_order',[])
+        if len(crops)==len(bands) and sorted(order)==list(range(len(crops))):
+            crops=[crops[i] for i in order]
+            bands=[bands[i] for i in order]
+        if layout.get('show_kda') and layout.get('marker_label_side')=='none':
+            layout=dict(layout,marker_label_side='left')
         if not crops:
             self._render_editor()
             return
         self._group = WBItemGroup(self._record_group_position)
         self.scene.addItem(self._group)
-        font = QFont(str(layout.get("style", {}).get("font_family", "Arial")), int(layout.get("style", {}).get("tick_font_pt", 6)))
+        font = QFont(str(layout.get("style", {}).get("font_family", "Arial")))
+        font.setPointSizeF(float(layout.get("style", {}).get("tick_font_pt", 6)))
         protein_font = QFont(font)
         protein_font.setItalic(True)
         gap = float(layout.get("style", {}).get("strip_gap_px", layout.get("style", {}).get("band_gap_pt", 8)))
@@ -1097,16 +1058,22 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         lane_count = int(hierarchy.get("total_lanes") or len(lane_labels) or 0)
         if lane_count and len(lane_labels) != lane_count:
             lane_labels = lane_labels[:lane_count] + [str(index + 1) for index in range(len(lane_labels), lane_count)]
-        if not self.panel.data.get("annotations", {}).get("show_lane_labels", True):
+        if not layout.get("show_lanes",self.panel.data.get("annotations", {}).get("show_lane_labels", True)):
             lane_labels = []
         lane_positions = self._layout_lane_positions(band_width, lane_count, layout.get("group_gaps", []))
         content_width = self._layout_content_width(band_width, layout.get("group_gaps", []))
-        hierarchy_height = self._lane_hierarchy_height(hierarchy, bool(lane_labels and layout.get("lane_label_position", "top") == "top"))
-        padding_top = 28.0 + hierarchy_height
+        # The same SVG may be placed at the default 68 mm and given 7 pt publication labels.
+        from PyQt6.QtGui import QFontMetricsF
+        text_height=max(QFontMetricsF(font).height()+4,(content_width+140)*7*25.4/(68*72)*1.25)
+        condition_step=max(15.,text_height+4)
+        group_step=max(22.,text_height+14)
+        hierarchy_height=self._lane_hierarchy_height(hierarchy,bool(lane_labels and layout.get("lane_label_position","top")=="top"),condition_step,group_step)
+        lane_space=max(18.,font.pointSizeF()*1.8) if hierarchy.get('levels') and lane_labels and layout.get('show_lanes') else 0
+        padding_top = 28.0 + hierarchy_height + lane_space
         y = padding_top
         if hierarchy.get("levels"):
-            self._render_lane_hierarchy(self._group, hierarchy, padding_left, y, lane_positions, font)
-        elif lane_labels and layout.get("lane_label_position", "top") == "top":
+            self._render_lane_hierarchy(self._group, hierarchy, padding_left, y-lane_space, lane_positions, font, condition_step, group_step)
+        if lane_labels and (lane_space or (not hierarchy.get('levels') and layout.get("lane_label_position", "top") == "top")):
             for index, (label, x) in enumerate(zip(lane_labels, lane_positions, strict=False)):
                 text = self._editable_text(str(label), ("lane", index))
                 self._apply_text_style(text, "lane", index, font)
@@ -1133,7 +1100,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
             band = bands[index] if index < len(bands) else {}
             center_y = y + display_height / 2
             mw = str(band.get("mw_kda", "")).strip()
-            if mw and layout.get("marker_label_side", "left") != "none":
+            if mw and layout.get("show_kda",True) and layout.get("marker_label_side", "left") != "none":
                 marker = self._editable_text(mw, ("marker", index))
                 self._apply_text_style(marker, "marker", index, font)
                 if layout.get("marker_label_side", "left") == "right":
@@ -1617,12 +1584,12 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
             text.setPos(width + 10, height / 2 - text.boundingRect().height() / 2)
             group.addToGroup(text)
 
-    def _lane_hierarchy_height(self, hierarchy: dict, has_simple_lane_labels: bool) -> float:
+    def _lane_hierarchy_height(self, hierarchy: dict, has_simple_lane_labels: bool, condition_step=15., group_step=22.) -> float:
         if not hierarchy.get("levels"):
             return 18.0 if has_simple_lane_labels else 0.0
         group_levels = [level for level in hierarchy.get("levels", []) if level.get("type") != "condition_row"]
         condition_rows = [level for level in hierarchy.get("levels", []) if level.get("type") == "condition_row"]
-        return len(group_levels) * 22.0 + len(condition_rows) * 15.0 + 8.0
+        return len(group_levels)*group_step + len(condition_rows)*condition_step + 8.
 
     def _layout_content_width(self, band_width: int, group_gaps: list[dict]) -> float:
         return float(band_width) + sum(float(gap.get("gap_width_pt", 0.0)) for gap in group_gaps)
@@ -1651,13 +1618,14 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
         band_top: float,
         lane_positions: list[float],
         font: QFont,
+        condition_step=15., group_step=22.,
     ) -> None:
         levels = hierarchy.get("levels", [])
         group_levels = sorted([level for level in levels if level.get("type") != "condition_row"], key=lambda level: int(level.get("level", 0)))
         condition_rows = sorted([level for level in levels if level.get("type") == "condition_row"], key=lambda level: int(level.get("level", 0)))
         current_y = band_top - 12.0
         for row_index, row in enumerate(reversed(condition_rows)):
-            current_y -= 15.0
+            current_y -= condition_step
             row_label = self._editable_text(str(row.get("row_label", "")), ("condition_label", row_index))
             self._apply_text_style(row_label, "condition_label", row_index, font)
             self._position_text(row_label, "condition_label", row_index, band_left - row_label.boundingRect().width() - 18, current_y)
@@ -1668,7 +1636,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
                 self._position_text(text, "condition", value_index, band_left + lane_positions[value_index] - text.boundingRect().width() / 2, current_y)
                 self._add_layout_text(group, text)
         for level in reversed(group_levels):
-            current_y -= 22.0
+            current_y -= group_step
             level_index = int(level.get("level", 0))
             for group_index, group_def in enumerate(level.get("groups", [])):
                 start = max(1, int(group_def.get("lane_start", 1)))
@@ -1685,7 +1653,7 @@ class WBCanvas(SceneCanvasOwnerMixin, QWidget):
                 self._position_text(text, kind, payload_index, x_center - text.boundingRect().width() / 2, current_y)
                 self._add_layout_text(group, text)
                 if bool(group_def.get("show_bracket", True)):
-                    self._add_bracket(group, x_start, x_end, current_y + text.boundingRect().height() + 4.0, kind, payload_index)
+                    self._add_bracket(group, x_start, x_end, current_y + max(text.boundingRect().height()+4.,group_step-8.), kind, payload_index)
 
     def _add_bracket(self, group: WBItemGroup, x_start: float, x_end: float, y_bottom: float, kind: str, index: int) -> None:
         tick_len = 3.0

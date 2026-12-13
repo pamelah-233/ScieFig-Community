@@ -11,7 +11,6 @@ from PyQt6.QtWidgets import QApplication, QFrame
 from ui.widgets.wb_canvas import WBCanvas
 from ui.widgets.fluoro_canvas import FluorescenceCanvas
 from ui.widgets.preview_canvas import PreviewCanvas
-from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -32,7 +31,6 @@ def test_wb_zoom_uses_shared_workflow_row_not_domain_sidebar_and_returns_on_swit
     canvas = window.wb_canvas
     # The compact header intentionally hosts live zoom controls beside workflow steps.
     assert window.v9_shell.workflow_row.isAncestorOf(canvas.zoom_controls)
-    assert not window.wb_canvas_toolbar_panel.isAncestorOf(canvas.zoom_controls)
     window.set_module('viewer')
     assert canvas.isAncestorOf(canvas.zoom_controls)
     window._capture_clean_project_baseline()
@@ -46,13 +44,11 @@ def test_equal_content_has_equal_fit_in_wb_fluoro_and_preview(height):
     pix = QPixmap(640,420)
     pix.fill(QColor('#537f91'))
     wb = WBCanvas()
-    tools = wb.take_toolbar_widget()
     fluoro = FluorescenceCanvas()
-    qpcr = QPCRLayoutCanvas()
     preview = PreviewCanvas()
     ihc, brightfield = IHCPreviewCanvas(), BrightfieldPreviewCanvas()
     widths, heights = [], []
-    for canvas in (wb,fluoro,qpcr,preview,ihc,brightfield):
+    for canvas in (wb,fluoro,preview,ihc,brightfield):
         canvas.resize(800,height)
         if isinstance(canvas, PreviewCanvas):
             canvas.set_pixmap(pix)
@@ -77,9 +73,8 @@ def test_equal_content_has_equal_fit_in_wb_fluoro_and_preview(height):
             heights.append(420*canvas.view.transform().m22())
     assert max(widths)-min(widths) <= 3, widths
     assert max(heights)-min(heights) <= 3, heights
-    for canvas in (wb,fluoro,qpcr,preview,ihc,brightfield):
+    for canvas in (wb,fluoro,preview,ihc,brightfield):
         canvas.close()
-    tools.close()
 
 
 def test_scene_surround_is_not_export_background():
@@ -116,7 +111,7 @@ def test_content_frame_stays_fixed_after_item_move_without_refitting():
     canvas.close()
 
 
-@pytest.mark.parametrize('canvas_type', [WBCanvas, FluorescenceCanvas, QPCRLayoutCanvas])
+@pytest.mark.parametrize('canvas_type', [WBCanvas, FluorescenceCanvas])
 def test_object_move_resize_and_same_document_refresh_keep_paper_rect(canvas_type):
     canvas = canvas_type()
     canvas.resize(800,600)

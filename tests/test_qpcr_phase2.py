@@ -30,7 +30,6 @@ from core.style_preset_resolver import (
 )
 from ui.main_window import MainWindow
 from ui.widgets.editable_text_item import EditableMovableTextItem
-from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
 
 
 SAMPLE = Path(__file__).resolve().parents[1] / "sample_data" / "qpcr_phase2_sample.csv"
@@ -53,6 +52,19 @@ def test_qpcr_parser_scans_excel_sheets_for_header() -> None:
     assert parsed.sheet_name == "Results"
     assert parsed.header_row == 2
     assert parsed.dataframe.shape[0] == 36
+
+
+def test_qpcr_excel_ct_header_ignores_case_and_invisible_formatting(tmp_path) -> None:
+    for index, header in enumerate(("CT", "Ct", "ct", "C\u200bt", "\u200eCt\u2060")):
+        path = tmp_path / f"ct_{index}.xlsx"
+        pd.DataFrame([["Run metadata"], ["Sample Name", "Target Name", header], ["Control", "GAPDH", 20.5]]).to_excel(
+            path, engine="openpyxl", sheet_name="Results", index=False, header=False,
+        )
+
+        parsed = parse_qpcr_file(path)
+
+        assert parsed.header_row == 1
+        assert parsed.dataframe["ct"].tolist() == [20.5]
 
 
 def test_qpcr_parser_prefers_results_sheet_over_earlier_decoy_tables(tmp_path) -> None:
@@ -560,22 +572,15 @@ def test_qpcr_target_plots_send_to_composer_as_separate_assets(tmp_path, monkeyp
     window._refresh_qpcr_ui(panel)
 
     window.show_qpcr_layout()
-    window.qpcr_layout_workspace.add_text_button.click()
-    window.qpcr_layout_workspace.to_composer_button.click()
-
-    layout_assets = [
-        item
-        for item in window.project.panels
-        if item.panel_type == "external_image" and item.data.get("source_module") == "qpcr_layout"
-    ]
+    for index in range(window.results.list.count()):
+        window.results.list.setCurrentRow(index)
+        window.results.editor.save.click()
     assets = [
         item
         for item in window.project.panels
         if item.panel_type == "external_image" and item.data.get("source_module") == "qpcr_plot"
     ]
-    assert len(layout_assets) == 1
     assert len(assets) == len(panel.layout_plot_records())
-    assert layout_assets[0].data["image_path"] != assets[0].data["image_path"]
     assert assets[0].data["qpcr_target"] == "SPNS1"
     assert Path(str(assets[0].data["image_path"])).exists()
     assert assets[0].data["preferred_width_mm"] > 0
@@ -635,102 +640,14 @@ def test_qpcr_empty_preview_uses_white_placeholder_not_dark_blocks() -> None:
     window.set_module("qpcr")
 
     assert window.preview_canvas.placeholder.objectName() == "PaperPlaceholder"
-    assert "#ffffff" in window.preview_canvas.placeholder.styleSheet().lower()
+    assert "transparent" in window.preview_canvas.placeholder.styleSheet().lower()
 
     window.close()
     app.processEvents()
 
 
-def test_qpcr_layout_canvas_edits_plots_text_shapes_and_delete(tmp_path) -> None:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    app = QApplication.instance() or QApplication([])
-    panel = QPCRPanel(panel_id="Figure1A")
-    panel.import_qpcr_file(SAMPLE, reference_gene="GAPDH", control_group="siCtrl")
-    canvas = QPCRLayoutCanvas()
-    canvas.set_panel(panel)
-
-    plot_item = next(item for item in canvas.scene.items() if item.data(0) == "qpcr_layout_plot")
-    assert any(isinstance(child, QGraphicsPixmapItem) for child in plot_item.childItems())
-    plot_item.setSelected(True)
-    handles = list(plot_item.handles.values())
-    assert len(handles) == 8
-    plot_item.apply_geometry(40.0, 52.0, 420.0, 260.0)
-    canvas.persist_layout_edits()
-
-    plot = panel.data["qpcr_layout"]["plots"][0]
-    assert plot["x"] == 40.0
-    assert plot["y"] == 52.0
-    assert plot["width_px"] == 420
-    assert plot["height_px"] == 260
-
-    text = canvas.add_text("qPCR note")
-    shape = canvas.add_shape("ellipse", stroke_color="#C0392B", fill_color="#22D7E6")
-    canvas.persist_layout_edits()
-    assert panel.data["qpcr_layout"]["texts"][0]["text"] == "qPCR note"
-    assert panel.data["qpcr_layout"]["shapes"][0]["shape_type"] == "ellipse"
-
-    canvas.scene.clearSelection()
-    for item in canvas.scene.items():
-        if item.data(1) in {text.data(1), shape.data(1)}:
-            item.setSelected(True)
-    canvas.delete_selected()
-    assert panel.data["qpcr_layout"].get("texts", []) == []
-    assert panel.data["qpcr_layout"].get("shapes", []) == []
-    canvas.close()
-    canvas.deleteLater()
-    app.processEvents()
-    from PyQt6.QtCore import QCoreApplication, QEvent
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
-def test_qpcr_layout_plot_text_is_directly_movable_without_dialog(tmp_path) -> None:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    app = QApplication.instance() or QApplication([])
-    panel = QPCRPanel(panel_id="Figure1A")
-    panel.import_qpcr_file(SAMPLE, reference_gene="GAPDH", control_group="siCtrl")
-    canvas = QPCRLayoutCanvas()
-    canvas.set_panel(panel)
-
-    plot_item = next(item for item in canvas.scene.items() if item.data(0) == "qpcr_layout_plot")
-    text_item = plot_item._svg_text_items[0]
-    plot_visual_item = next(child for child in plot_item.childItems() if isinstance(child, QGraphicsPixmapItem))
-    start_scene = text_item.scenePos()
-    plot_start = plot_item.pos()
-
-    assert text_item.parentItem() is plot_visual_item
-    assert b"<text" not in plot_item._display_svg_bytes
-
-    plot_item.setPos(plot_start + QPointF(22.0, 14.0))
-
-    assert text_item.scenePos() == start_scene + QPointF(22.0, 14.0)
-
-    moved_index = int(text_item.data(1))
-    text_item.setPos(text_item.pos().x() + 14.0, text_item.pos().y() + 8.0)
-    canvas.persist_layout_edits()
-
-    override = panel.data["qpcr_layout"]["plots"][0]["svg_text_overrides"][str(moved_index)]
-    assert isinstance(override, dict)
-    assert override["x"] > 0
-    assert override["y"] > 0
-
-    assert plot_item.apply_svg_text_override(moved_index, "Edited target")
-    canvas.persist_layout_edits()
-
-    override = panel.data["qpcr_layout"]["plots"][0]["svg_text_overrides"][str(moved_index)]
-    assert isinstance(override, dict)
-    assert override["text"] == "Edited target"
-    assert override["x"] > 0
-    assert override["y"] > 0
-
-    exported = canvas.export_figure(tmp_path / "qpcr_layout_text.svg", dpi=300)
-    svg_text = exported.read_text(encoding="utf-8")
-
-    assert svg_text.count("Edited target") == 1
-    canvas.close()
-    canvas.deleteLater()
-    app.processEvents()
-    from PyQt6.QtCore import QCoreApplication, QEvent
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_qpcr_analyze_step_exposes_group_table_and_hides_layout_shortcuts() -> None:
@@ -816,7 +733,7 @@ def test_qpcr_analyze_and_export_steps_keep_preview_canvas_visible() -> None:
     assert window.canvas_stack.currentWidget() is window.qpcr_preview_workspace
     assert window.data_panel.qpcr_context_panel.isVisibleTo(window.qpcr_workflow_panel)
     assert window.data_panel.reference_combo.isVisibleTo(window.qpcr_workflow_panel)
-    assert window.qpcr_layout_workspace.tools_panel.isHidden()
+    assert not window.results.active()
 
     window.data_panel.qpcr_step_buttons[3].click()
     app.processEvents()
@@ -824,15 +741,13 @@ def test_qpcr_analyze_and_export_steps_keep_preview_canvas_visible() -> None:
     assert window.canvas_stack.currentWidget() is window.qpcr_preview_workspace
     assert window.data_panel.qpcr_context_panel.isVisibleTo(window.qpcr_workflow_panel)
     assert window.data_panel.qpcr_to_composer_button.isVisibleTo(window.data_panel.qpcr_context_panel)
-    assert window.qpcr_layout_workspace.tools_panel.isHidden()
+    assert not window.results.active()
 
     window.data_panel.qpcr_step_buttons[2].click()
     app.processEvents()
 
-    assert window.canvas_stack.currentWidget() is window.qpcr_layout_workspace
-    assert window.qpcr_canvas_tools_group.isVisibleTo(window.qpcr_workflow_panel)
-    assert window.qpcr_layout_workspace.tools_panel.isVisibleTo(window.qpcr_workflow_panel)
-    assert window.qpcr_workflow_group.isHidden() is True
+    assert window.results.active()
+    assert window.results.list.isVisibleTo(window.results)
 
     window.close()
     app.processEvents()
@@ -864,44 +779,6 @@ def test_qpcr_manual_group_assignments_drive_reanalysis() -> None:
     app.processEvents()
 
 
-def test_qpcr_layout_workspace_exposes_wb_style_editing_controls_and_persists_styles(tmp_path) -> None:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    app = QApplication.instance() or QApplication([])
-    panel = QPCRPanel(panel_id="Figure1A")
-    panel.import_qpcr_file(SAMPLE, reference_gene="GAPDH", control_group="siCtrl")
-    window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
-    window.set_module("qpcr")
-    window.qpcr_layout_workspace.set_panel(panel)
-    canvas = window.qpcr_layout_workspace.canvas
-
-    plot_item = next(item for item in canvas.scene.items() if item.data(0) == "qpcr_layout_plot")
-    plot_item.setSelected(True)
-    window.qpcr_layout_workspace.plot_height_spin.setValue(340)
-    window.qpcr_layout_workspace.bar_edge_combo.setCurrentText("#1F4E79")
-    window.qpcr_layout_workspace.point_color_combo.setCurrentText("#C0392B")
-    window.qpcr_layout_workspace.apply_plot_style()
-
-    plot = panel.data["qpcr_layout"]["plots"][0]
-    assert plot["height_px"] == 340
-    assert plot["style"]["bar_edge_color"] == "#1F4E79"
-    assert plot["style"]["point_color"] == "#C0392B"
-
-    text = canvas.add_text("styled label")
-    canvas.scene.clearSelection()
-    text.setSelected(True)
-    window.qpcr_layout_workspace.text_size_spin.setValue(12.0)
-    window.qpcr_layout_workspace.text_bold_button.setChecked(True)
-    window.qpcr_layout_workspace.text_rotation_spin.setValue(15.0)
-    window.qpcr_layout_workspace.apply_text_style()
-
-    saved_text = panel.data["qpcr_layout"]["texts"][0]
-    assert saved_text["font_size"] == 12.0
-    assert saved_text["bold"] is True
-    assert saved_text["rotation"] == 15.0
-
-    assert window.qpcr_layout_workspace.to_composer_button.text() == tr('add_qpcr_plots')
-    window.close()
-    app.processEvents()
 
 
 def test_main_window_qpcr_layout_mode_exports_scene(tmp_path) -> None:
@@ -915,23 +792,13 @@ def test_main_window_qpcr_layout_mode_exports_scene(tmp_path) -> None:
 
     assert window.data_panel.qpcr_layout_button.text() == tr('layout')
     window.data_panel.qpcr_layout_button.click()
-    assert window.canvas_stack.currentWidget() is window.qpcr_layout_workspace
+    assert window.results.active()
     assert window.data_panel.isHidden() is True
     assert window.qpcr_workflow_panel.isHidden() is False
     assert window.data_panel.qpcr_step_buttons[0].isVisibleTo(window.v9_shell.workflow_row)
-    assert window.qpcr_layout_workspace.layout().count() == 1
-    assert window.qpcr_layout_workspace.layout().itemAt(0).widget() is window.qpcr_layout_canvas
-    assert window.qpcr_canvas_tools_group.isHidden() is False
-    assert window.qpcr_layout_workspace.tools_content.isVisibleTo(window.qpcr_workflow_panel)
-    assert not window.qpcr_layout_workspace.tools_content.findChildren(QScrollArea)
-    assert window.qpcr_workflow_group.isHidden() is True
-    assert any(item.data(0) == "qpcr_layout_plot" for item in window.qpcr_layout_canvas.scene.items())
-
-    assert window.qpcr_layout_workspace.add_text_button.text() == tr('add_text')
-    window.qpcr_layout_workspace.add_text_button.click()
-    window.qpcr_layout_workspace.add_shape_button.click()
+    assert window.results.list.count() and window.results.editor.render()
     output = tmp_path / "qpcr_layout.png"
-    window.qpcr_layout_canvas.export_figure(output, dpi=300)
+    assert window.results.export_to(output) == output
     with Image.open(output) as image:
         assert image.convert("RGBA").getbbox() is not None
 
@@ -949,24 +816,18 @@ def test_qpcr_layout_workspace_returns_to_preview_without_crowding_main_panel() 
     assert window.qpcr_workflow_panel.isHidden() is False
     assert window.data_panel.qpcr_layout_button.isHidden() is True
     assert window.data_panel.qpcr_step_buttons[2].isHidden() is False
-    assert window.data_panel.qpcr_add_text_button.isHidden() is True
-    assert window.data_panel.qpcr_same_size_button.isHidden() is True
 
     window.data_panel.qpcr_step_buttons[2].click()
-    assert window.canvas_stack.currentWidget() is window.qpcr_layout_workspace
+    assert window.results.active()
     assert window.data_panel.isHidden() is True
     assert window.data_panel.qpcr_step_buttons[0].isVisibleTo(window.v9_shell.workflow_row)
     assert window.data_panel.preview_table.isHidden() is True
-    assert window.qpcr_canvas_tools_group.isHidden() is False
-    assert window.qpcr_layout_workspace.tools_panel.isHidden() is False
-    assert window.qpcr_workflow_group.isHidden() is True
 
-    window.qpcr_layout_workspace.preview_button.click()
+    window.data_panel.qpcr_step_buttons[1].click()
     assert window.canvas_stack.currentWidget() is window.qpcr_preview_workspace
     assert window.data_panel.isHidden() is True
     assert window.qpcr_workflow_panel.isHidden() is False
-    assert window.qpcr_workflow_group.isHidden() is False
     assert window.data_panel.preview_table.isHidden() is False
-    assert window.qpcr_layout_workspace.tools_panel.isHidden() is True
+    assert not window.results.active()
     window.close()
     app.processEvents()

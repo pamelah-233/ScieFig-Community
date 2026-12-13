@@ -137,11 +137,11 @@ def test_qpcr_title_preserves_lowercase_q_and_layout_hint_translates_in_place(em
         title = w.v9_shell.right_panel_title
         assert title.text().startswith('qPCR')
         assert title.font().capitalization() == QFont.Capitalization.MixedCase
-        w.qpcr_layout_workspace.canvas.refresh()
-        hints = [item for item in w.qpcr_layout_workspace.canvas.scene.items() if hasattr(item, 'toPlainText')]
-        assert any(item.toPlainText() == i18n.tr('canvas_qpcr_layout_empty') for item in hints)
-        w.switch_language('en' if language == 'zh' else 'zh')
-        assert any(item.toPlainText() == i18n.tr('canvas_qpcr_layout_empty') for item in hints)
+        w.show_qpcr_layout()
+        assert w.results.active() and w.results.empty.text()
+        original=w.results.empty.text()
+        w.switch_language('en' if language=='zh' else 'zh')
+        assert w.results.empty.text()!=original
 
 
 @pytest.mark.parametrize('language', ['zh', 'en'])

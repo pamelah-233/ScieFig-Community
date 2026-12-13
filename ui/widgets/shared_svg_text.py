@@ -37,14 +37,17 @@ class SvgEditableTextItem(SharedTextItem):
         self.layout_object=LayoutObject.from_dict(payload)
         self._ascent=QFontMetricsF(self.document().defaultFont()).ascent()
         self._anchor={'start':0,'middle':.5,'end':1}.get(style.get('anchor','start'),0)
+        self._source_matrix=binding.wb_matrices.get(entry.index,QTransform())
+        origin=self._source_matrix.map(QPointF(entry.x,entry.y))
         transform=QTransform();transform.scale(binding.sx,binding.sy)
+        transform.scale(self._source_matrix.m11(),self._source_matrix.m22())
         transform.translate(width*self._anchor,self._ascent)
         transform.rotate(entry.rotation_deg)
         transform.translate(-width*self._anchor,-self._ascent)
         self.setTransform(transform)
         self.setRotation(0)
-        self.set_position_without_callback((entry.x-binding.vb.x()-width*self._anchor)*binding.sx,
-            (entry.y-binding.vb.y()-self._ascent)*binding.sy)
+        self.set_position_without_callback((origin.x()-binding.vb.x()-width*self._anchor*self._source_matrix.m11())*binding.sx,
+            (origin.y()-binding.vb.y()-self._ascent*self._source_matrix.m22())*binding.sy)
         self._text_changed_callback=self._commit_text
         self._style_changed_callback=self._commit_style
         self._geometry_changed_callback=self._commit_position
@@ -80,9 +83,11 @@ class SvgEditableTextItem(SharedTextItem):
         self.binding.change(self.entry.index,{'style':style,'text_payload':self._svg_text_payload()})
 
     def _commit_position(self,*args):
-        x=self.pos().x()/self.binding.sx+self.binding.vb.x()+self.textWidth()*self._anchor
-        y=self.pos().y()/self.binding.sy+self.binding.vb.y()+self._ascent
-        self.binding.change(self.entry.index,{'x':x,'y':y})
+        x=self.pos().x()/self.binding.sx+self.binding.vb.x()+self.textWidth()*self._anchor*self._source_matrix.m11()
+        y=self.pos().y()/self.binding.sy+self.binding.vb.y()+self._ascent*self._source_matrix.m22()
+        # The print scale pivots around the baseline; only invert its parent group.
+        point=self.binding.wb_parents.get(self.entry.index,QTransform()).inverted()[0].map(QPointF(x,y))
+        self.binding.change(self.entry.index,{'x':point.x(),'y':point.y()})
 
 
 class SvgTextBinding:
@@ -109,6 +114,26 @@ class SvgTextBinding:
         self.sx=size.width()/max(1,self.vb.width());self.sy=size.height()/max(1,self.vb.height())
         from PyQt6.QtGui import QImage
         self.logical_dpi=float(QImage(1,1,QImage.Format.Format_RGB32).logicalDpiY())
+        self.wb_matrices={}
+        self.wb_parents={}
+        panel=getattr(self.owner,'panel',None)
+        if getattr(panel,'data',{}).get('export_item_key')=='wb_layout':
+            from xml.etree import ElementTree
+            import re
+            def walk(node,parent):
+                matrix=parent
+                transform=node.get('transform','')
+                if transform.startswith('matrix(') and transform.endswith(')'):
+                    values=re.split('[, ]+',transform[7:-1].strip())
+                    if len(values)==6:
+                        local=QTransform(*map(float,values))
+                        matrix=local*parent
+                if node.tag.endswith('}text') and ''.join(node.itertext()).strip():
+                    key=int(node.get('data-sciefig-text-index',len(self.wb_matrices)))
+                    self.wb_matrices[key]=matrix
+                    self.wb_parents[key]=parent
+                for child in node:walk(child,matrix)
+            walk(ElementTree.fromstring(svg),QTransform())
         for entry in svg_text_entries(svg):
             if entry.x is None or entry.y is None:continue
             item=SvgEditableTextItem(self,entry)

@@ -37,7 +37,7 @@ def test_entering_qpcr_preview_does_not_render_hidden_layout(monkeypatch):
     app = QApplication.instance() or QApplication([])
     window = MainWindow(Path(__file__).resolve().parents[1] / 'resources')
     calls = []
-    monkeypatch.setattr(window.qpcr_layout_canvas, 'refresh', lambda: calls.append('layout'))
+    monkeypatch.setattr(window.results, 'enter', lambda *args: calls.append('layout'))
     try:
         window.set_module('viewer')
         window.set_module('qpcr')

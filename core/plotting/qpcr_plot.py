@@ -108,7 +108,9 @@ def build_qpcr_figure(
         x = np.asarray([drawn["positions"][group] for group in groups], dtype=float)
         font_size = float(style.get("font_size_pt", 7.0))
         labeled: list[tuple[int, int, str]] = []
-        for comparison in statistics.get("targets", {}).get(resolved_target, {}).get("comparisons", []):
+        from core.plotting.layout_result import displayed_comparisons
+        records=statistics.get("targets", {}).get(resolved_target, {}).get("comparisons", [])
+        for comparison in displayed_comparisons(records,style):
             first, second = comparison.get("group1"), comparison.get("group2")
             if first in groups and second in groups and first != second:
                 labeled.append((groups.index(first), groups.index(second), str(comparison.get("label", "n/a"))))
@@ -139,4 +141,6 @@ def build_qpcr_figure(
         ax.spines["left"].set_linewidth(axis_line_width)
         ax.spines["bottom"].set_linewidth(axis_line_width)
         apply_plot_axes_style(ax, style)
+        from core.plotting.layout_result import finish_axes
+        finish_axes(ax, style)
         return fig

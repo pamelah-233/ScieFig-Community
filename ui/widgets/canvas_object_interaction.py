@@ -39,6 +39,10 @@ class _SelectionOverlay(QWidget):
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        adapter = interaction.geometry_adapter
+        if adapter is not None and getattr(adapter, 'custom_selection_paint', False):
+            adapter.paint(painter)
+            return
         pen = QPen(QColor('#2F6BFF'), 1)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -58,6 +62,8 @@ class _SelectionOverlay(QWidget):
                 painter.drawLine(point.x(), 0, point.x(), self.height())
             else:
                 painter.drawLine(0, point.y(), self.width(), point.y())
+        if adapter is not None:
+            adapter.paint(painter)
 
 
 class CanvasObjectInteraction(QObject):
@@ -73,6 +79,7 @@ class CanvasObjectInteraction(QObject):
         self.force_marquee = False
         self.contains_only = False
         self.snap_enabled = False
+        self.geometry_adapter = None
         self.mode = None
         self.marquee = None
         self.guides = []
@@ -137,6 +144,9 @@ class CanvasObjectInteraction(QObject):
         self.dragged = False
         self.toggle_off = []
         self.gesture_started.emit()
+        if self.geometry_adapter is not None and not self.force_marquee and self.geometry_adapter.begin(self.start_view):
+            self.mode = 'adapter_resize'
+            return True
         exact = self.view.itemAt(self.start_view)
         if exact is not None and 'resize' in str(exact.data(0) or '') and not self.force_marquee:
             self.mode = 'native'
@@ -158,6 +168,8 @@ class CanvasObjectInteraction(QObject):
             hit = hits[(index+1) % len(hits)]
         additive = bool(event.modifiers() & (SHIFT | CONTROL))
         group_hit = len(self.selection_before) > 1 and self.bounds(self.selection_before).contains(self.start_scene)
+        if getattr(self.view,'page_marquee',False) and hit is None:
+            group_hit=False
         if not self.force_marquee and (hit is not None or group_hit and not additive):
             if hit is not None:
                 if isinstance(hit, SharedTextItem):
@@ -192,16 +204,23 @@ class CanvasObjectInteraction(QObject):
         return True
 
     def _move(self, modifiers):
-        if self.mode not in {'move', 'marquee'}:
+        if self.mode not in {'move', 'marquee', 'adapter_resize'}:
             return
         if not self.dragged and (self.last_view-self.start_view).manhattanLength() < 4:
             return
         self.dragged = True
         point = self.view.mapToScene(self.last_view)
+        if self.mode == 'adapter_resize':
+            self.geometry_adapter.resize_group(point, modifiers)
+            self.overlay.update()
+            return
         if self.mode == 'marquee':
             self.marquee = QRectF(self.start_scene, point).normalized()
             chosen = []
+            panel_only=getattr(self.view,'panel_box',False)
             for item in self.items():
+                if panel_only and item.data(0)!='panel_ref':
+                    continue
                 bounds = item.sceneBoundingRect()
                 intersects = self.marquee.contains(bounds) if self.contains_only else self.marquee.intersects(bounds)
                 if item in self.base_selection or intersects and not locked(item):chosen.append(item)
@@ -214,7 +233,9 @@ class CanvasObjectInteraction(QObject):
                 axis = 'x' if abs(delta.x()) >= abs(delta.y()) else 'y'
                 delta = QPointF(delta.x(), 0) if axis == 'x' else QPointF(0, delta.y())
             self.guides = []
-            if self.snap_enabled and not modifiers & ALT:
+            if self.geometry_adapter is not None:
+                delta = self.geometry_adapter.move_delta(delta, axis, modifiers)
+            elif self.snap_enabled and not modifiers & ALT:
                 delta = self._snap(delta, axis)
             self._position(delta)
         self.overlay.update()
@@ -254,6 +275,8 @@ class CanvasObjectInteraction(QObject):
         elif self.mode == 'move' and not self.dragged:
             for item in self.toggle_off:
                 if alive(item):item.setSelected(False)
+        if self.geometry_adapter is not None:
+            self.geometry_adapter.finish(self.mode, cancelled)
         self.mode = None
         self.starts = {}
         self.selection_before = []
@@ -325,6 +348,8 @@ class CanvasObjectInteraction(QObject):
             getattr(self.editing_tools,callback)()
             return True
         if command == 'all':
+            if self.geometry_adapter is not None and self.geometry_adapter.select_all():
+                return True
             for item in self.items():
                 item.setSelected(not locked(item))
             return True
@@ -340,6 +365,8 @@ class CanvasObjectInteraction(QObject):
                 self.gesture_started.emit()
                 x, y = deltas[event.key()]
                 step = 10 if event.modifiers() & SHIFT else 1
+                if self.geometry_adapter is not None:
+                    step = self.geometry_adapter.nudge_step(selected, event.modifiers(), step)
                 self._position(QPointF(x*step, y*step))
                 self.starts = {}
                 self.gesture_finished.emit(False)
@@ -382,6 +409,9 @@ class CanvasObjectInteraction(QObject):
             if hits and not hits[0].isSelected():
                 self.view.scene().clearSelection()
                 for item in self.editing_tools.group_members([hits[0]]):item.setSelected(True)
+            if hits and hasattr(hits[0],'show_panel_menu'):
+                hits[0].show_panel_menu(event.globalPos())
+                return True
             menu = self.editing_tools.context_menu()
             action = menu.exec(event.globalPos())
             if action is not None and action.data() == 'module_advanced':

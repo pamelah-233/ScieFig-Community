@@ -338,37 +338,6 @@ def test_scale_source_and_color_labels_follow_chinese_language(window,qt_applica
     assert workspace.scale_bar_line_color_combo.itemText(workspace.scale_bar_line_color_combo.findData('#FFFFFF'))=='白色'
 
 
-@pytest.mark.parametrize('module',['brightfield','ihc','fluoro'])
-def test_layout_shared_format_editor_is_primary_without_changing_selected_text(window,qt_application,tmp_path,module):
-    from PyQt6.QtCore import QRectF
-    from ui.widgets.workflow_presentation import WorkflowDisclosure
-    w=window;path=tmp_path/'source.png';Image.fromarray(np.full((80,120,3),120,np.uint8)).save(path)
-    panel=getattr(w,'_active_'+module+'_panel')();panel.import_image(path);w.set_module(module);workspace=getattr(w,module+'_workspace')
-    workspace.set_panel(panel)
-    if module=='fluoro':workspace.set_step(4)
-    else:getattr(w,'show_'+module+'_layout')()
-    w._sync_shared_layout_editor();controller=w.layout_edit_controller
-    assert controller.canvas is not None
-    controller.add('text',QRectF(20,20,100,40));w.show()
-    for _ in range(12):qt_application.processEvents()
-    controls=controller.controls
-    assert workspace.workflow_panel.isAncestorOf(controls)
-    for widget in (controls.font_family,controls.font_size,controls.text_color):
-        assert widget.isVisible()
-        viewport=controller._docked_scroll.viewport()
-        assert viewport.rect().contains(widget.mapTo(viewport,widget.rect().center()))
-        assert not any(s.isAncestorOf(widget) for s in workspace.workflow_panel.findChildren(WorkflowDisclosure))
-    before=deepcopy(panel.data);controller.sync_selection()
-    assert panel.data==before
-    controller.show();assert not controller.dialog.isVisible()
-    geometry_form=controller.geometry_panel.layout()
-    w.switch_language('zh')
-    assert geometry_form.labelForField(controller.geometry_fields['width']).text()=='宽度'
-    w.switch_language('en')
-    assert geometry_form.labelForField(controller.geometry_fields['width']).text()=='Width'
-    assert hasattr(controller.tools.bar,'inline_panel')
-    assert workspace.workflow_panel.isAncestorOf(controller.tools.bar.inline_panel)
-    assert not any(button.isVisible() for button in controller.tools.bar.buttons.values())
 
 
 @pytest.mark.parametrize('module,step',[('qpcr',2),('wb',5),('fluoro',4),('ihc',3),('brightfield',4)])

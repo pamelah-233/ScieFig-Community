@@ -169,17 +169,23 @@ def test_qpcr_layout_chart_switch_preserves_selection_and_data() -> None:
         before = copy.deepcopy(panel.data["processed_data"])
         window._active_qpcr_panel = lambda: panel
         window.active_module = "qpcr"
-        window.canvas_stack.setCurrentWidget(window.qpcr_layout_workspace)
-        window.qpcr_layout_canvas.set_panel(panel)
-        item = next(item for item in window.qpcr_layout_canvas.scene.items() if item.data(0) == "qpcr_layout_plot")
-        uid = item.data(1)
-        item.setSelected(True)
-        window._on_chart_kind_chosen("box_dot")
-        record = next(record for record in panel.layout_plot_records() if record["plot_uuid"] == uid)
-        assert record["chart_kind"] == "box_dot"
-        assert window.chart_kind_controls.current_kind() == "box_dot"
+        window.project.add_panel(panel)
+        window.results.enter(panel)
+        ws = window.results
+        first = ws.key
+        window._capture_clean_project_baseline()
+        ws.editor.change(ws.editor.state, "chart_kind", "box_dot")
+        assert window.is_project_dirty()
+        ws.list.setCurrentRow(1)
+        assert ws.editor.state['chart_kind'] == 'bar_dot'
+        ws.list.setCurrentRow(0)
+        assert ws.key == first and ws.editor.state['chart_kind'] == 'box_dot'
+        ws.editor._undo_btn.click()
+        assert ws.editor.state['chart_kind'] == 'bar_dot'
+        assert not window.is_project_dirty()
+        ws.editor._redo_btn.click()
+        assert ws.editor.state['chart_kind'] == 'box_dot'
         assert panel.data["processed_data"] == before
-        assert any(item.data(1) == uid for item in window.qpcr_layout_canvas.scene.selectedItems())
     finally:
         window.close()
         app.processEvents()
@@ -267,37 +273,17 @@ def test_module_layout_chart_switch_repaints_and_keeps_selection(module, tmp_pat
     panel = {"wb": _wb_panel, "fluoro": _fluoro_panel, "ihc": _ihc_panel, "brightfield": _bf_panel}[module]()
     window.active_module = module
     setattr(window, f"_active_{module}_panel", lambda: panel)
-    image = QImage(64, 48, QImage.Format.Format_RGB32)
-    image.fill(0xFF808080)
     try:
-        if module == "wb":
-            panel.data.pop("image_data", None)
-            canvas = window.wb_canvas
-            canvas.view.set_mode("move")
-            canvas.set_panel(panel)
-        elif module == "fluoro":
-            path = tmp_path / "signal.png"
-            image.save(str(path))
-            panel.data["fluorescence_images"] = []
-            panel.import_image(path)
-            panel.analysis["fluoro_layout_plots"] = panel.analysis["fluoro_layout_plots"][:1]
-            canvas = window.fluoro_workspace.canvas
-            canvas.set_panel(panel)
-            canvas.set_step(4)
-        else:
-            panel.source_qimage = lambda image_uid=None: image
-            workspace = getattr(window, f"{module}_workspace")
-            workspace.set_panel(panel)
-            workspace.current_step = 3 if module == "ihc" else 4
-            provider = window._ihc_layout_pixmap_provider(panel, None) if module == "ihc" else window._brightfield_layout_pixmap_provider(panel, None)
-            workspace.prepare_layout(measurement=None, pixmap_provider=provider)
-            canvas = workspace.layout_canvas
-        from PyQt6.QtWidgets import QGraphicsItem
-        item = next(item for item in canvas.scene.items() if item.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable and window.chart_kind_controller.inspect_layout(panel, layout_object_ref_from_item(item)).visible)
-        item.setSelected(True)
-        window._on_chart_kind_chosen("box_dot")
-        assert window.chart_kind_controls.current_kind() == "box_dot"
-        assert any(window.chart_kind_controller.inspect_layout(panel, layout_object_ref_from_item(item)).visible for item in canvas.scene.selectedItems())
+        window.project.add_panel(panel)
+        ws = window.results
+        ws.enter(panel)
+        key = next(k for k, (_, payload) in ws.results.items() if payload and payload.get('family') != 'object_distribution')
+        ws.list.setCurrentRow(list(ws.results).index(key))
+        ws.editor.change(ws.editor.state,'chart_kind','box_dot')
+        assert ws.editor.render() and ws.key == key
+        ws.enter(panel)
+        assert ws.editor.state['chart_kind'] == 'box_dot'
+        assert ws.export_to(tmp_path/'result.svg')
     finally:
         window.close()
         app.processEvents()

@@ -207,6 +207,7 @@ class ImageBrowserCanvas(PreviewCanvas):
         self.whole_slide.hide()
         self.set_color_preview(None)
         viewport.installEventFilter(self)
+        self.whole_slide.viewport.installEventFilter(self)
         self.set_navigation_state(False,False,visible=False)
         self.retranslate()
 
@@ -220,6 +221,12 @@ class ImageBrowserCanvas(PreviewCanvas):
         self.whole_slide.setVisible(active)
         self.scroll_area.setVisible(not active)
         self.zoom_controls.setVisible(not active)
+        viewport = self.whole_slide.viewport if active else self.scroll_area.viewport()
+        if viewport is not self._navigation_viewport:
+            self._navigation_viewport = viewport
+            self.previous_button.setParent(viewport)
+            self.next_button.setParent(viewport)
+            self._update_navigation_buttons()
 
     def set_color_preview(self, pixmap):
         self.color_tools.setEnabled(pixmap is not None)
@@ -235,32 +242,35 @@ class ImageBrowserCanvas(PreviewCanvas):
             self.image_label.color_view = mode
             self.image_label.update()
 
-    def set_navigation_state(self,previous,next_,*,visible=True):
-        self._navigation_visible=bool(visible)
-        self.previous_button.setEnabled(bool(previous));self.next_button.setEnabled(bool(next_))
-        drawing=self.image_label is not None and self.image_label.line_selection_enabled
-        for button in (self.previous_button,self.next_button):
+    def set_navigation_state(self, previous, next_, *, visible=True):
+        self._navigation_visible = bool(visible)
+        self.previous_button.setEnabled(bool(previous))
+        self.next_button.setEnabled(bool(next_))
+        self._update_navigation_buttons()
+
+    def _update_navigation_buttons(self):
+        drawing = self.image_label is not None and self.image_label.line_selection_enabled
+        for button in (self.previous_button, self.next_button):
             button.setVisible(self._navigation_visible and not drawing)
             button.raise_()
         self._position_navigation()
 
     def _position_navigation(self):
-        viewport=self.scroll_area.viewport()
-        y=max(0,(viewport.height()-self.previous_button.height())//2)
-        self.previous_button.move(10,y)
-        self.next_button.move(max(10,viewport.width()-self.next_button.width()-10),y)
+        viewport = self._navigation_viewport
+        y = max(0, (viewport.height() - self.previous_button.height()) // 2)
+        self.previous_button.move(10, y)
+        self.next_button.move(max(10, viewport.width() - self.next_button.width() - 10), y)
 
-    def eventFilter(self,watched,event):
-        if watched is self._navigation_viewport and event.type()==QEvent.Type.Resize:
+    def eventFilter(self, watched, event):
+        if watched is self._navigation_viewport and event.type() == QEvent.Type.Resize:
             self._position_navigation()
-        return super().eventFilter(watched,event)
+        return super().eventFilter(watched, event)
 
-    def set_line_selection_enabled(self,enabled):
+    def set_line_selection_enabled(self, enabled):
         super().set_line_selection_enabled(enabled)
         if self.image_label is not None:
             self.image_label.setCursor(Qt.CursorShape.CrossCursor if enabled else Qt.CursorShape.ArrowCursor)
-        for button in (self.previous_button,self.next_button):
-            button.setVisible(self._navigation_visible and not enabled)
+        self._update_navigation_buttons()
 
     def retranslate(self):
         super().retranslate()

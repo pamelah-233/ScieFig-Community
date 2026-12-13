@@ -625,32 +625,32 @@ def test_fluorescence_frequency_plot_to_composer_uses_high_dpi_record_render(tmp
     first_path = _write_measure_tiff(tmp_path / "composer_frequency_first.tif")
     second_path = _write_measure_tiff_with_values(tmp_path / "composer_frequency_second.tif", ch0_roi=140, ch0_second_roi=60, ch1_roi=280)
     window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
-    panel = window._active_fluoro_panel()
-    first = panel.import_image(first_path)
-    second = panel.import_image(second_path)
-    window.fluoro_workspace.set_panel(panel)
-    window.fluoro_workspace.set_step(2)
-    window.fluoro_workspace.measure_mode_buttons["ai_assisted"].click()
-    _select_fluoro_image(window.fluoro_workspace, str(first["uid"]))
-    window.fluoro_workspace.ai_run_button.click()
-    _wait_for_fluoro_analysis(app, window, "ai")
-    _select_fluoro_image(window.fluoro_workspace, str(second["uid"]))
-    window.fluoro_workspace.ai_run_button.click()
-    _wait_for_fluoro_analysis(app, window, "ai")
-
+    window.set_module("fluoro")
+    panel=window._active_fluoro_panel()
+    images=[panel.import_image(path) for path in (first_path,second_path)]
+    panel.analysis["fluorescence_ai_assisted_measurements"]=[
+        dict(image_uid=image["uid"],channel_index=0,channel_name="DAPI",object_area_distribution_px=values)
+        for image,values in zip(images,([4,8,12,16],[12,16,24,28]))]
+    window.fluoro_workspace.set_panel(panel,refresh=True)
     window.fluoro_workspace.set_step(3)
+    source=window.fluoro_workspace.fluoro_stats_source_combo
+    source.setCurrentIndex(source.findData("ai_assisted"))
+    from core.fluoro_statistics import collect_fluoro_distribution_rows
+    assert collect_fluoro_distribution_rows(panel,"ai_assisted")
     window.fluoro_workspace.fluoro_stats_chart_mode_combo.setCurrentIndex(
         window.fluoro_workspace.fluoro_stats_chart_mode_combo.findData("frequency_line")
     )
     window.fluoro_workspace.fluoro_stats_add_to_layout_button.click()
     app.processEvents()
-    window.send_fluorescence_layout_to_composer()
+    window.fluoro_workspace.set_step(4)
+    window.results.list.setCurrentRow(window.results.list.count()-1)
+    window.results.editor.save.click()
 
     plot_panels = [
         item for item in window.project.panels
         if getattr(item, "panel_type", "") == "external_image" and item.data.get("plot_type") == "frequency_line"
     ]
-    assert plot_panels
+    assert plot_panels, (window.results.key,[(p.data.get("plot_type"),p.data.get("result_key")) for p in window.project.panels])
     plot_asset = plot_panels[-1]
     assert plot_asset.data["source_format"] == "SVG"
     assert Path(str(plot_asset.data["image_path"])).suffix.lower() == ".svg"
@@ -1435,7 +1435,10 @@ def test_fluorescence_layout_to_composer_splits_base_layout_and_stats_plots(tmp_
     workspace.run_fluoro_stats_button.click()
     workspace.fluoro_stats_add_to_layout_button.click()
 
-    workspace.send_layout_to_composer_button.click()
+    workspace.set_step(4)
+    for i in range(window.results.list.count()):
+        window.results.list.setCurrentRow(i)
+        window.results.editor.save.click()
 
     base_assets = [
         panel
@@ -1454,49 +1457,6 @@ def test_fluorescence_layout_to_composer_splits_base_layout_and_stats_plots(tmp_
     _close_window(window, app)
 
 
-def test_fluoro_layout_plot_resize_handles_persist_to_composer_export(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("SCIEFIG_ASSET_DIR", str(tmp_path / "assets"))
-    app = QApplication.instance() or QApplication([])
-    image_path = _write_measure_tiff(tmp_path / "layout_resize_to_composer.tif")
-    window = MainWindow(resources_dir=Path(__file__).resolve().parents[1] / "resources")
-    window.set_module("fluoro")
-    window.import_fluorescence_images([str(image_path)])
-    _wait_for_fluoro_import(app, window)
-    workspace = window.fluoro_workspace
-
-    workspace.set_step(2)
-    workspace._add_drawn_roi("rectangle", {"x": 3, "y": 2, "w": 5, "h": 4, "source_channel_index": 0})
-    _wait_for_fluoro_analysis(app, window, "roi-intensity")
-    workspace._add_drawn_roi("rectangle", {"x": 3, "y": 2, "w": 5, "h": 4, "source_channel_index": 1})
-    _wait_for_fluoro_analysis(app, window, "roi-intensity")
-    workspace.set_step(3)
-    workspace.fluoro_stats_group_table.item(0, 1).setText("Control")
-    workspace.fluoro_stats_group_table.item(1, 1).setText("Treatment")
-    workspace.fluoro_stats_reference_group_combo.setCurrentText("Control")
-    workspace.run_fluoro_stats_button.click()
-    workspace.fluoro_stats_add_to_layout_button.click()
-
-    plot_item = next(item for item in workspace.canvas.scene.items() if item.data(0) == "fluoro_stats_plot")
-    plot_item.setSelected(True)
-    handles = [child for child in plot_item.childItems() if child.data(0) == "fluoro_resize_handle"]
-    assert len(handles) == 8
-    plot_item.apply_geometry(plot_item.pos().x(), plot_item.pos().y(), 520.0, 260.0)
-
-    workspace.send_layout_to_composer_button.click()
-
-    plot = window._active_fluoro_panel().analysis["fluoro_layout_plots"][0]
-    assert plot["width_px"] == 520
-    assert plot["height_px"] == 260
-    plot_assets = [
-        panel
-        for panel in window.project.panels
-        if panel.panel_type == "external_image" and panel.data.get("source_module") == "fluorescence_layout_plot"
-    ]
-    assert len(plot_assets) == 1
-    exported = QImage(str(plot_assets[0].data["image_path"]))
-    assert not exported.isNull()
-    assert 1.8 < exported.width() / exported.height() < 2.2
-    _close_window(window, app)
 
 
 def test_fluoro_layout_same_size_align_distribute_and_delete_selected_items(tmp_path) -> None:
@@ -1794,39 +1754,6 @@ def test_fluoro_scale_bar_apply_remove_support_undo_redo(tmp_path) -> None:
     app.processEvents()
 
 
-def test_fluoro_scale_bar_delete_key_supports_undo_redo(tmp_path) -> None:
-    from PyQt6.QtWidgets import QMainWindow
-    from ui.controllers.layout_edit_controller import LayoutEditController
-    app = QApplication.instance() or QApplication([])
-    image_path = _write_measure_tiff(tmp_path / "layout_scale_bar_delete_undo_redo.tif")
-    panel = FluorescencePanel(panel_id="Figure1C", panel_uuid="panel-fluoro-scale-key-delete")
-    image = panel.import_image(image_path)
-    image["metadata"]["pixel_size_um"] = None
-    workspace = FluorescenceWorkspace()
-    workspace.set_panel(panel)
-    workspace.set_step(4)
-    workspace.scale_bar_apply_current_button.click()
-    host=QMainWindow();controller=LayoutEditController(host)
-    controller.set_target('fluoro',panel,workspace.canvas)
-
-    line = _fluoro_scale_bar_items(workspace, "line")[0]
-    line.setSelected(True)
-    delete_event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier)
-    app.sendEvent(workspace.canvas.view,delete_event)
-
-    assert delete_event.isAccepted()
-    assert not any(item.get("enabled") for item in image.get("layout_scale_bars", []))
-    assert not _fluoro_scale_bar_items(workspace, "line")
-
-    controller.undo()
-    assert any(item.get("enabled") for item in image.get("layout_scale_bars", []))
-    assert _fluoro_scale_bar_items(workspace, "line")
-
-    controller.redo()
-    assert not any(item.get("enabled") for item in image.get("layout_scale_bars", []))
-    assert not _fluoro_scale_bar_items(workspace, "line")
-    controller.set_target();host.close()
-    app.processEvents()
 
 
 def test_fluoro_layout_item_move_still_supports_undo_redo(tmp_path) -> None:
@@ -1889,11 +1816,8 @@ def test_fluorescence_layout_can_be_sent_to_composer_as_external_asset(tmp_path,
     window.import_fluorescence_images([str(image_path)])
     _wait_for_fluoro_import(app, window)
     window.fluoro_workspace.set_step(4)
-    window.fluoro_workspace.layout_mode_combo.setCurrentText("merge_split")
-    window.fluoro_workspace.layout_add_text_edit.setText("Merged")
-    window.fluoro_workspace._add_layout_text()
-
-    window.fluoro_workspace.send_layout_to_composer_button.click()
+    window.results.list.setCurrentRow(0)
+    window.results.editor.save.click()
 
     assets = [
         panel
@@ -1903,11 +1827,11 @@ def test_fluorescence_layout_can_be_sent_to_composer_as_external_asset(tmp_path,
     assert len(assets) == 1
     asset_path = Path(str(assets[0].data["image_path"]))
     assert asset_path.exists()
-    assert asset_path.parent == tmp_path / "assets" / "fluorescence_layouts"
+    assert asset_path.parent == tmp_path / "assets" / "layout_results"
     window.set_module("composer")
     shelf=window.composer_workspace.assets
     labels = [shelf.item(index).text() for index in range(shelf.count())]
-    assert any("fluorescence_layout" in label for label in labels)
+    assert assets[0].data["composer_name"] in labels
     _close_window(window, app)
 
 

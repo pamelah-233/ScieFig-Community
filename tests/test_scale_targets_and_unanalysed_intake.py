@@ -149,7 +149,9 @@ def test_unanalysed_image_can_enter_composer(module, tmp_path, monkeypatch):
     panel.import_image(path)
     source = panel.active_image()
     calibration = panel.update_measurement_scale_bar(source['uid'], length_um=10, um_per_px=1, calibration_source='manual')
-    created = getattr(window, f'send_{module}_layout_to_composer')()
+    window.set_module(module)
+    getattr(window, f'show_{module}_layout')()
+    created = window.results.send()
     assert created, messages
     assert not source.get('measurements')
     assert source['measurement_scale_bar'] == calibration

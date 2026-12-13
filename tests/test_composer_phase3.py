@@ -320,9 +320,9 @@ def test_composer_asset_shelf_lists_panels_and_drop_places_panel(tmp_path) -> No
 
     assert window.project.get_composer_layout().cells[0].panel_uuid == panel_uuid
     window.switch_language("zh")
-    assert window.composer_workspace.import_button.text() == "导入图片"
+    assert window.composer_workspace.import_button.text() == "+ 导入"
     window.switch_language("en")
-    assert window.composer_workspace.import_button.text() == "Import images"
+    assert window.composer_workspace.import_button.text() == "+ Import"
     window.close()
     app.processEvents()
 
@@ -343,7 +343,7 @@ def test_composer_remove_asset_uses_shelf_selection(tmp_path) -> None:
     window.refresh_composer_panel_list()
 
     labels = [window.composer_workspace.assets.item(index).text() for index in range(window.composer_workspace.assets.count())]
-    assert "remove_me.png" in labels
+    assert image_path.stem in labels
     assert all("FigureRemove" not in label for label in labels)
 
     for index in range(window.composer_workspace.assets.count()):
@@ -446,7 +446,7 @@ def test_composer_imports_external_files_to_asset_shelf(tmp_path) -> None:
 
     labels = [window.composer_workspace.assets.item(index).text() for index in range(window.composer_workspace.assets.count())]
     assert window.composer_workspace.assets.count() == existing_count + 1
-    assert "dragged_to_shelf.png" in labels
+    assert image_path.stem in labels
     assert any(panel.data.get("raw_source") == "dragged_to_shelf.png" for panel in window.project.panels)
     window.close()
     app.processEvents()
@@ -468,7 +468,7 @@ def test_composer_imports_external_tiff_to_asset_shelf(tmp_path) -> None:
 
     labels = [window.composer_workspace.assets.item(index).text() for index in range(window.composer_workspace.assets.count())]
     assert window.composer_workspace.assets.count() == existing_count + 1
-    assert "external_rgba.tiff" in labels
+    assert tiff_path.stem in labels
     assert any(panel.data.get("raw_source") == "external_rgba.tiff" for panel in window.project.panels)
     window.close()
     app.processEvents()
@@ -583,7 +583,7 @@ def test_composer_asset_shelf_accepts_external_file_drop_event(tmp_path) -> None
     labels = [window.composer_workspace.assets.item(index).text() for index in range(window.composer_workspace.assets.count())]
     assert drag_enter.isAccepted()
     assert window.composer_workspace.assets.count() == existing_count + 1
-    assert "event_drop.png" in labels
+    assert image_path.stem in labels
     window.close()
     app.processEvents()
 
@@ -978,7 +978,9 @@ def test_composer_export_uses_physical_size_dpi_and_source_package(tmp_path) -> 
     assert (source_dir / "figure_audit.log").exists()
     assert (source_dir / "external_source_files" / "green.png").exists()
     assert (source_dir / "external_source_files" / "red.png").exists()
-    assert any("hidden object" in item["message"] for item in figure.export_settings["last_preflight"]["messages"])
+    from core.utils.i18n import get_language
+    expected = "1 hidden object(s) will not be exported." if get_language() == "en" else "已隐藏的 1 个对象不会导出。"
+    assert any(item["message"] == expected for item in figure.export_settings["last_preflight"]["messages"])
 
     tiff_path = tmp_path / "figure.tiff"
     window.composer_canvas.export_figure(tiff_path, dpi=300)

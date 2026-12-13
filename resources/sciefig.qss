@@ -435,24 +435,22 @@ QScrollBar::sub-page {
 }
 
 QListWidget#ComposerAssetShelf {
-    background: #2c2620;
-    color: #f0eae2;
-    border: 1px solid #38302a;
-    border-radius: 6px;
-    padding: 8px;
-    font-size: 10px;
+    background: #1c1814;
+    color: #f3ede6;
+    border: none;
+    padding: 3px 5px;
+    outline: 0;
 }
 
 QListWidget#ComposerAssetShelf::item {
-    padding: 6px;
-    border-radius: 6px;
-    min-width: 124px;
-    min-height: 92px;
+    background: transparent;
+    border: none;
+    padding: 0px;
 }
 
 QListWidget#ComposerAssetShelf::item:selected {
-    background: #342d25;
-    color: #d97757;
+    background: transparent;
+    color: #f3ede6;
 }
 
 QComboBox:focus,
@@ -745,25 +743,656 @@ QLabel#StyleLabTableCell {
     font-size: 10px;
 }
 
-QWidget#ComposerToolRail {
-    background: #221d17;
-    border: 1px solid #38302a;
-    border-radius: 4px;
+/* ==================== Composer 1.2.8 Demo-Parity Refined UI ==================== */
+QFrame#ComposerCommandBar {
+    background: #1d1a17;
+    border-bottom: 1px solid #38302a;
 }
-QWidget#ComposerToolRail QToolButton {
+QFrame#ComposerSegmentedBar {
+    background: #161310;
+    border: 1px solid #433931;
+    border-radius: 7px;
+}
+QPushButton#ComposerSegButton {
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 5px;
+    color: #b6ab9f;
+    min-width: 0px;
+    padding: 1px 6px;
+    font-size: 11px;
+}
+QPushButton#ComposerSegButton:hover {
+    color: #f0cab3;
+}
+QPushButton#ComposerSegButton:checked {
+    background: rgba(217, 119, 87, 0.28);
+    border: 1px solid rgba(217, 119, 87, 0.72);
+    color: #ffe0cc;
+    font-weight: 600;
+}
+QPushButton#ComposerToolbarButton,
+QPushButton#ComposerTogglePill,
+QPushButton#ComposerArrangeButton {
+    background: #2f2924;
+    border: 1px solid #453a31;
+    border-radius: 6px;
+    color: #f0eae2;
+    min-width: 0px;
+    padding: 2px 8px;
+    font-size: 11px;
+}
+QPushButton#ComposerAlignIconButton {
+    background: #2f2924;
+    border: 1px solid #453a31;
+    border-radius: 6px;
+    color: #f0eae2;
+    min-width: 26px;
+    min-height: 24px;
+    padding: 0px;
+}
+QPushButton#ComposerMiniButton {
+    background: #2f2924;
+    border: 1px solid #594639;
+    border-radius: 5px;
+    color: #f0cab3;
+    min-width: 42px;
+    min-height: 22px;
+    padding: 0px 6px;
+    font-size: 11px;
+}
+QPushButton#ComposerMiniButton:hover {
+    border-color: #d97757;
+    background: #3d2e25;
+    color: #ffe2cf;
+}
+QPushButton#ComposerToolbarButton:hover,
+QPushButton#ComposerTogglePill:hover,
+QPushButton#ComposerArrangeButton:hover,
+QPushButton#ComposerAlignIconButton:hover {
+    border-color: #d97757;
+    color: #f0cab3;
+    background: #382f28;
+}
+QPushButton#ComposerToolbarButton:disabled,
+QPushButton#ComposerArrangeButton:disabled,
+QPushButton#ComposerAlignIconButton:disabled {
+    background: #25201c;
+    border-color: #362e27;
+    color: #6f6459;
+}
+QPushButton#ComposerTogglePill:checked,
+QPushButton#ComposerArrangeButton:checked,
+QPushButton#ComposerToolbarButton:checked {
+    background: rgba(217, 119, 87, 0.24);
+    border: 1px solid #d97757;
+    color: #ffe0cc;
+    font-weight: 600;
+}
+QPushButton#ComposerToolbarButton[composerMagic="true"],
+QPushButton#ComposerArrangeButton[composerMagic="true"],
+QPushButton[composerMagic="true"] {
+    background: rgba(217, 119, 87, 0.16);
+    border: 1px solid #8a5640;
+    color: #f0cab3;
+    font-weight: 600;
+}
+QPushButton#ComposerToolbarButton[composerMagic="true"]:hover,
+QPushButton#ComposerArrangeButton[composerMagic="true"]:hover,
+QPushButton[composerMagic="true"]:hover {
+    background: rgba(217, 119, 87, 0.28);
+    border-color: #d97757;
+    color: #ffe0cc;
+}
+QPushButton#ComposerToolbarButton[composerMagic="true"]:disabled,
+QPushButton#ComposerArrangeButton[composerMagic="true"]:disabled,
+QPushButton[composerMagic="true"]:disabled {
+    background: #25201c;
+    border-color: #362e27;
+    color: #6f6459;
+}
+QPushButton#ComposerToolbarButton[composerPrimary="true"],
+QPushButton#ComposerArrangeButton[composerPrimary="true"],
+QPushButton[composerPrimary="true"] {
+    background: #c58d6c;
+    border: 1px solid #c58d6c;
+    color: #201a16;
+    font-weight: 600;
+}
+QPushButton#ComposerToolbarButton[composerPrimary="true"]:hover,
+QPushButton#ComposerArrangeButton[composerPrimary="true"]:hover,
+QPushButton[composerPrimary="true"]:hover {
+    background: #d39a79;
+    border-color: #d39a79;
+    color: #201a16;
+}
+QPushButton#ComposerToolbarButton[composerPrimary="true"]:pressed,
+QPushButton#ComposerArrangeButton[composerPrimary="true"]:pressed,
+QPushButton[composerPrimary="true"]:pressed {
+    background: #b98162;
+    border-color: #b98162;
+}
+QPushButton#ComposerToolbarButton[composerPrimary="true"]:disabled,
+QPushButton#ComposerArrangeButton[composerPrimary="true"]:disabled,
+QPushButton[composerPrimary="true"]:disabled {
+    background: #332c27;
+    border-color: #443b34;
+    color: #827a71;
+}
+
+QFrame#ComposerToolRail {
+    background: #1f1b17;
+    border: 1px solid #3a3129;
+    border-radius: 7px;
+}
+QFrame#ComposerRailSep {
+    background: #383029;
+    margin: 2px 4px;
+}
+QFrame#ComposerToolRail QToolButton {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
     padding: 0;
 }
-QWidget#ComposerToolRail QToolButton:hover {
-    background: #342c23;
-    border-color: #625143;
+QFrame#ComposerToolRail QToolButton:hover {
+    background: #322a23;
+    border-color: #6a5545;
 }
-QWidget#ComposerToolRail QToolButton:checked {
-    background: #483026;
+QFrame#ComposerToolRail QToolButton:checked {
+    background: rgba(217, 119, 87, 0.24);
     border-color: #d97757;
 }
 QToolButton#ComposerDistributeButton:disabled {
     color: #897d70;
+}
+
+/* Asset Dock & Pop-Out Window */
+QFrame#ComposerAssetDock {
+    background: #1c1814;
+    border: 1px solid #3c332b;
+    border-radius: 7px;
+}
+QFrame#ComposerAssetHeader {
+    background: #25201b;
+    border-bottom: 1px solid #3d342c;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+}
+QLabel#ComposerDockTitle {
+    color: #f0cab3;
+    font-weight: 600;
+    font-size: 12px;
+}
+QLabel#ComposerDockHint {
+    color: #9e9185;
+    font-size: 11px;
+}
+QDialog#ComposerAssetPopupDialog {
+    background: #1e1a16;
+}
+
+/* Floating Context Magic Bars */
+QFrame#ComposerPanelFloat,
+QFrame#ComposerLabelFloat {
+    background: rgba(28, 24, 21, 244);
+    border: 1px solid #7a5640;
+    border-radius: 9px;
+}
+QFrame#ComposerLabelFloat {
+    border: 1.5px solid #d97757;
+}
+QFrame#ComposerFloatSep {
+    background: #473c33;
+}
+QLabel#ComposerFloatTag {
+    color: #f0cab3;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 0 4px;
+}
+
+/* Right Streamlined Inspector */
+QScrollArea#ComposerInspectorScroll {
+    background: #211d19;
+    border: none;
+}
+QScrollArea#ComposerInspectorScroll QScrollBar:vertical,
+QListWidget#ComposerLayerList QScrollBar:vertical,
+QListWidget#ComposerAssetShelf QScrollBar:horizontal,
+QListWidget#ComposerAssetShelf QScrollBar:vertical {
+    background: transparent;
+    width: 6px;
+    height: 6px;
+    margin: 0;
+}
+QScrollArea#ComposerInspectorScroll QScrollBar::handle:vertical,
+QListWidget#ComposerLayerList QScrollBar::handle:vertical,
+QListWidget#ComposerAssetShelf QScrollBar::handle:horizontal,
+QListWidget#ComposerAssetShelf QScrollBar::handle:vertical {
+    background: #5a4a3f;
+    border-radius: 3px;
+    min-height: 24px;
+    min-width: 24px;
+}
+QScrollArea#ComposerInspectorScroll QScrollBar::add-line,
+QScrollArea#ComposerInspectorScroll QScrollBar::sub-line,
+QListWidget#ComposerLayerList QScrollBar::add-line,
+QListWidget#ComposerLayerList QScrollBar::sub-line,
+QListWidget#ComposerAssetShelf QScrollBar::add-line,
+QListWidget#ComposerAssetShelf QScrollBar::sub-line {
+    width: 0px;
+    height: 0px;
+}
+QLabel#ComposerSelectionSummary {
+    color: #b6ab9f;
+    font-size: 11px;
+    padding: 0 0 2px 0;
+}
+QFrame#ComposerSection {
+    border-top: 1px solid #383028;
+    background: transparent;
+}
+QFrame#ComposerSectionFirst {
+    border-top: none;
+    background: transparent;
+}
+QLabel#ComposerSectionTitle {
+    color: #f0cab3;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 2px 0;
+}
+QLabel#ComposerFieldLabel {
+    color: #a89c90;
+    font-size: 11px;
+}
+QLabel#ComposerFieldLabelAccent {
+    color: #f0cab3;
+    font-weight: 600;
+    font-size: 11px;
+}
+QLabel#ComposerMetricValue {
+    color: #f3ede6;
+    font-weight: 600;
+    font-size: 11px;
+}
+
+/* Dedicated Highlighted Label Inspector Card */
+QFrame#ComposerLabelInspector {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #35251d, stop:1 #251e19);
+    border: 1.5px solid #d97757;
+    border-radius: 8px;
+}
+QLabel#ComposerLabelCardTitle {
+    color: #ffd9c2;
+    font-weight: 600;
+    font-size: 12px;
+}
+QLineEdit#ComposerLabelTextInput {
+    background: #1f1a16;
+    border: 1px solid #594639;
+    border-radius: 5px;
+    color: #ffffff;
+    font-weight: 600;
+    padding: 1px 6px;
+}
+
+/* Template Cards & Sliders */
+QToolButton#ComposerTemplateButton {
+    background: #28231e;
+    color: #c2b6a9;
+    border: 1px solid #433931;
+    border-radius: 7px;
+    padding: 5px 0px 4px 0px;
+    font-size: 11px;
+}
+QToolButton#ComposerTemplateButton:hover {
+    background: #332922;
+    border-color: #b46a4d;
+    color: #f0cab3;
+}
+QToolButton#ComposerTemplateButton:checked {
+    background: #3a2920;
+    border: 1.5px solid #d97757;
+    color: #ffe2cf;
+    font-weight: 600;
+}
+QSlider#ComposerSlider::groove:horizontal {
+    height: 4px;
+    background: #3b322a;
+    border-radius: 2px;
+}
+QSlider#ComposerSlider::sub-page:horizontal {
+    background: #d97757;
+    border-radius: 2px;
+}
+QSlider#ComposerSlider::handle:horizontal {
+    background: #e28666;
+    border: 1.5px solid #241d18;
+    width: 12px;
+    height: 12px;
+    margin: -4px 0;
+    border-radius: 6px;
+}
+
+/* Clean Layer List & Copper Label Pills */
+QListWidget#ComposerLayerList {
+    background: #1c1815;
+    border: 1px solid #393029;
+    border-radius: 6px;
+    padding: 3px;
+    outline: 0;
+}
+QListWidget#ComposerLayerList::item {
+    background: transparent;
+    border: none;
+    padding: 1px 0;
+}
+QFrame#ComposerLayerRow {
+    background: #29241f;
+    border: 1px solid transparent;
+    border-radius: 5px;
+}
+QFrame#ComposerLayerRow[selectedRow="true"] {
+    background: rgba(47, 125, 255, 0.18);
+    border: 1px solid #2f7dff;
+}
+QPushButton#ComposerLayerLabelPill {
+    background: rgba(217, 119, 87, 0.22);
+    border: 1px solid rgba(217, 119, 87, 0.55);
+    border-radius: 4px;
+    color: #f0cab3;
+    font-weight: 700;
+    font-size: 11px;
+    min-width: 22px;
+    max-width: 24px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0;
+}
+QPushButton#ComposerLayerLabelPill:hover {
+    border-color: #d97757;
+    background: rgba(217, 119, 87, 0.36);
+}
+QPushButton#ComposerLayerLabelPill[selectedLabel="true"] {
+    background: #d97757;
+    border-color: #ffd0b5;
+    color: #1b110b;
+}
+QPushButton#ComposerLayerNameBtn {
+    background: transparent;
+    border: none;
+    color: #f0eae2;
+    text-align: left;
+    padding: 0 4px;
+    font-size: 11px;
+}
+QPushButton#ComposerLayerNameBtn:hover {
+    color: #f0cab3;
+}
+QPushButton#ComposerLayerIconBtn {
+    background: transparent;
+    border: none;
+    color: #9f9285;
+    min-width: 22px;
+    max-width: 24px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0;
+}
+QPushButton#ComposerLayerIconBtn:hover {
+    color: #f0cab3;
+}
+
+/* Collapsible Advanced Legacy Tools */
+QPushButton#ComposerCollapseToggle {
+    background: #26211c;
+    border: 1px solid #3c332b;
+    border-radius: 6px;
+    color: #b6ab9f;
+    text-align: left;
+    padding: 2px 8px;
+    font-size: 11px;
+}
+QPushButton#ComposerCollapseToggle:hover,
+QPushButton#ComposerCollapseToggle:checked {
+    border-color: #7a5640;
+    color: #f0cab3;
+}
+QFrame#ComposerAdvancedCard {
+    background: #1d1915;
+    border: 1px solid #393029;
+    border-radius: 6px;
+}
+
+QPushButton#ComposerIdeaBtn {
+    background: #1f1b17;
+    border: 1px solid #443930;
+    border-radius: 7px;
+    color: #f0eae2;
+    text-align: left;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    min-width: 0px;
+}
+QPushButton#ComposerIdeaBtn:hover {
+    background: #2d241e;
+    border-color: #d98c66;
+    color: #ffe3d0;
+}
+QPushButton#ComposerIdeaBtn:pressed {
+    background: #382a21;
+}
+QPushButton#ComposerIdeaBtn:disabled {
+    background: #1b1714;
+    border-color: #322a23;
+    color: #6d6257;
+}
+
+QTableWidget#ComposerRowList {
+    background: #191512;
+    border: 1px solid #3c332b;
+    border-radius: 6px;
+    color: #e9dfd4;
+    font-size: 11px;
+    padding: 2px;
+}
+QTableWidget#ComposerRowList::item {
+    padding: 2px 6px;
+    border-bottom: 1px solid #28221c;
+    color: #efe6dc;
+}
+QPushButton#ComposerRowStepBtn {
+    background: #2f2822;
+    border: 1px solid #4d3f34;
+    border-radius: 5px;
+    color: #f3ccb5;
+    min-width: 22px;
+    max-width: 24px;
+    min-height: 22px;
+    max-height: 22px;
+    padding: 0px;
+    margin: 2px;
+    font-size: 12px;
+    font-weight: 700;
+}
+QPushButton#ComposerRowStepBtn:hover {
+    background: rgba(200, 131, 96, 0.28);
+    border-color: #d98c66;
+    color: #fff2e8;
+}
+QPushButton#ComposerRowStepBtn:pressed {
+    background: rgba(200, 131, 96, 0.42);
+}
+
+QTableWidget#ComposerGridTable {
+    background: #181411;
+    border: 1px solid #443930;
+    border-radius: 6px;
+    gridline-color: #3b3129;
+    color: #e7ddd2;
+    font-size: 10.5px;
+    font-weight: 600;
+}
+QTableWidget#ComposerGridTable::item {
+    padding: 1px;
+    border: none;
+}
+QTableWidget#ComposerGridTable::item:selected {
+    background: rgba(200, 131, 96, 0.36);
+    color: #fff3e7;
+}
+
+QLabel#ComposerRiskPill {
+    background: rgba(226, 169, 75, 0.11);
+    border: 1px solid rgba(226, 169, 75, 0.36);
+    border-radius: 6px;
+    color: #f0c278;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+}
+QLabel#ComposerSelectionPill,
+QLabel#ComposerLabelScopePill {
+    background: #1a1613;
+    border: 1px solid #3c332b;
+    border-radius: 5px;
+    color: #d8c7b7;
+    font-size: 10.5px;
+    padding: 4px 7px;
+}
+
+QFrame#ComposerNumberBanner {
+    background: #1e2c46;
+    border: 1.5px solid #528ff7;
+    border-radius: 16px;
+}
+QLabel#ComposerBannerPrompt {
+    background: transparent;
+    color: #e2eeff;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 0px 4px;
+}
+QPushButton#ComposerBannerBtn {
+    background: #293a5a;
+    border: 1px solid #5987d6;
+    border-radius: 6px;
+    color: #e6f0ff;
+    min-width: 76px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton#ComposerBannerBtn:hover {
+    background: #354c75;
+    border-color: #7eaaf8;
+    color: #ffffff;
+}
+QPushButton#ComposerBannerBtn[composerPrimary="true"] {
+    background: #d98c66;
+    border: 1px solid #f0b18f;
+    color: #1a120d;
+    font-weight: 700;
+}
+QPushButton#ComposerBannerBtn[composerPrimary="true"]:hover {
+    background: #e49c78;
+    color: #140d09;
+}
+
+QToolButton#ComposerMenuButton {
+    background: #2f2924;
+    border: 1px solid #453a31;
+    border-radius: 6px;
+    color: #f0eae2;
+    min-width: 0px;
+    padding: 2px 18px 2px 8px;
+    font-size: 11px;
+}
+QToolButton#ComposerMenuButton:hover {
+    border-color: #d97757;
+    color: #f0cab3;
+    background: #382f28;
+}
+QToolButton#ComposerMenuButton:disabled {
+    background: #25201c;
+    border-color: #362e27;
+    color: #6f6459;
+}
+QToolButton#ComposerMenuButton::menu-indicator {
+    subcontrol-origin: padding;
+    subcontrol-position: right center;
+    right: 5px;
+    width: 8px;
+    height: 8px;
+}
+QFrame#ComposerToolRail QToolButton#ComposerTool_arrow {
+    padding-right: 4px;
+    padding-bottom: 3px;
+}
+QFrame#ComposerToolRail QToolButton#ComposerTool_arrow::menu-button {
+    border: none;
+    background: transparent;
+    width: 11px;
+    height: 11px;
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    right: 1px;
+    bottom: 1px;
+}
+QFrame#ComposerToolRail QToolButton#ComposerTool_arrow::menu-arrow {
+    width: 6px;
+    height: 6px;
+}
+QLabel#ComposerBreadcrumb {
+    color: #f0cab3;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 0 4px;
+}
+QLabel#ComposerWarnCallout {
+    background: rgba(226, 169, 75, 0.12);
+    border: 1px solid rgba(226, 169, 75, 0.42);
+    border-radius: 6px;
+    color: #f2c47d;
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 5px 8px;
+}
+QScrollArea#ComposerInspectorScroll QDoubleSpinBox,
+QWidget#ComposerPanelEditor QDoubleSpinBox {
+    min-height: 22px;
+    max-height: 26px;
+    padding: 1px 6px;
+    font-size: 11px;
+}
+QScrollArea#ComposerInspectorScroll QComboBox,
+QWidget#ComposerPanelEditor QComboBox {
+    min-height: 22px;
+    max-height: 26px;
+    padding: 1px 20px 1px 7px;
+    font-size: 11px;
+}
+QScrollArea#ComposerInspectorScroll QLineEdit,
+QWidget#ComposerPanelEditor QLineEdit {
+    min-height: 22px;
+    max-height: 26px;
+    padding: 1px 6px;
+    font-size: 11px;
+}
+QFrame#ComposerCommandBar QComboBox {
+    min-height: 22px;
+    max-height: 26px;
+    padding: 1px 18px 1px 7px;
+    font-size: 11px;
+}
+QFrame#ComposerCommandBar QPushButton#ComposerToolbarButton {
+    padding: 2px 6px;
+}
+QFrame#ComposerCommandBar QToolButton#ComposerMenuButton {
+    padding: 2px 15px 2px 6px;
 }

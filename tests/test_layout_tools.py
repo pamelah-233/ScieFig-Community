@@ -5,38 +5,28 @@ import pytest
 from PyQt6.QtCore import QRectF, QSettings
 from PyQt6.QtWidgets import QApplication, QMainWindow
 from core.models import Project, QPCRPanel
-from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
 from ui.widgets.composer_canvas import ComposerCanvas
-from ui.controllers.layout_edit_controller import LayoutEditController
 from ui.controllers.composer_edit_controller import ComposerEditController
 
 APP = QApplication.instance() or QApplication([])
 
 
-@pytest.fixture(params=['source', 'composer'])
+@pytest.fixture
 def editor(request, tmp_path):
     window = QMainWindow()
     panel = QPCRPanel(panel_id='tools')
     project = Project(title='tools'); project.add_panel(panel)
-    if request.param == 'source':
-        canvas = QPCRLayoutCanvas(); canvas.set_panel(panel)
-        owner = LayoutEditController(window); owner.set_target('qpcr', panel, canvas)
-    else:
-        canvas = ComposerCanvas(); canvas.set_project(project)
-        owner = ComposerEditController(canvas); owner.reset()
+    canvas = ComposerCanvas(); canvas.set_project(project)
+    owner = ComposerEditController(canvas); owner.reset()
     if hasattr(owner, 'tools'):
         owner.tools.settings = QSettings(str(tmp_path/'annotation-styles.ini'), QSettings.Format.IniFormat)
     def add(kind, x):
-        if request.param == 'source':
-            owner.add(kind, QRectF(x, 40, 140, 50), {})
-        else:
-            owner.add_annotation(kind, QRectF(x, 40, 140, 50))
+        owner.add_annotation(kind, QRectF(x, 40, 140, 50))
         APP.processEvents()
         item = canvas.scene.selectedItems()[0]
         if hasattr(item, 'finish_edit'): item.finish_edit()
         return item
     yield owner, canvas, panel, project, add
-    if request.param == 'source': owner.set_target()
     canvas.close(); window.close(); APP.processEvents()
 
 
@@ -285,8 +275,8 @@ def test_image_resize_keeps_ratio_and_shift_allows_free_resize():
     from PyQt6.QtCore import QPointF, Qt
     from PyQt6.QtGui import QPixmap
     from core.models.layout_editor import LayoutObject
-    from ui.widgets.layout_editor_items import LayoutEditorImageProxyItem
-    item = LayoutEditorImageProxyItem(LayoutObject('image','image',10,20,200,100),QPixmap(200,100))
+    from ui.widgets.shared_layout_shapes import SharedShapeItem
+    item=SharedShapeItem(LayoutObject('image','image',10,20,200,100))
     handle = item.handles['se']
     class Event:
         def __init__(self, point, modifiers=Qt.KeyboardModifier.NoModifier): self.point,self.mods=point,modifiers
@@ -331,64 +321,8 @@ def test_toolbar_teardown_does_not_leave_live_selection_slot(editor):
     assert owner.tools.bar.properties.text()
 
 
-@pytest.mark.parametrize('module',['wb','fluoro'])
-def test_native_annotation_lock_survives_rebuild(tmp_path,module):
-    from pathlib import Path
-    from ui.main_window import MainWindow
-    window=MainWindow(resources_dir=Path(__file__).resolve().parents[1]/'resources')
-    window.project_recovery.timer.stop();window.project_recovery._alive=False
-    try:
-        window.set_module(module)
-        panel=getattr(window,f'_active_{module}_panel')()
-        if module=='wb':
-            panel.data.setdefault('wb_layout',{})['enabled']=True
-            canvas=window.wb_canvas;canvas.set_panel(panel);canvas.set_mode('move')
-            workspace=None
-        else:
-            from PyQt6.QtGui import QImage
-            from PyQt6.QtCore import Qt
-            image=QImage(80,60,QImage.Format.Format_RGB32);image.fill(Qt.GlobalColor.darkGreen)
-            path=tmp_path/'fluoro.png';assert image.save(str(path))
-            panel.import_image(path)
-            workspace=window.fluoro_workspace;workspace.set_panel(panel);workspace.set_step(4)
-            canvas=workspace.canvas
-        controller=window.layout_edit_controller
-        controller.set_target(module,panel,canvas,workspace)
-        controller.add('rectangle',QRectF(20,20,80,60),{})
-        assert controller.tools.toggle_lock()
-        controller._refresh()
-        shape=next(i for i in canvas.scene.items() if i.data(0) in {'wb_free_annotation','fluoro_layout_shape'})
-        assert shape.layout_object.locked
-    finally:
-        window._capture_clean_project_baseline();window.close();APP.processEvents()
 
 
-@pytest.mark.parametrize('module',['ihc','brightfield'])
-def test_histology_groups_are_not_overwritten_by_cached_layout_root(tmp_path,module):
-    from pathlib import Path
-    from PyQt6.QtGui import QImage
-    from PyQt6.QtCore import Qt
-    from ui.main_window import MainWindow
-    window=MainWindow(resources_dir=Path(__file__).resolve().parents[1]/'resources')
-    window.project_recovery.timer.stop();window.project_recovery._alive=False
-    try:
-        window.set_module(module)
-        panel=getattr(window,f'_active_{module}_panel')()
-        image=QImage(80,60,QImage.Format.Format_RGB32);image.fill(Qt.GlobalColor.darkGreen)
-        path=tmp_path/'image.png';assert image.save(str(path));panel.import_image(path)
-        getattr(window,f'show_{module}_layout')();APP.processEvents();window._sync_shared_layout_editor()
-        controller=window.layout_edit_controller
-        controller.add('rectangle',QRectF(20,20,80,60),{})
-        controller.add('arrow',QRectF(140,20,80,60),{})
-        for item in controller.tools.canvas.view.object_interaction.items():
-            if controller.tools.style_kind(item)=='shape':item.setSelected(True)
-        assert controller.tools.group_selection()
-        groups=deepcopy(controller.tools.groups())
-        assert len(groups)==1
-        controller._refresh()
-        assert controller.tools.groups()==groups
-    finally:
-        window._capture_clean_project_baseline();window.close();APP.processEvents()
 
 
 def test_tool_bar_language_switch_matches_existing_canvas_controls(editor):
@@ -405,44 +339,8 @@ def test_tool_bar_language_switch_matches_existing_canvas_controls(editor):
     finally:set_language(previous)
 
 
-def test_qpcr_plot_layer_and_lock_survive_rebuild():
-    from test_layout_chart_adapter import _qpcr_panel
-    panel=_qpcr_panel();canvas=QPCRLayoutCanvas();canvas.set_panel(panel)
-    window=QMainWindow();owner=LayoutEditController(window);owner.set_target('qpcr',panel,canvas)
-    try:
-        plot=canvas.layout_plot_items()[0];uid=plot.data(1);plot.setSelected(True)
-        assert owner.tools.toggle_lock()
-        canvas.refresh();plot=next(i for i in canvas.layout_plot_items() if i.data(1)==uid)
-        assert plot.layout_object.locked
-        before=deepcopy(next(r for r in panel.data['qpcr_layout']['plots'] if r['plot_uuid']==uid))
-        plot.setSelected(True);canvas.apply_plot_style_to_selection({'font_size_pt':22},width_px=700)
-        assert next(r for r in panel.data['qpcr_layout']['plots'] if r['plot_uuid']==uid)==before
-        plot=next(i for i in canvas.layout_plot_items() if i.data(1)==uid)
-        plot.setSelected(True);assert owner.tools.toggle_lock()
-        owner.tools.change_layer('front')
-        expected=next(i for i in canvas.layout_plot_items() if i.data(1)==uid).zValue()
-        canvas.refresh()
-        assert next(i for i in canvas.layout_plot_items() if i.data(1)==uid).zValue()==expected
-    finally:
-        owner.set_target();canvas.close();window.close();APP.processEvents()
 
 
-def test_qpcr_same_size_respects_each_plots_aspect_lock():
-    from test_layout_chart_adapter import _qpcr_panel
-    panel=_qpcr_panel()
-    panel.data['qpcr_layout']['plots'][1].update(width_px=300,height_px=300)
-    canvas=QPCRLayoutCanvas();canvas.set_panel(panel)
-    window=QMainWindow();owner=LayoutEditController(window);owner.set_target('qpcr',panel,canvas)
-    try:
-        plots=canvas.layout_plot_items()
-        ratios={p.data(1):p.rect().width()/p.rect().height() for p in plots}
-        for plot in plots:plot.setSelected(True)
-        assert owner.tools.arrange('same_size')
-        assert len({round(p.rect().width(),2) for p in plots})==1
-        for plot in plots:
-            assert plot.rect().width()/plot.rect().height()==pytest.approx(ratios[plot.data(1)])
-    finally:
-        owner.set_target();canvas.close();window.close();APP.processEvents()
 
 
 def test_common_context_menu_keeps_module_specific_actions_accessible(editor,monkeypatch):

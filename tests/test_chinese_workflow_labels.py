@@ -116,26 +116,34 @@ def test_canvas_hint_and_scale_appearance_translation_keys_exist():
 
 
 @pytest.mark.parametrize('module', ['ihc', 'brightfield'])
-def test_histology_layout_controls_retranslate_in_detached_workflow_at_narrow_width(app, module):
-    from ui.panels.brightfield_workspace import BrightfieldWorkspace
-    from ui.panels.ihc_workspace import IHCWorkspace
-
-    workspace = (IHCWorkspace if module == 'ihc' else BrightfieldWorkspace)(QLabel('context'))
-    workspace.workflow_panel.resize(320, 720)
-    workspace.workflow_panel.show()
-    workspace.set_step(4)
-    set_language('zh')
-    workspace.retranslate()
-    app.processEvents()
-    labels = {label.text() for label in workspace.text_format_controls_panel.findChildren(QLabel)}
-    assert {'字体', '大小', '样式', '旋转'} <= labels
-    assert workspace.scale_bar_text_position_combo.currentText() == tr('above')
-    assert workspace.scale_bar_text_position_combo.currentData() == 'above'
-    for button in workspace.workflow_panel.findChildren(QPushButton):
-        if button.isVisible() and not button.visibleRegion().isEmpty() and button.text():
-            assert button.fontMetrics().horizontalAdvance(button.text()) <= button.contentsRect().width() + 4
-    workspace.workflow_panel.close()
-    workspace.close()
+def test_histology_result_controls_at_narrow_width(app,module,tmp_path):
+    from ui.main_window import MainWindow
+    from PyQt6.QtGui import QImage
+    window=MainWindow(resources_dir=Path(__file__).resolve().parents[1]/'resources')
+    window._confirm_destructive_action=lambda *args:True
+    try:
+        path=tmp_path/'image.png'
+        image=QImage(160,120,QImage.Format.Format_RGB32)
+        image.fill(0xff998877)
+        assert image.save(str(path))
+        panel=getattr(window,'_active_'+module+'_panel')()
+        panel.import_image(path)
+        window.set_module(module)
+        window.resize(1120,740)
+        window.show()
+        window.workflow_ui.buttons[module][3 if module=='ihc' else 4].click()
+        for language,title in [('zh','成稿宽度 mm'),('en','Width mm')]:
+            window.switch_language(language)
+            app.processEvents()
+            editor=window.results.editor
+            assert title in [w.text() for w in editor.findChildren(QLabel)]
+            assert editor.scroll.horizontalScrollBar().maximum()==0
+            workspace=getattr(window,module+'_workspace')
+            assert workspace.scale_bar_text_position_combo.currentData()=='above'
+            assert workspace.scale_bar_text_position_combo.currentText()==tr('above')
+    finally:
+        window.close()
+        app.processEvents()
 
 
 def test_histology_metric_labels_localize_but_analysis_identifiers_remain_unchanged(app):
@@ -161,15 +169,12 @@ def test_localized_fluorescence_selectors_keep_raw_view_layout_and_scale_values(
 
     workspace = FluorescenceWorkspace()
     workspace.view_mode_combo.setCurrentIndex(1)
-    workspace.layout_mode_combo.setCurrentIndex(2)
     workspace.scale_bar_text_position_combo.setCurrentIndex(1)
     workspace.fluoro_stats_source_combo.setCurrentIndex(1)
     set_language('zh')
     workspace.retranslate()
     assert workspace.view_mode_combo.currentData() == 'split'
     assert workspace.view_mode_combo.currentText() == '分通道显示'
-    assert workspace.layout_mode_combo.currentData() == 'batch_grid'
-    assert workspace.layout_mode_combo.currentText() == '批量网格'
     assert workspace.scale_bar_text_position_combo.currentData() == 'below'
     assert workspace.scale_bar_text_position_combo.currentText() == tr('below')
     assert workspace.fluoro_stats_source_combo.currentData() == 'object_count'

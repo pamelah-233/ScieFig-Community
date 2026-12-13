@@ -5,12 +5,14 @@ from shutil import copy2
 from pathlib import Path
 from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, UTC
+from tempfile import TemporaryDirectory
 
 import numpy as np
-from PyQt6.QtCore import QByteArray, QLineF, QMarginsF, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QLineF, QMarginsF, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtCore import QSizeF
-from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QImageReader, QPageLayout, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap
+from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QImageReader, QImageWriter, QPageLayout, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QPixmap
 from PyQt6.QtPdf import QPdfDocument
 from PyQt6.QtSvg import QSvgGenerator, QSvgRenderer
 from PyQt6.QtWidgets import (
@@ -37,9 +39,13 @@ from PyQt6.QtWidgets import (
 from core.models import ExternalImagePanel, Project, QPCRPanel
 from core.models.composer import AnnotationObject, ComposerFigure, ComposerLayout, ComposerCell, PanelReference, default_panel_label
 from core.composer_labels import sync_panel_labels, label_for_reference, label_is_visible
+from core.composer_arrangement import DEFAULT_LABEL_PRESET, DEFAULT_TEMPLATE, layout_area, panel_rows
+from core.composer_revision import FULL_FRAME, crop_to_aspect, pixel_bounds, scale_length_um
+from core.composer_panel_layout import PanelLayout, affected_below
+from ui.widgets.composer_panel_painter import cell_crop, paint_panel, panel_geometry
 from ui.layout_adapters.composer_layout_adapter import annotation_layout_object, update_annotation_from_layout
 from ui.widgets.shared_layout_text import SharedTextItem, SharedTextLayout
-from ui.widgets.shared_layout_shapes import SharedShapeItem
+from ui.widgets.shared_layout_shapes import SharedShapeItem, _paint_arrow_head, shape_geometry_from_object
 from core.chart_payload import (
     effective_composer_chart_kind,
     hydrate_legacy_plot_payload,
@@ -52,7 +58,7 @@ from core.chart_payload import (
 )
 from core.plotting.chart_kinds import normalize_chart_kind
 from core.utils.svg_text import apply_svg_text_overrides, build_svg_text_override, normalize_svg_text_overrides, svg_text_entries, strip_svg_text_layers
-from core.utils.i18n import tr
+from core.utils.i18n import get_language, tr
 from core.utils.image_formats import (
     COMMON_RASTER_SUFFIXES, COMPOSER_IMAGE_SUFFIXES, FLUORESCENCE_MICROSCOPY_SUFFIXES,
     compound_suffix, dropped_image_paths,
@@ -107,7 +113,7 @@ class ComposerResizeHandle(QGraphicsRectItem):
         self.start_geometry = (0.0, 0.0, 0.0, 0.0)
         self.setData(0, "resize_handle")
         self.setBrush(QBrush(QColor("#ffffff")))
-        self.setPen(QPen(QColor("#d97757"), 1.4))
+        self.setPen(QPen(QColor("#2f7dff"), 1.5))
         self.setZValue(50)
         self.setVisible(False)
         self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
@@ -135,7 +141,12 @@ class ComposerResizeHandle(QGraphicsRectItem):
             new_height = max(min_size, height - dy_mm)
             new_y = y + (height - new_height)
 
-        if self.parent_item.aspect_locked() != bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+        centered=bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
+        keep_aspect=bool(self.parent_item.ref.internal_layout) or (self.parent_item.aspect_locked() != bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+        if centered:
+            new_width=max(min_size,2*new_width-width)
+            new_height=max(min_size,2*new_height-height)
+        if keep_aspect:
             from ui.widgets.layout_editing import aspect_resize_size
             new_width,new_height=aspect_resize_size(width,height,new_width,new_height,self.role)
             if "w" in self.role:
@@ -145,13 +156,39 @@ class ComposerResizeHandle(QGraphicsRectItem):
             if self.role in {'e','w'}:new_y=y+(height-new_height)/2
             if self.role in {'n','s'}:new_x=x+(width-new_width)/2
 
-        self.parent_item.apply_geometry(new_x, new_y, new_width, new_height, repaint=False)
+        interaction = self.parent_item.canvas.view.object_interaction
+        if interaction.geometry_adapter is not None:
+            rect = QRectF(new_x * MM_TO_PX, new_y * MM_TO_PX, new_width * MM_TO_PX, new_height * MM_TO_PX)
+            snapped = interaction.geometry_adapter.snap_resize(
+                self.parent_item.ref, rect, self.role, event.modifiers(), keep_aspect)
+            new_x, new_y, new_width, new_height = (number / MM_TO_PX for number in snapped.getRect())
+            interaction.overlay.update()
+        if centered:
+            new_x=x+(width-new_width)/2
+            new_y=y+(height-new_height)/2
+        self.parent_item.apply_geometry(new_x,new_y,new_width,new_height,repaint=False,avoid=False)
         event.accept()
 
     def mouseReleaseEvent(self, event) -> None:
+        if self.start_geometry != self.parent_item.current_geometry():
+            self.parent_item.canvas.current_figure().canvas['layout_template'] = ''
+            figure=self.parent_item.canvas.current_figure()
+            affected_below(self.parent_item.ref,self.start_geometry,figure.panel_refs,
+                           row_gap=float(figure.canvas.get('row_gap_mm',7.5)))
         self.parent_item.canvas.reference_changed()
         self.parent_item.canvas.render()
         event.accept()
+
+
+class ComposerImageMarks(QGraphicsRectItem):
+    def __init__(self, panel_item):
+        super().__init__(panel_item.rect(), panel_item)
+        self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        self.setZValue(.5)
+
+    def paint(self, painter, option, widget=None):
+        item = self.parentItem()
+        item.canvas.paint_image_marks(painter, item.ref, item.panel, self.rect())
 
 
 class ComposerPanelItem(QGraphicsRectItem):
@@ -163,6 +200,10 @@ class ComposerPanelItem(QGraphicsRectItem):
         self._svg_binding = None
         self._svg_text_items = []
         self._visual_item = None
+        self._source_pixmap = pixmap
+        self.native_raster_identity = None
+        self._marks = None
+        self._internal_preview_sources = {}
         self.setData(0, "panel_ref")
         self.setData(1, ref.ref_uid)
         self.setPos(ref.x_mm * MM_TO_PX, ref.y_mm * MM_TO_PX)
@@ -176,29 +217,47 @@ class ComposerPanelItem(QGraphicsRectItem):
         self.setZValue(ref.layer_index)
         self.handles = {role: ComposerResizeHandle(self, role) for role in RESIZE_HANDLES}
 
-        content_width = max(1, int((ref.width_mm * MM_TO_PX) - 8))
-        content_height = max(1, int((ref.height_mm * MM_TO_PX) - 16))
         if pixmap is not None and not pixmap.isNull():
-            scale = min(content_width / max(pixmap.width(), 1), content_height / max(pixmap.height(), 1))
-            display_width = pixmap.width() * scale
-            display_height = pixmap.height() * scale
             image_item = QGraphicsPixmapItem(pixmap, self)
             self._visual_item = image_item
             image_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-            image_item.setScale(scale)
-            image_item.setPos((ref.width_mm * MM_TO_PX - display_width) / 2, 12 + max(0.0, (content_height - display_height) / 2))
-        else:
+            self._resize_visual()
+        elif not self.ref.internal_layout:
             placeholder = QGraphicsTextItem(f"{panel.panel_id}\n{panel.panel_type}", self)
             placeholder.setDefaultTextColor(QColor("#333333"))
             placeholder.setTextWidth(max(1, ref.width_mm * MM_TO_PX - 8))
             placeholder.setPos(4, max(14, ref.height_mm * MM_TO_PX / 2 - 20))
 
+        if not self.ref.internal_layout and canvas.calibrated_image(panel) is not None:
+            self._marks = ComposerImageMarks(self)
         self.update_handles()
 
+    def paint(self, painter, option, widget=None):
+        if self.ref.internal_layout:
+            self.canvas.paint_internal_panel(painter,self.ref,self.rect(),COMPOSER_PREVIEW_DPI,
+                                             preview_sources=self._internal_preview_sources)
+        super().paint(painter, option, widget)
+
+    def _resize_visual(self) -> None:
+        if self._marks is not None:
+            self._marks.setRect(self.rect())
+        if self._visual_item is None:
+            return
+        pixmap = self._source_pixmap
+        crop = self.canvas.visible_crop(self.ref, pixmap.width() / max(1, pixmap.height()))
+        if crop != FULL_FRAME:
+            pixmap = pixmap.copy(*pixel_bounds(crop, pixmap.width(), pixmap.height()))
+            self._visual_item.setPixmap(pixmap)
+        target = self.canvas._fit_rect(self.canvas._panel_content_rect(self.rect()),
+                                       pixmap.width() / max(1, pixmap.height()))
+        self._visual_item.setScale(target.width() / max(1, pixmap.width()))
+        self._visual_item.setPos(target.topLeft())
+
     def _rendered_svg_bytes(self):
+        size = self.canvas._panel_content_rect(self.rect())
         return self.canvas._plot_payload_bytes_for_ref(
-            self.panel, self.ref, "svg", max(1, int(self.rect().width()-12)),
-            max(1, int(self.rect().height()-12)), COMPOSER_PREVIEW_DPI) or b""
+            self.panel, self.ref, "svg", max(1, size.width()),
+            max(1, size.height()), COMPOSER_PREVIEW_DPI) or b""
 
     def _svg_override_key(self):
         payload = self.canvas._plot_payload_for_ref(self.panel, self.ref)
@@ -217,6 +276,11 @@ class ComposerPanelItem(QGraphicsRectItem):
     def _rebuild_svg_text_items(self):
         if self._visual_item is None or not self.scene():
             return
+        if self.ref.fit_mode == 'cover' and self._source_pixmap is not None:
+            aspect = self._source_pixmap.width() / max(1, self._source_pixmap.height())
+            if self.canvas.visible_crop(self.ref, aspect) != FULL_FRAME:
+                self._resize_visual()
+                return
         svg = self._rendered_svg_bytes()
         if not svg:
             return
@@ -249,7 +313,9 @@ class ComposerPanelItem(QGraphicsRectItem):
             self.ref.y_mm = float(value.y() / MM_TO_PX)
             self.canvas.reference_changed()
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
-            self.set_handles_visible(bool(value) and not self.ref.locked)
+            scene = self.scene()
+            single = scene is None or len(scene.selectedItems()) <= 1
+            self.set_handles_visible(bool(value) and single and not self.ref.locked)
         return super().itemChange(change, value)
 
     def apply_svg_text_override(self, index, text=None, *, dx=None, dy=None) -> bool:
@@ -265,13 +331,20 @@ class ComposerPanelItem(QGraphicsRectItem):
         self._rebuild_svg_text_items()
         return True
 
-    def contextMenuEvent(self, event) -> None:
-        menu = QMenu()
-        edit_action = menu.addAction("Edit SVG Text...") if isinstance(self.panel, ExternalImagePanel) else None
-        move_action = menu.addAction("Move SVG Text...") if isinstance(self.panel, ExternalImagePanel) else None
-        action = menu.exec(event.screenPos())
-        if action not in {edit_action, move_action}:
-            return
+    def contextMenuEvent(self,event):
+        self.show_panel_menu(event.screenPos())
+        event.accept()
+
+    def show_panel_menu(self,position):
+        from ui.labels import label
+        menu=QMenu()
+        if hasattr(self.canvas,'panel_menu'):self.canvas.panel_menu(menu,self)
+        source=self.canvas._external_source_path(self.panel) if isinstance(self.panel,ExternalImagePanel) else None
+        svg=source and source.suffix.lower()=='.svg'
+        edit_action=menu.addAction(label('编辑 SVG 文字…','Edit SVG Text...')) if svg else None
+        move_action=menu.addAction(label('移动 SVG 文字…','Move SVG Text...')) if svg else None
+        action=menu.exec(position)
+        if not action or action not in (edit_action,move_action):return
         source = self.canvas._external_source_path(self.panel)
         if source is None or not source.exists():
             return
@@ -310,39 +383,65 @@ class ComposerPanelItem(QGraphicsRectItem):
         for role, point in points.items():
             self.handles[role].setPos(point)
 
-    def apply_geometry(self, x_mm: float, y_mm: float, width_mm: float, height_mm: float, repaint: bool = True) -> None:
+    def apply_geometry(self, x_mm: float, y_mm: float, width_mm: float, height_mm: float,
+                       repaint: bool = True, *, notify: bool = True, avoid: bool = True) -> None:
         if self.ref.locked:
             return
         self.canvas.updating_scene = True
         try:
+            before = (self.ref.x_mm, self.ref.y_mm, self.ref.width_mm, self.ref.height_mm)
+            if self.ref.internal_layout:
+                height_mm=width_mm*self.ref.base_h_mm/max(.001,self.ref.base_w_mm)
             self.ref.x_mm = float(x_mm)
             self.ref.y_mm = float(y_mm)
             self.ref.width_mm = float(width_mm)
             self.ref.height_mm = float(height_mm)
+            if notify and avoid and before[:2] == (self.ref.x_mm, self.ref.y_mm):
+                figure = self.canvas.current_figure()
+                old_y = {ref.ref_uid:ref.y_mm for ref in figure.panel_refs}
+                affected_below(self.ref,before,figure.panel_refs,row_gap=float(figure.canvas.get('row_gap_mm',7.5)))
+                for item in self.canvas.scene.items():
+                    if item.data(0) == 'panel_ref' and item.ref.y_mm != old_y[item.ref.ref_uid]:
+                        item.setY(item.ref.y_mm * MM_TO_PX)
             self.setPos(self.ref.x_mm * MM_TO_PX, self.ref.y_mm * MM_TO_PX)
             self.setRect(0, 0, self.ref.width_mm * MM_TO_PX, self.ref.height_mm * MM_TO_PX)
             self.update_handles()
+            self._resize_visual()
         finally:
             self.canvas.updating_scene = False
-        self.canvas.reference_changed()
+        if notify:
+            self.canvas.reference_changed()
         if repaint:
             self.canvas.render()
+
+
+def paint_bracket(painter,obj):
+    painter.save()
+    painter.setPen(QPen(QColor(obj.style.text_color),max(.5,obj.style.stroke_width)))
+    y=max(2.,obj.height-5.)
+    painter.drawLine(QLineF(0,y,obj.width,y))
+    for x in (0.,obj.width):
+        painter.drawLine(QLineF(x,y,x,y+4.))
+    painter.restore()
 
 
 class ComposerTextItem(SharedTextItem):
     def __init__(self, canvas: "ComposerCanvas", annotation: AnnotationObject) -> None:
         self.canvas = canvas
         self.annotation = annotation
-        super().__init__(annotation_layout_object(annotation, MM_TO_PX))
+        super().__init__(canvas.annotation_object(annotation))
         self.setData(0, "annotation")
         self.setData(1, annotation.annotation_uid)
         self.setData(2, "text")
         self._text_changed_callback = self._sync_text
         self._style_changed_callback = self._sync_text
         self._geometry_changed_callback = self._sync_text
+        if annotation.properties.get("role") == "panel_label":
+            self.resize_handles_enabled = False
+            self.update_handles()
 
     def _apply_style(self) -> None:
-        obj = annotation_layout_object(self.annotation, MM_TO_PX)
+        obj = self.canvas.annotation_object(self.annotation)
         self.layout_object = obj
         self.apply_style(obj.style)
         self.setRotation(obj.rotation_deg)
@@ -351,18 +450,41 @@ class ComposerTextItem(SharedTextItem):
         if self.canvas.updating_scene:
             return
         previous=(self.annotation.x_mm,self.annotation.y_mm,self.annotation.properties.get('content',''))
+        previous_color = self.annotation.properties.get('color')
+        resolved_color = self.canvas.label_appearance(self.annotation)[0]
         update_annotation_from_layout(self.annotation, self.to_layout_object(), MM_TO_PX)
         props=self.annotation.properties
         if props.get('role')=='panel_label':
-            if previous[:2]!=(self.annotation.x_mm,self.annotation.y_mm):
-                props['follow_panel']=False
+            if previous_color == 'auto' and props['color'] == resolved_color:
+                props['color'] = 'auto'
             if previous[2]!=props.get('content',''):
                 props['label_auto']=False
             ref=next((r for r in self.canvas.current_figure().panel_refs if r.ref_uid==props.get('panel_ref_uid')),None)
             if ref is not None:
+                props['offset_x_mm'] = self.annotation.x_mm - ref.x_mm
+                props['offset_y_mm'] = self.annotation.y_mm - ref.y_mm
                 ref.figure_label=props.get('content','')
                 ref.label_auto=bool(props.get('label_auto',False))
         self.canvas.annotation_changed()
+
+    def paint(self, painter, option, widget=None):
+        if self.annotation.properties.get('role')=='bracket':paint_bracket(painter,self.layout_object)
+        _, background = self.canvas.label_appearance(self.annotation)
+        if background:
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(background))
+            painter.drawRoundedRect(self.canvas.label_background_rect(self.annotation, self.document()), 3.0, 3.0)
+            painter.restore()
+        if self.annotation.properties.get("role") == "panel_label" and not self.is_editing and option is not None:
+            from PyQt6.QtWidgets import QStyle, QStyleOptionGraphicsItem
+            clean = QStyleOptionGraphicsItem(option)
+            clean.state &= ~QStyle.StateFlag.State_Selected
+            clean.state &= ~QStyle.StateFlag.State_HasFocus
+            super().paint(painter, clean, widget)
+            return
+        super().paint(painter, option, widget)
 
 
 class ComposerShapeItem(SharedShapeItem):
@@ -377,6 +499,17 @@ class ComposerShapeItem(SharedShapeItem):
             handle.setData(0, "resize_handle")
         self._geometry_changed_callback = self._sync_annotation
         self._style_changed_callback = self._sync_annotation
+
+    def paint(self, painter, option, widget=None):
+        if self.annotation.properties.get('needs_review') and self.shape_kind == 'arrow':
+            geometry = shape_geometry_from_object(self.layout_object)
+            pen = self.pen()
+            pen.setColor(QColor('#f5b942'))
+            painter.setPen(pen)
+            painter.drawLine(geometry.start, geometry.end)
+            _paint_arrow_head(painter, geometry.start, geometry.end, pen)
+            return
+        super().paint(painter, option, widget)
 
     def _sync_annotation(self, *_args):
         if self.canvas.updating_scene:
@@ -415,23 +548,105 @@ class ComposerGraphicsView(CanvasGraphicsView):
 
     def drawBackground(self, painter: QPainter, rect: QRectF) -> None:
         painter.save()
-        super().drawBackground(painter, rect)
-        grid_step = 24.0
-        left = int(rect.left() // grid_step) * grid_step
-        top = int(rect.top() // grid_step) * grid_step
-        right = rect.right()
-        bottom = rect.bottom()
-        lines: list[QLineF] = []
-        x = float(left)
-        while x <= right:
-            lines.append(QLineF(x, rect.top(), x, bottom))
-            x += grid_step
-        y = float(top)
-        while y <= bottom:
-            lines.append(QLineF(rect.left(), y, right, y))
-            y += grid_step
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 0))
-        painter.drawLines(lines)
+        painter.resetTransform()
+        vp = self.viewport().rect()
+        painter.fillRect(vp, QColor("#161412"))
+
+        # Subtle Demo-parity warm dot matrix in screen space (never scales coarsely!)
+        dot_pen = QPen(QColor(255, 244, 230, 15), 1.4)
+        painter.setPen(dot_pen)
+        step = 20
+        points: list[QPointF] = []
+        for x in range(10, vp.width(), step):
+            for y in range(10, vp.height(), step):
+                points.append(QPointF(x, y))
+        if points:
+            painter.drawPoints(points)
+
+        canvas = canvas_owner_of(self)
+        if canvas is not None and not canvas.paper_rect.isEmpty():
+            view_paper = self.mapFromScene(canvas.paper_rect).boundingRect()
+            # Multi-pass soft elevation shadow strictly under the real millimeter page
+            painter.setPen(Qt.PenStyle.NoPen)
+            for spread, offset_y, alpha in ((16, 10, 26), (10, 6, 40), (5, 3, 56), (2, 1, 72)):
+                painter.setBrush(QColor(0, 0, 0, alpha))
+                painter.drawRoundedRect(
+                    QRectF(view_paper.adjusted(-spread, -spread + offset_y, spread, spread + offset_y)),
+                    4.0, 4.0,
+                )
+            painter.fillRect(view_paper, QColor("#ffffff"))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(255, 255, 255, 36), 1.0))
+            painter.drawRect(view_paper)
+        painter.restore()
+
+    def drawForeground(self, painter: QPainter, rect: QRectF) -> None:
+        canvas = canvas_owner_of(self)
+        if canvas is not None and canvas.project is not None:
+            canvas._paint_inset_connections(painter)
+        if overlay := getattr(self, 'revision_overlay', None):
+            overlay.paint_outlines(painter)
+        if canvas is None or canvas.project is None or 'label_preset' not in canvas.current_figure().canvas:
+            return
+        page = canvas.paper_rect
+        view_paper = self.mapFromScene(page).boundingRect()
+        painter.save()
+        painter.resetTransform()
+
+        top = QRect(view_paper.left(), view_paper.top() - 20, view_paper.width(), 19)
+        left = QRect(view_paper.left() - 26, view_paper.top(), 25, view_paper.height())
+        corner = QRect(left.left(), top.top(), left.width(), top.height())
+
+        ruler_bg = QColor("#1c1916")
+        ruler_border = QColor("#352d26")
+        painter.fillRect(corner, ruler_bg)
+        painter.fillRect(top, ruler_bg)
+        painter.fillRect(left, ruler_bg)
+        painter.setPen(QPen(ruler_border, 1.0))
+        painter.drawRect(corner)
+        painter.drawRect(top)
+        painter.drawRect(left)
+
+        ruler_font = QFont(painter.font())
+        ruler_font.setPointSizeF(7.5)
+        painter.setFont(ruler_font)
+        fm = painter.fontMetrics()
+
+        width_mm, height_mm = canvas._canvas_size_mm()
+        orient = ("竖版" if height_mm > width_mm else "横版") if get_language() != "en" else ("Portrait" if height_mm > width_mm else "Landscape")
+        caption = f"{width_mm:g} × {height_mm:g} mm · {orient}"
+        badge_w = min(top.width() - 32, fm.horizontalAdvance(caption) + 16)
+        badge = QRect(top.right() - badge_w + 1, top.top(), badge_w, top.height())
+
+        step = 10 if self.transform().m11() >= 1.35 else 20
+        tick_pen = QPen(QColor("#594c41"), 1.0)
+        text_pen = QPen(QColor("#96887c"), 1.0)
+        for millimeters in range(0, int(width_mm) + 1, step):
+            x = self.mapFromScene(QPointF(millimeters * MM_TO_PX, 0)).x()
+            if x < top.left() or x > top.right():
+                continue
+            if badge_w > 40 and x + 22 >= badge.left():
+                continue
+            painter.setPen(tick_pen)
+            painter.drawLine(x, top.bottom() - 5, x, top.bottom())
+            painter.setPen(text_pen)
+            painter.drawText(x + 3, top.bottom() - 5, str(millimeters))
+
+        for millimeters in range(0, int(height_mm) + 1, step):
+            y = self.mapFromScene(QPointF(0, millimeters * MM_TO_PX)).y()
+            if y < left.top() or y > left.bottom() - 10:
+                continue
+            painter.setPen(tick_pen)
+            painter.drawLine(left.right() - 5, y, left.right(), y)
+            painter.setPen(text_pen)
+            painter.drawText(QRect(left.left(), y - 1, left.width() - 4, 13), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop, str(millimeters))
+
+        if badge_w > 40:
+            painter.fillRect(badge, QColor("#25201b"))
+            painter.setPen(QPen(QColor("#4a3e34"), 1.0))
+            painter.drawRect(badge)
+            painter.setPen(QColor("#f0cab3"))
+            painter.drawText(badge.adjusted(0, 0, -6, 0), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, caption)
         painter.restore()
 
     def dragEnterEvent(self, event) -> None:
@@ -502,6 +717,21 @@ class ComposerGraphicsView(CanvasGraphicsView):
             return
         super().mousePressEvent(event)
 
+    def mouseDoubleClickEvent(self, event):
+        canvas = canvas_owner_of(self)
+        if event.button() == Qt.MouseButton.LeftButton and isinstance(canvas, ComposerCanvas):
+            position = event.position().toPoint()
+            top = self.itemAt(position)
+            if top is not None and top.data(0) != 'annotation' and not isinstance(top,QGraphicsTextItem):
+                item = top
+                while item is not None and item.data(0) != 'panel_ref':
+                    item = item.parentItem()
+                if item is not None:
+                    canvas.internal_edit_requested.emit(item.ref.ref_uid)
+                    event.accept()
+                    return
+        super().mouseDoubleClickEvent(event)
+
     def mouseMoveEvent(self, event) -> None:
         if handle_canvas_pan_move(self, event):
             return
@@ -516,8 +746,10 @@ class ComposerGraphicsView(CanvasGraphicsView):
 class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
     pages_changed = pyqtSignal()
     document_changed = pyqtSignal()
+    scene_rendered = pyqtSignal()
     preflight_requested = pyqtSignal()
     export_requested = pyqtSignal()
+    internal_edit_requested = pyqtSignal(str)
     FULL_RASTER_CACHE_LIMIT = 4
     PREVIEW_CACHE_LIMIT = 16
 
@@ -539,11 +771,13 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         self.zoom_controls.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
         self._guides_visible = True
+        self._dark_assets: dict[str, bool] = {}
         layout = QVBoxLayout(self)
         configure_canvas_layout(layout)
         layout.addWidget(self.zoom_controls, 0, Qt.AlignmentFlag.AlignRight)
         layout.addWidget(self.view, 1)
         self.project: Project | None = None
+        self._publication_figure: ComposerFigure | None = None
         self.layout_model = ComposerLayout.create("2x2")
         self.paper_rect = QRectF(0, 0, self.layout_model.width_mm * MM_TO_PX, self.layout_model.height_mm * MM_TO_PX)
         self.updating_scene = False
@@ -575,8 +809,15 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         self.render()
 
     def set_project(self, project: Project) -> None:
+        if project is not self.project:
+            self._dark_assets.clear()
         self.project = project
         figure = project.ensure_active_composer_figure()
+        if not figure.panel_refs and not figure.annotations and 'unit_contract' not in figure.canvas:
+            figure.canvas.update(width_mm=183.0, height_mm=135.0, margin_mm=4.0,
+                                 column_gap_mm=3.5, row_gap_mm=7.5, unit_contract='physical_mm',
+                                 label_preset=DEFAULT_LABEL_PRESET, layout_template=DEFAULT_TEMPLATE,
+                                 page_preset='nature_half')
         preset = figure.canvas.get('grid_preset', project.get_composer_layout().preset)
         self.layout_model = figure.to_layout(preset)
         project.composer_layout = self.layout_model.to_dict()
@@ -669,7 +910,9 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             if item.data(0)=='composer_guide_hint':item.setPlainText(tr('drop_panel_object'))
         self._refresh_pages_strip()
 
-    def place_panel(self, panel_uuid: str, scene_pos: QPointF | None = None, reset_existing: bool = False) -> None:
+    def place_panel(self, panel_uuid: str, scene_pos: QPointF | None = None,
+                    reset_existing: bool = False, *, defer_render: bool = False,
+                    center_at_position: bool = False, keep_on_page: bool = False) -> None:
         if self.project is None:
             return
         first_placement = not self._has_canvas_content()
@@ -680,7 +923,8 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         panel = self.project.get_panel(panel_uuid)
         if panel is None:
             raise KeyError(f"Panel not found: {panel_uuid}")
-        empty=next((cell for cell in self.layout_model.cells if not cell.panel_uuid),None)
+        placement_layout = figure.to_layout(self.layout_model.preset) if defer_render else self.layout_model
+        empty = next((cell for cell in placement_layout.cells if not cell.panel_uuid), None)
         if empty is not None:
             cell=ComposerCell.from_dict(empty.to_dict())
         else:
@@ -693,12 +937,28 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             cell.y_mm = float(scene_pos.y() / MM_TO_PX)
         preferred_width = float(panel.data.get("preferred_width_mm", 0.0) or 0.0) if hasattr(panel, "data") else 0.0
         preferred_height = float(panel.data.get("preferred_height_mm", 0.0) or 0.0) if hasattr(panel, "data") else 0.0
+        ratio = self.panel_aspect(panel)
         if preferred_width > 0 and preferred_height > 0:
             max_width = max(5.0, self.layout_model.width_mm - cell.x_mm)
             max_height = max(5.0, self.layout_model.height_mm - cell.y_mm)
             scale = min(1.0, max_width / preferred_width, max_height / preferred_height)
             cell.width_mm = max(5.0, preferred_width * scale)
             cell.height_mm = max(5.0, preferred_height * scale)
+        if 'label_preset' in figure.canvas:
+            area = layout_area(figure.canvas)
+            design=preferred_width if preferred_width>0 and preferred_height>0 else 68.
+            cell.width_mm = min(design,area.width,area.height*ratio)
+            cell.height_mm = cell.width_mm / ratio
+            if scene_pos is None:
+                cell.x_mm = area.x + (len(figure.panel_refs) % 4) * 14
+                cell.y_mm = area.y + (len(figure.panel_refs) % 4) * 12
+            elif center_at_position:
+                cell.x_mm = max(area.x, scene_pos.x() / MM_TO_PX - cell.width_mm / 2)
+                cell.y_mm = max(area.y, scene_pos.y() / MM_TO_PX - cell.height_mm / 2)
+        if keep_on_page:
+            width, height = self._canvas_size_mm()
+            cell.x_mm = max(0., min(cell.x_mm, width - cell.width_mm))
+            cell.y_mm = max(0., min(cell.y_mm, height - cell.height_mm))
         next_layer = self._next_layer_index()
         figure.panel_refs.append(
             PanelReference(
@@ -709,15 +969,152 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                 width_mm=float(cell.width_mm),
                 height_mm=float(cell.height_mm),
                 figure_label=cell.panel_letter or default_panel_label(len(figure.panel_refs), figure.global_style.get("panel_label_case")),
+                original_aspect_ratio=ratio,
+                base_w_mm=preferred_width if preferred_height>0 else 0,
+                base_h_mm=preferred_height if preferred_width>0 else 0,
                 layer_index=next_layer,
             )
         )
+        occupied={r.figure_label.casefold() for r in figure.panel_refs[:-1]}
+        n=0
+        while figure.panel_refs[-1].figure_label.casefold() in occupied:
+            figure.panel_refs[-1].figure_label=default_panel_label(n,figure.global_style.get('panel_label_case'))
+            n+=1
         self._renumber_auto_labels()
         figure.append_audit("place_panel_reference", panel_uuid)
-        self.reference_changed()
         if first_placement:
             self._view_controller.fit_mode = True
-        self.render()
+        if not defer_render:
+            self.reference_changed()
+            self.render()
+
+    def panel_aspect(self, panel):
+        width = float(panel.data.get('preferred_width_mm', 0) or 0)
+        height = float(panel.data.get('preferred_height_mm', 0) or 0)
+        if width > 0 and height > 0:
+            return width / height
+        if isinstance(panel, ExternalImagePanel):
+            source = self._external_source_path(panel)
+            if source is not None and source.exists():
+                if source.suffix.lower()=='.svg':
+                    from core.composer_page import svg_metrics
+                    ratio,_=svg_metrics(source,source.stat().st_mtime_ns)
+                    if ratio:
+                        return ratio
+                if source.suffix.lower() == '.pdf':
+                    document = QPdfDocument(self)
+                    try:
+                        if document.load(str(source)) == QPdfDocument.Error.None_:
+                            size = document.pagePointSize(0)
+                            if size.height() > 0:
+                                return size.width() / size.height()
+                    finally:
+                        document.close()
+                        document.deleteLater()
+                width_px, height_px = self._source_pixel_size(source)
+                if width_px > 0 and height_px > 0:
+                    return width_px / height_px
+        thumbnail = self.panel_thumbnail(panel)
+        return thumbnail.width() / thumbnail.height() if thumbnail is not None else 4 / 3
+
+    def panel_reference(self, uid):
+        return next((ref for ref in self.current_figure().panel_refs if ref.ref_uid == uid), None)
+
+    def visible_crop(self, ref, source_aspect):
+        crop = ref.crop_rect or FULL_FRAME
+        if ref.fit_mode == 'cover':
+            rect = self._panel_content_rect(QRectF(0, 0, ref.width_mm * MM_TO_PX, ref.height_mm * MM_TO_PX))
+            return crop_to_aspect(crop, source_aspect, rect.width() / rect.height())
+        return crop
+
+    def calibrated_image(self, panel):
+        if not isinstance(panel, ExternalImagePanel):
+            return None
+        calibration = panel.data.get('microscopy_calibration') or {}
+        display = panel.data.get('browser_scale_display') or {}
+        scalar = float(calibration.get('um_per_px') or display.get('um_per_px') or 0)
+        scale_x = float(calibration.get('um_per_px_x') or scalar)
+        scale_y = float(calibration.get('um_per_px_y') or scalar)
+        source = self._external_source_path(panel)
+        if source is None or not source.exists() or compound_suffix(source) not in COMPOSER_NATIVE_RASTER_SUFFIXES:
+            return None
+        if scale_x <= 0 or scale_y <= 0:
+            return None
+        width, height = self._source_pixel_size(source)
+        return (width, height, scale_x, scale_y) if width > 0 and height > 0 else None
+
+    def can_crop_image(self, panel):
+        source = self._external_source_path(panel) if isinstance(panel, ExternalImagePanel) else None
+        return source is not None and source.is_file() and compound_suffix(source) in COMPOSER_NATIVE_RASTER_SUFFIXES
+
+    def image_target(self, rect, crop, source_aspect):
+        _, _, width, height = crop
+        return self._fit_rect(self._panel_content_rect(rect), source_aspect * width / height)
+
+    def paint_image_marks(self, painter, ref, panel, rect):
+        calibration = self.calibrated_image(panel)
+        if calibration is None:
+            return
+        width, height, scale_x, _scale_y = calibration
+        crop = self.visible_crop(ref, width / height)
+        target = self.image_target(rect, crop, width / height)
+        painter.save()
+        painter.setClipRect(target, Qt.ClipOperation.IntersectClip)
+        color = QColor('#f5b942')
+        painter.setPen(QPen(color, 1.4))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        x, y, w, h = crop
+        has_inset = False
+        for child in self.current_figure().panel_refs:
+            if child.inset_parent_uid == ref.ref_uid and child.visible and child.crop_rect:
+                has_inset = True
+                cx, cy, cw, ch = self.visible_crop(child, width / height)
+                painter.drawRect(QRectF(target.x() + (cx - x) / w * target.width(),
+                                        target.y() + (cy - y) / h * target.height(),
+                                        cw / w * target.width(), ch / h * target.height()))
+        display = panel.data.get('browser_scale_display') or {}
+        if ref.crop_rect or ref.fit_mode == 'cover' or ref.inset_parent_uid or has_inset or ref.auto_scale_bar or display.get('visible'):
+            field = width * w * scale_x
+            length = float(display.get('length_um') or 0)
+            if ref.crop_rect or ref.fit_mode == 'cover' or ref.auto_scale_bar or not 0 < length <= field / 2:
+                length = scale_length_um(field)
+            scale_width = target.width() * length / field
+            right = target.right() - min(8.0, target.width() * .1)
+            base = target.bottom() - min(8.0, target.height() * .12)
+            text = f'{length:g} µm'
+            font = QFont(str(display.get('font_family') or 'Arial'))
+            font.setPixelSize(9)
+            painter.setFont(font)
+            text_width = QFontMetricsF(font).horizontalAdvance(text)
+            left = min(right - text_width, right - scale_width)
+            painter.fillRect(QRectF(left - 2, base - 12, right - left + 4, 15), QColor(0, 0, 0, 145))
+            painter.setPen(QPen(QColor('#ffffff'), 1.7))
+            painter.drawLine(QPointF(right - scale_width, base), QPointF(right, base))
+            painter.drawText(QPointF(right - text_width, base - 3), text)
+        painter.restore()
+
+    def _paint_inset_connections(self, painter):
+        refs = {ref.ref_uid: ref for ref in self.current_figure().panel_refs if ref.visible}
+        painter.save()
+        painter.setPen(QPen(QColor('#f5b942'), 1.2, Qt.PenStyle.DashLine))
+        for child in refs.values():
+            parent = refs.get(child.inset_parent_uid)
+            if parent is None or not child.crop_rect:
+                continue
+            calibration = self.calibrated_image(self.project.get_panel(parent.panel_uid))
+            if calibration is None:
+                continue
+            aspect = calibration[0] / calibration[1]
+            x, y, w, h = parent_crop = self.visible_crop(parent, aspect)
+            cx, cy, cw, ch = child_crop = self.visible_crop(child, aspect)
+            box = self.image_target(self._reference_rect(parent), parent_crop, aspect)
+            inset = self.image_target(self._reference_rect(child), child_crop, aspect)
+            right = inset.center().x() >= box.center().x()
+            from_x = box.left() + ((cx + cw if right else cx) - x) * box.width() / w
+            to_x = inset.left() if right else inset.right()
+            for from_y, to_y in ((cy, inset.top()), (cy + ch, inset.bottom())):
+                painter.drawLine(QPointF(from_x, box.top() + (from_y - y) * box.height() / h), QPointF(to_x, to_y))
+        painter.restore()
 
     def is_panel_placed(self, panel_uuid: str) -> bool:
         if self.project is None:
@@ -727,6 +1124,8 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
     def current_figure(self) -> ComposerFigure:
         if self.project is None:
             raise RuntimeError("ComposerCanvas has no project.")
+        if self._publication_figure is not None:
+            return self._publication_figure
         return self.project.ensure_active_composer_figure()
 
     def reference_changed(self) -> None:
@@ -761,13 +1160,35 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         if follow and not any(r.ref_uid==label.properties.get('panel_ref_uid') for r in figure.panel_refs):
             return False
         label.properties['follow_panel']=bool(follow)
+        if follow:
+            ref = next(ref for ref in figure.panel_refs if ref.ref_uid == label.properties['panel_ref_uid'])
+            label.properties['offset_x_mm'] = label.x_mm - ref.x_mm
+            label.properties['offset_y_mm'] = label.y_mm - ref.y_mm
         sync_panel_labels(figure,MM_TO_PX)
         self.annotation_changed()
         self.render()
         return True
 
-    def _renumber_auto_labels(self) -> None:
-        refs = sorted(self.current_figure().panel_refs, key=lambda ref: (ref.y_mm, ref.x_mm, ref.layer_index))
+    def _renumber_auto_labels(self,force=False) -> None:
+        fig=self.current_figure()
+        if not force and fig.canvas.get('keep_labels',True):
+            return
+        if not force:
+            from core.composer_page import reading
+            reserved={r.figure_label.casefold() for r in fig.panel_refs if r.label_locked}
+            i=0
+            for r in reading(r for r in fig.panel_refs if r.visible and not r.label_locked):
+                case=fig.global_style.get('panel_label_case')
+                while default_panel_label(i,case).casefold() in reserved:
+                    i+=1
+                r.figure_label=default_panel_label(i,case)
+                r.label_auto=True
+                a=label_for_reference(fig,r.ref_uid)
+                if a:
+                    a.properties['label_auto']=True
+                i+=1
+            return
+        refs = [ref for row in panel_rows(ref for ref in self.current_figure().panel_refs if ref.visible) for ref in row]
         label_case = self.current_figure().global_style.get("panel_label_case", "lowercase")
         for index, ref in enumerate(refs):
             if ref.label_auto and not ref.label_locked:
@@ -845,6 +1266,9 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         if ref_uids:
             figure.panel_refs = [ref for ref in figure.panel_refs if ref.ref_uid not in ref_uids or ref.locked]
             remaining={r.ref_uid for r in figure.panel_refs}
+            for ref in figure.panel_refs:
+                if ref.inset_parent_uid not in remaining:
+                    ref.inset_parent_uid = ''
             figure.annotations=[a for a in figure.annotations if not(a.properties.get('role')=='panel_label' and a.properties.get('follow_panel',True) and a.properties.get('panel_ref_uid') not in remaining)]
             self._renumber_auto_labels()
         if annotation_uids:
@@ -868,8 +1292,9 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             ref = next((candidate for candidate in self.current_figure().panel_refs if candidate.ref_uid == ref_uid), None)
             if ref is None or ref.locked:
                 continue
-            ref.width_mm = max(5.0, ref.width_mm * factor)
-            ref.height_mm = max(5.0, ref.height_mm * factor)
+            k=max(factor,5/max(.001,min(ref.width_mm,ref.height_mm)))
+            ref.width_mm*=k
+            ref.height_mm*=k
             changed = True
         if changed:
             self.reference_changed()
@@ -939,7 +1364,8 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         model.y_mm = float(record.y)
         if isinstance(model, PanelReference):
             model.width_mm = max(5.0, float(record.width))
-            model.height_mm = max(5.0, float(record.height))
+            model.height_mm = (model.width_mm*model.base_h_mm/max(.001,model.base_w_mm)
+                               if model.internal_layout else max(5.0, float(record.height)))
         elif isinstance(model, AnnotationObject) and model.type == "shape":
             model.properties["width_mm"] = max(5.0, float(record.width))
             model.properties["height_mm"] = max(5.0, float(record.height))
@@ -948,8 +1374,11 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         for record in records:
             self._commit_record_geometry(record)
 
-    def align_selected(self, mode: str) -> None:
+    def align_selected(self, mode: str, *, panels_only=False) -> None:
         records = self._selected_records()
+        if panels_only:
+            panel_ids = {ref.ref_uid for ref in self.current_figure().panel_refs}
+            records = [record for record in records if record.uid in panel_ids]
         if not align_records(records, mode):
             return
         self._commit_records_geometry(records)
@@ -1048,10 +1477,15 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                 for item in self.scene.selectedItems()
                 if item.data(0) in {"panel_ref", "annotation"}
             }
+        figure = self.current_figure() if self.project is not None else None
+        visible_ids = {ref.ref_uid for ref in figure.panel_refs if ref.visible} if figure is not None else set()
+        retained = {item.ref.ref_uid: (item.native_raster_identity, item._source_pixmap)
+                    for item in self.scene.items() if isinstance(item, ComposerPanelItem)
+                    and item.native_raster_identity is not None and item._source_pixmap is not None
+                    and item.ref.ref_uid in visible_ids}
         self.updating_scene = True
         self.scene.clear()
         try:
-            figure = self.current_figure() if self.project is not None else None
             if figure is not None:
                 sync_panel_labels(figure,MM_TO_PX)
             canvas = figure.canvas if figure is not None else {}
@@ -1071,8 +1505,15 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                     panel = self.project.get_panel(ref.panel_uid) if self.project is not None else None
                     if panel is None:
                         continue
-                    pixmap = self._panel_pixmap(panel, int(ref.width_mm * MM_TO_PX), int(ref.height_mm * MM_TO_PX), ref=ref)
+                    identity, pixmap = None, None
+                    if not ref.internal_layout:
+                        identity = self._native_raster_identity(panel)
+                        previous, pixmap = retained.get(ref.ref_uid, (None, None))
+                        if pixmap is None or identity != previous:
+                            pixmap = self._panel_pixmap(panel, int(ref.width_mm * MM_TO_PX),
+                                                        int(ref.height_mm * MM_TO_PX), ref=ref)
                     item = ComposerPanelItem(self, ref, panel, pixmap)
+                    item.native_raster_identity = identity
                     self.scene.addItem(item)
                     if ref.ref_uid in selected_uids:
                         item.setSelected(True)
@@ -1090,11 +1531,28 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                         item.setSelected(True)
 
             self.scene.setSceneRect(self.paper_rect)
+            selected_now = self.scene.selectedItems()
+            if len(selected_now) > 1:
+                for item in selected_now:
+                    if isinstance(item, ComposerPanelItem):
+                        item.set_handles_visible(False)
             self._apply_canvas_zoom()
         finally:
             self.updating_scene = False
+        self.scene_rendered.emit()
 
     def _render_layout_guides(self) -> None:
+        if self.project is not None and 'label_preset' in self.current_figure().canvas:
+            margin = float(self.current_figure().canvas.get('margin_mm', 4)) * MM_TO_PX
+            bounds = self.paper_rect.adjusted(margin, margin, -margin, -margin)
+            guide = self.scene.addRect(bounds, QPen(QColor('#67d9e9'), 0, Qt.PenStyle.DashLine))
+            guide.setZValue(-5)
+            if not self.current_figure().panel_refs and not self.current_figure().annotations:
+                hint = self.scene.addText(tr('drop_panel_object'))
+                hint.setData(0, 'composer_guide_hint')
+                hint.setDefaultTextColor(QColor('#777777'))
+                hint.setPos(self.paper_rect.center() - hint.boundingRect().center())
+            return
         for cell in self.layout_model.cells:
             rect = QRectF(
                 cell.x_mm * MM_TO_PX,
@@ -1120,7 +1578,19 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         self.schedule_recenter_after_layout()
 
     def _fit_target_rect(self) -> QRectF:
+        if self.project is not None and 'label_preset' in self.current_figure().canvas:
+            return self.paper_rect.adjusted(-34, -64, 20, 22)
         return QRectF(self.paper_rect)
+
+    def fit_to_width(self) -> None:
+        bounds = self._fit_target_rect()
+        scrollbar = self.view.verticalScrollBar()
+        width = min(self.view.viewport().width(),
+                    self.view.maximumViewportSize().width() - scrollbar.sizeHint().width()) - 24
+        if width <= 0 or bounds.isEmpty():
+            return
+        self._view_controller.zoom_by(width / bounds.width() / max(0.01, self.view.transform().m11()))
+        self._view_controller.pan_by(0, scrollbar.maximum() - scrollbar.minimum() + 1)
 
     def _has_canvas_content(self) -> bool:
         return any(isinstance(item, (ComposerPanelItem, ComposerTextItem, ComposerShapeItem))
@@ -1165,12 +1635,13 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
 
     def _panel_pixmap(self, panel, width: int, height: int, *, ref: PanelReference | None = None) -> QPixmap | None:
         try:
+            content = self._panel_content_rect(QRectF(0, 0, width, height))
             plot_bytes = self._plot_payload_bytes_for_ref(
                 panel,
                 ref,
                 "svg",
-                max(width, 1),
-                max(height, 1),
+                max(content.width(), 1),
+                max(content.height(), 1),
                 COMPOSER_PREVIEW_DPI,
             )
             if plot_bytes:
@@ -1187,6 +1658,8 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             if isinstance(panel, ExternalImagePanel):
                 source_path = self._external_source_path(panel)
                 suffix = compound_suffix(source_path) if source_path is not None else ""
+                if source_path is not None and source_path.is_file() and suffix == '.pdf':
+                    return self._external_pixmap(source_path, max(width, 256), max(height, 256))
                 if source_path is not None and source_path.exists() and suffix in COMPOSER_NATIVE_RASTER_SUFFIXES:
                     # Canvas panels retain native source dimensions; OME inputs
                     # use ExternalImagePanel's existing multichannel merge.
@@ -1257,11 +1730,39 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             if isinstance(panel, ExternalImagePanel) and fmt == "svg":
                 source = self._external_source_path(panel)
                 if source is not None and source.suffix.lower() == ".svg" and source.exists():
-                    return apply_svg_text_overrides(source.read_bytes(),
+                    data=apply_svg_text_overrides(source.read_bytes(),
                         ref.chart_text_overrides.get("svg", {}) if ref is not None else {})
+                    if ref and self.project and panel.data.get('export_item_key')=='wb_layout':
+                        style=ref.print_typography or self.current_figure().global_style.get('print_typography')
+                        if style and not style.get('charts_only'):
+                            from xml.etree import ElementTree as ET
+                            from ui.widgets.source_visual import serialize
+                            from core.composer_publication import _svg_text
+                            root=ET.fromstring(data)
+                            vb=QSvgRenderer(data).viewBoxF()
+                            crop=self.visible_crop(ref,vb.width()/vb.height())
+                            box=self.image_target(self._reference_rect(ref),crop,vb.width()/vb.height())
+                            unit=self._export_painter_scale(72)*25.4/72
+                            sizes=_svg_text(root,box.width()*unit/crop[2],box.height()*unit/crop[3])
+                            nodes=list(root.iter('{http://www.w3.org/2000/svg}text'))
+                            for node,(pt,*_) in zip(nodes,sizes):
+                                if pt>0:
+                                    # Use an integral SVG font size so Qt does not round fractional glyphs.
+                                    size=float(node.get('font-size','8'))*style['label_pt']/pt
+                                    x,y=float(node.get('x','0')),float(node.get('y','0'))
+                                    k=size/100
+                                    node.set('font-size','100')
+                                    node.set('transform',f'matrix({k},0,0,{k},{x*(1-k)},{y*(1-k)})')
+                                if style.get('font_family'):node.set('font-family',style['font_family'])
+                            data=serialize(root)
+                    return data
             return None
         kind = effective_composer_chart_kind(panel, ref, payload)
         kind = normalize_chart_kind(kind, default=kind)
+        typography = (ref.print_typography or (self.current_figure().global_style.get('print_typography') if self.project is not None else None)) if ref is not None else None
+        if typography and typography.get('charts_only'):
+            typography={key:value for key,value in typography.items() if key!='charts_only'}
+        mm_per_scene_unit = self._export_painter_scale(72) * MM_PER_INCH / 72 if typography else 1 / MM_TO_PX
         svg_text_overrides = self._plot_svg_text_overrides_for_ref(panel, ref)
         key = plot_payload_cache_key(
             panel,
@@ -1272,7 +1773,8 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             height=max(1, int(height)),
             dpi=max(72, int(dpi)),
             svg_text_overrides=svg_text_overrides,
-        ) + (str(fmt).lower().lstrip("."), repr(getattr(ref, "chart_text_overrides", {}).get(kind, {})))
+        ) + (str(fmt).lower().lstrip("."), repr(getattr(ref, "chart_text_overrides", {}).get(kind, {})),
+             tuple((typography or {}).items()), float(width), float(height), mm_per_scene_unit)
         cached = self._plot_payload_bytes_cache.get(key)
         if cached is not None:
             self._plot_payload_bytes_cache.move_to_end(key)
@@ -1282,10 +1784,11 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                 payload,
                 fmt=fmt,
                 chart_kind=kind,
-                width_mm=max(0.1, float(width) / MM_TO_PX),
-                height_mm=max(0.1, float(height) / MM_TO_PX),
+                width_mm=max(0.1, float(width) * mm_per_scene_unit),
+                height_mm=max(0.1, float(height) * mm_per_scene_unit),
                 dpi=max(72, int(dpi)),
                 svg_text_overrides=svg_text_overrides,
+                physical_typography=typography,
             )
         except (TypeError, ValueError, KeyError, RuntimeError):
             return None
@@ -1379,6 +1882,17 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
     def _file_cache_identity(self, path: Path) -> tuple[str, int, int]:
         stat = path.stat()
         return (str(path.resolve()), int(stat.st_size), int(stat.st_mtime_ns))
+
+    def _native_raster_identity(self, panel):
+        if not isinstance(panel, ExternalImagePanel) or self._plot_payload_for_ref(panel, None) is not None:
+            return None
+        path = self._external_source_path(panel)
+        if path is not None and compound_suffix(path) in COMPOSER_NATIVE_RASTER_SUFFIXES:
+            try:
+                return self._file_cache_identity(path)
+            except OSError:
+                return None
+        return None
 
     def _cached_raster_pixmap(self, path: Path, width: int, height: int) -> QPixmap | None:
         try:
@@ -1534,9 +2048,11 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             channels.append(np.full(rgba.shape[:2], 255, dtype=np.uint8))
         return np.stack(channels[:4], axis=-1)
 
-    def preflight_export(self, dpi: int = 300) -> list[dict[str, str]]:
+    def preflight_export(self, dpi: int = 300, *, minimum_source_dpi=None) -> list[dict[str, str]]:
+        from ui.labels import label as L
+        from ui.composer_assets import asset_name
         if self.project is None:
-            return [{"severity": "error", "message": "No active project."}]
+            return [{"severity": "error", "message": L("请先打开工程。", "No active project.")}]
         figure = self.current_figure()
         canvas_width = float(figure.canvas.get("width_mm", self.layout_model.width_mm))
         canvas_height = float(figure.canvas.get("height_mm", self.layout_model.height_mm))
@@ -1544,6 +2060,11 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         annotation_items={str(item.data(1)):item for item in self.scene.items()
                           if item.data(0)=='annotation' and item.parentItem() is None}
         messages: list[dict[str, str]] = []
+        panel_bounds = {
+            ref.ref_uid: QRectF(ref.x_mm * MM_TO_PX, ref.y_mm * MM_TO_PX,
+                                ref.width_mm * MM_TO_PX, ref.height_mm * MM_TO_PX)
+            for ref in figure.panel_refs if ref.visible
+        }
         visible_labels: list[str] = []
         hidden_count = 0
         for ref in figure.panel_refs:
@@ -1552,100 +2073,227 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                 hidden_count += 1
                 continue
             if ref.x_mm < 0 or ref.y_mm < 0 or ref.x_mm + ref.width_mm > canvas_width or ref.y_mm + ref.height_mm > canvas_height:
-                messages.append({"severity": "warning", "message": f"{ref.figure_label or ref.panel_uid} extends outside the canvas."})
+                messages.append({"severity": "warning", "message": L(f"子图 {ref.figure_label or ref.panel_uid} 超出画布。", f"{ref.figure_label or ref.panel_uid} extends outside the canvas.")})
             if ref.label_visible:
                 if ref.figure_label:
                     visible_labels.append(ref.figure_label)
                 else:
-                    messages.append({"severity": "warning", "message": f"{ref.panel_uid} has no figure label."})
+                    messages.append({"severity": "warning", "message": L(f"子图 {ref.panel_uid} 缺少角标。", f"{ref.panel_uid} has no figure label.")})
             panel = self.project.get_panel(ref.panel_uid)
-            if isinstance(panel, ExternalImagePanel):
+            if ref.internal_layout:
+                model = PanelLayout.from_dict(ref.internal_layout)
+                rects = self.placed_cells(ref,model)
+                from ui.widgets.composer_panel_painter import conflicting_headers
+                if conflicting_headers(model,rects):
+                    messages.append(dict(severity='error',object_uid=ref.ref_uid,
+                        message=L(f'{ref.figure_label} · 图格位置与表头或分组冲突，请恢复规则网格并核对标注。',
+                                  f'{ref.figure_label} · Cells conflict with headers or groups. Restore the grid and check labels.')))
+                from ui.widgets.composer_export_inspection import composite_text_size
+                minimum=composite_text_size(ref)
+                if minimum is not None and minimum<5:
+                    messages.append(dict(severity='warning',object_uid=ref.ref_uid,
+                        message=L(f'{ref.figure_label} · 图内最小字号约 {minimum:.1f} pt，请放大或编辑内部字号。',
+                                  f'{ref.figure_label} · Smallest label ≈ {minimum:.1f} pt. Enlarge or edit inside.')))
+                for (r,c),target in rects.items():
+                    cell = model.cells[r][c]
+                    if not cell.asset:
+                        continue
+                    asset = self.project.get_panel(cell.asset)
+                    position = f'{ref.figure_label} / {r+1}×{c+1}'
+                    if asset is None:
+                        messages.append({'severity':'error','message':L(f"{position} 缺少图格素材。", f'{position}: missing cell source.')})
+                        continue
+                    path = self._external_source_path(asset) if isinstance(asset,ExternalImagePanel) else None
+                    if isinstance(asset,ExternalImagePanel) and (path is None or not path.is_file()):
+                        messages.append({'severity':'error','message':L(f"{position} 找不到外部图片。", f'{position}: missing external image.')})
+                    elif path and compound_suffix(path) in COMPOSER_NATIVE_RASTER_SUFFIXES:
+                        width,height=self._source_pixel_size(path)
+                        if width<=0 or height<=0:
+                            continue
+                        calibration=self.calibrated_image(asset)
+                        physical=(calibration[2],calibration[3]) if calibration else None
+                        if cell.width_um:
+                            physical=(cell.width_um/width,)*2
+                        crop=cell_crop(cell,width,height,target,physical)
+                        points=self._export_painter_scale(72)
+                        effective=min(width*crop[2]*72/(target.width()*points),
+                                      height*crop[3]*72/(target.height()*points))
+                        if effective<(minimum_source_dpi if minimum_source_dpi is not None else dpi):
+                            messages.append({'severity':'warning','code':'effective_crop_dpi',
+                                             'message':f'{position}: {effective:.0f} DPI'})
+                    if isinstance(asset,ExternalImagePanel) and asset.data.get('source_panel_uuid'):
+                        parent=self.project.get_panel(str(asset.data['source_panel_uuid']))
+                        if parent is None or self._external_panel_is_stale(asset,parent,path):
+                            messages.append({'severity':'warning','message':L(f"{position} 的源图已更改，请核对后刷新。", f'{position}: generated asset may be stale.')})
+            elif isinstance(panel, ExternalImagePanel):
                 source_path = self._external_source_path(panel)
                 if source_path is None or not source_path.exists():
-                    messages.append({"severity": "error", "message": f"Missing external source for {panel.panel_id}."})
+                    messages.append({"severity": "error", "message": L(f"找不到「{asset_name(panel)}」的源文件。", f"Missing external source for {asset_name(panel)}.")})
                 elif source_path.suffix.lower() not in {".svg", ".pdf"}:
                     width_px, height_px = self._source_pixel_size(source_path)
                     if width_px and height_px:
-                        export_width_in = max(ref.width_mm / MM_PER_INCH, 0.001)
-                        export_height_in = max(ref.height_mm / MM_PER_INCH, 0.001)
-                        effective_dpi = min(width_px / export_width_in, height_px / export_height_in)
-                        if effective_dpi < dpi:
-                            messages.append({"severity": "warning", "message": f"{panel.panel_id} effective resolution is {effective_dpi:.0f} DPI."})
+                        aspect = width_px / height_px
+                        crop = self.visible_crop(ref, aspect)
+                        target = self.image_target(self._reference_rect(ref), crop, aspect)
+                        points = self._export_painter_scale(72)
+                        effective_dpi = min(width_px * crop[2] * 72 / (target.width() * points),
+                                            height_px * crop[3] * 72 / (target.height() * points))
+                        if effective_dpi < (minimum_source_dpi if minimum_source_dpi is not None else dpi):
+                            name=asset_name(panel)
+                            if panel.data.get('export_item_key') and panel.panel_id!=name:
+                                name+=f' ({panel.panel_id})'
+                            text=L(f'{name} 的有效分辨率为 {effective_dpi:.0f} DPI。',f'{name} effective resolution is {effective_dpi:.0f} DPI.')
+                            messages.append({'severity': 'warning', 'code': 'effective_crop_dpi', 'message': text})
                 source_panel_uuid = str(panel.data.get("source_panel_uuid", "")).strip()
                 if source_panel_uuid:
                     source_panel = self.project.get_panel(source_panel_uuid)
                     if source_panel is None:
-                        messages.append({"severity": "warning", "message": f"{panel.panel_id} source panel is no longer in the project."})
+                        messages.append({"severity": "warning", "message": L(f"「{asset_name(panel)}」的来源已从工程移除。", f"{asset_name(panel)} source panel is no longer in the project.")})
                     elif self._external_panel_is_stale(panel, source_panel, source_path):
-                        messages.append({"severity": "warning", "message": f"{panel.panel_id} generated asset may be stale relative to its source panel."})
+                        messages.append({"severity": "warning", "message": L(f"「{asset_name(panel)}」的来源已更改，请核对后刷新。", f"{asset_name(panel)} generated asset may be stale relative to its source panel.")})
             for message in messages[first_message:]:message['object_uid']=ref.ref_uid
         duplicates = sorted({label for label in visible_labels if visible_labels.count(label) > 1})
         for label in duplicates:
-            messages.append({"severity": "warning", "message": f"Duplicate panel label: {label}."})
+            messages.append({"severity": "warning", "message": L(f"角标 {label} 重复。", f"Duplicate panel label: {label}.")})
         if hidden_count:
-            messages.append({"severity": "info", "message": f"{hidden_count} hidden object(s) will not be exported."})
+            messages.append({"severity": "info", "message": L(f"已隐藏的 {hidden_count} 个对象不会导出。", f"{hidden_count} hidden object(s) will not be exported.")})
         for annotation in figure.annotations:
-            if not annotation.visible:
+            if not label_is_visible(figure, annotation):
                 hidden_count += 1
                 continue
             if annotation.type == "text":
                 font_size = float(annotation.properties.get("font_size_pt", 8.0))
                 if font_size < 5.0:
-                    messages.append({"severity": "warning", "message": f"Text annotation below 5 pt: {annotation.properties.get('content', '')}.",
+                    messages.append({"severity": "warning", "message": L(f"文字小于 5 pt：{annotation.properties.get('content', '')}。", f"Text annotation below 5 pt: {annotation.properties.get('content', '')}."),
                                      "object_uid":annotation.annotation_uid})
             if annotation.type in {'text','shape'}:
                 item=annotation_items.get(annotation.annotation_uid)
                 if item is None:
-                    obj=annotation_layout_object(annotation,MM_TO_PX)
+                    obj=self.annotation_object(annotation)
                     item=SharedTextItem(obj) if annotation.type=='text' else SharedShapeItem(obj)
                 # Own bounds include rotation, text height, stroke and arrowheads,
                 # but never child editor resize handles.
                 if not page_bounds.contains(item.sceneBoundingRect()):
                     label='Text' if annotation.type=='text' else 'Shape'
                     detail=annotation.properties.get('content',annotation.properties.get('shape_type',''))
-                    messages.append({"severity":"warning","message":f"{label} annotation outside canvas: {detail}.",
+                    messages.append({"severity":"warning","message":L(f"标注超出画布：{detail}。", f"{label} annotation outside canvas: {detail}."),
                                      "object_uid":annotation.annotation_uid})
+                if annotation.properties.get('role') == 'panel_label':
+                    owner = annotation.properties.get('panel_ref_uid')
+                    bounds = item.sceneBoundingRect()
+                    if any(uid != owner and bounds.intersects(panel_rect) for uid, panel_rect in panel_bounds.items()):
+                        text = str(annotation.properties.get('content', ''))
+                        messages.append({"severity": "warning", "object_uid": annotation.annotation_uid,
+                                         "message": tr("composer_label_overlaps_panel").format(label=text)})
         figure.export_settings["last_preflight"] = {"dpi": int(dpi), "messages": messages, "timestamp": utc_now_iso()}
         return messages
 
     def export_figure(self, path: str | Path, dpi: int = 300, include_source_data: bool = False) -> Path:
         target = Path(path)
-        suffix = target.suffix.lower()
         if self.project is None:
             raise RuntimeError("ComposerCanvas has no project.")
         target.parent.mkdir(parents=True, exist_ok=True)
         self.preflight_export(dpi=dpi)
         try:
-            if suffix == ".pdf":
-                self._export_pdf(target, dpi)
-            elif suffix == ".svg":
-                width_scene, height_scene = self._export_scene_size()
-                generator = QSvgGenerator()
-                generator.setFileName(str(target))
-                generator.setResolution(int(SVG_DPI))
-                generator.setSize(QSize(round(width_scene), round(height_scene)))
-                generator.setViewBox(QRectF(0, 0, width_scene, height_scene))
-                generator.setTitle("ScieFig Composer Export")
-                painter = QPainter(generator)
-                self._paint_export(painter, dpi)
-                painter.end()
-                if self.current_figure().canvas.get('unit_contract')=='physical_mm':
-                    import xml.etree.ElementTree as ET
-                    document=ET.parse(target)
-                    width_mm,height_mm=self._export_page_size_mm()
-                    document.getroot().set('width',f'{width_mm:g}mm')
-                    document.getroot().set('height',f'{height_mm:g}mm')
-                    document.write(target,encoding='utf-8',xml_declaration=True)
-            elif suffix in {".png", ".tif", ".tiff"}:
-                self._export_raster(target, dpi)
-            else:
-                raise ValueError(f"Unsupported Composer export format: {suffix}")
+            self.write_publication_file(target, dpi)
         finally:
             self.render(show_guides=True)
         self._record_export(target, dpi)
         if include_source_data:
             self.export_source_data_package(target)
         return target
+
+    def export_figures(self, path: str | Path, dpi: int = 300, include_source_data: bool = False) -> Path:
+        from contextlib import nullcontext
+        import pymupdf
+
+        self.current_figure()
+        figures = tuple(self.project.composer_figures)
+        target = Path(path)
+        suffix = target.suffix.lower()
+        if suffix not in {'.pdf', '.svg', '.png', '.tif', '.tiff'}:
+            raise ValueError(f'Unsupported Composer export format: {suffix}')
+        combined = suffix == '.pdf'
+        destination = target if combined else target.with_name(f'{target.stem}_{suffix[1:]}')
+        source_name = f'{target.stem}_source'
+        source_destination = target.with_name(source_name)
+        if not combined and destination.exists():
+            raise FileExistsError(destination)
+        if combined and include_source_data and source_destination.exists():
+            raise FileExistsError(source_destination)
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        records = []
+        with TemporaryDirectory(prefix='.sciefig-export-', dir=target.parent) as folder:
+            staged = Path(folder) / destination.name
+            if not combined:
+                staged.mkdir()
+            try:
+                with (pymupdf.open() if combined else nullcontext()) as pdf:
+                    for number, figure in enumerate(figures, 1):
+                        self._publication_figure = figure
+                        page_name = f'{target.stem}-{number:02d}{suffix}'
+                        if combined:
+                            with pymupdf.open(stream=self._publication_pdf(dpi), filetype='pdf') as page:
+                                pdf.insert_pdf(page)
+                            records.append((figure, destination))
+                            if include_source_data:
+                                self.export_source_data_package(Path(folder) / source_name / page_name, audit=False)
+                        else:
+                            self.write_publication_file(staged / page_name, dpi)
+                            records.append((figure, destination / page_name))
+                            if include_source_data:
+                                self.export_source_data_package(staged / page_name, audit=False)
+                    if combined:
+                        pdf.save(staged, garbage=3, deflate=True)
+            finally:
+                self._publication_figure = None
+            if combined and include_source_data:
+                sources = Path(folder) / source_name
+                sources.rename(source_destination)
+                try:
+                    staged.replace(destination)
+                except OSError:
+                    source_destination.rename(sources)
+                    raise
+            elif combined:
+                staged.replace(destination)
+            else:
+                staged.rename(destination)
+
+        for figure, output in records:
+            self._record_export(output, dpi, figure=figure)
+        return destination
+
+    def write_publication_file(self, target: Path, dpi: int) -> None:
+        suffix = target.suffix.lower()
+        if suffix == '.pdf':
+            self._export_pdf(target, dpi)
+        elif suffix == '.svg':
+            width_scene, height_scene = self._export_scene_size()
+            generator = QSvgGenerator()
+            generator.setFileName(str(target))
+            generator.setResolution(int(SVG_DPI))
+            generator.setSize(QSize(round(width_scene), round(height_scene)))
+            generator.setViewBox(QRectF(0, 0, width_scene, height_scene))
+            generator.setTitle('ScieFig Composer Export')
+            painter = QPainter(generator)
+            try:
+                self._paint_export(painter, dpi)
+            finally:
+                painter.end()
+            if self.current_figure().canvas.get('unit_contract') == 'physical_mm':
+                import xml.etree.ElementTree as ET
+
+                document = ET.parse(target)
+                width_mm, height_mm = self._export_page_size_mm()
+                document.getroot().set('width', f'{width_mm:g}mm')
+                document.getroot().set('height', f'{height_mm:g}mm')
+                document.write(target, encoding='utf-8', xml_declaration=True)
+        elif suffix in {'.png', '.tif', '.tiff'}:
+            self._export_raster(target, dpi)
+        else:
+            raise ValueError(f'Unsupported Composer export format: {suffix}')
 
     def _canvas_size_mm(self) -> tuple[float, float]:
         figure = self.current_figure()
@@ -1668,15 +2316,158 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         return dpi/(MM_PER_INCH*MM_TO_PX) if self.current_figure().canvas.get('unit_contract')=='physical_mm' else dpi/SVG_DPI
 
     def _export_pdf(self, target: Path, dpi: int) -> None:
+        target.write_bytes(self._publication_pdf(dpi))
+
+    def _pdf_writer(self, destination, dpi):
         width_mm, height_mm = self._export_page_size_mm()
-        writer = QPdfWriter(str(target))
+        writer = QPdfWriter(destination)
         writer.setResolution(int(dpi))
         writer.setPageSize(QPageSize(QSizeF(width_mm, height_mm), QPageSize.Unit.Millimeter))
         writer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter)
+        return writer
+
+    def _qt_pdf_layer(self, dpi, layers, *, background=False):
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        writer = self._pdf_writer(buffer, dpi)
         painter = QPainter(writer)
-        painter.scale(self._export_painter_scale(dpi),self._export_painter_scale(dpi))
-        self._paint_export(painter, dpi)
-        painter.end()
+        scale = self._export_painter_scale(dpi)
+        painter.scale(scale, scale)
+        try:
+            if background:
+                self._paint_export_background(painter)
+            for kind, item in layers:
+                if kind == 'annotation':
+                    self._paint_annotation(painter, item)
+                elif kind == 'connections':
+                    self._paint_inset_connections(painter)
+                elif kind == 'decoration':
+                    self._paint_panel_decoration(painter, item)
+                elif kind == 'composite_pdf':
+                    self.paint_internal_panel(painter,item,self._reference_rect(item),dpi,skip_pdf=True)
+                    self._paint_panel_decoration(painter,item)
+                else:
+                    self._paint_panel_ref(painter, item, dpi)
+        finally:
+            painter.end()
+        del writer
+        return bytes(buffer.data())
+
+    def _publication_pdf(self, dpi):
+        import pymupdf
+
+        layers = self._export_layers()
+        typography = self.current_figure().global_style.get('print_typography')
+        external = any(kind == 'panel' and ref.visible and
+                       (self._external_pdf_path(ref) is not None or self.internal_pdf_sources(ref) or ref.print_typography)
+                       for kind, ref in layers)
+        if not external and not typography:
+            return self._qt_pdf_layer(dpi, layers, background=True)
+
+        width_mm, height_mm = self._export_page_size_mm()
+        unit = self._export_painter_scale(72)
+        pending = []
+        label_fonts = {}
+        with pymupdf.open() as document:
+            page = document.new_page(width=width_mm * 72 / MM_PER_INCH, height=height_mm * 72 / MM_PER_INCH)
+
+            def flush(background=False):
+                if pending or background:
+                    with pymupdf.open(stream=self._qt_pdf_layer(dpi, pending, background=background), filetype='pdf') as part:
+                        if part[0].get_contents():
+                            page.show_pdf_page(page.rect, part, 0, keep_proportion=False)
+                    pending.clear()
+
+            def show_pdf(part, bounds, crop):
+                source = part[0]
+                if not source.get_contents():
+                    return
+                rect = source.rect
+                x, y, w, h = crop
+                clip = pymupdf.Rect(rect.x0 + x * rect.width, rect.y0 + y * rect.height,
+                                    rect.x0 + (x + w) * rect.width, rect.y0 + (y + h) * rect.height)
+                rotation = source.rotation
+                if rotation:
+                    clip = clip * source.derotation_matrix
+                    source.set_rotation(0)
+                box = pymupdf.Rect(bounds.left()*unit, bounds.top()*unit, bounds.right()*unit, bounds.bottom()*unit)
+                page.show_pdf_page(box, part, 0, clip=clip, rotate=-rotation)
+
+            flush(background=True)
+            for kind, item in layers:
+                if kind == 'connections':
+                    pending.append((kind, item))
+                    continue
+                label_owner = self.panel_reference(item.properties.get('panel_ref_uid')) if kind=='annotation' else None
+                printed_label = typography or (label_owner and label_owner.print_typography)
+                if (printed_label and kind == 'annotation' and item.properties.get('role') == 'panel_label'
+                        and label_is_visible(self.current_figure(), item)):
+                    flush()
+                    self._insert_pdf_label(page, item, unit, label_fonts)
+                    continue
+                if kind == 'panel' and item.visible and item.internal_layout:
+                    sources = self.internal_pdf_sources(item)
+                    if sources:
+                        flush()
+                        for source_path, bounds, crop, _ in sources:
+                            with pymupdf.open(source_path) as part:
+                                show_pdf(part, bounds, crop)
+                        pending.append(('composite_pdf',item))
+                    else:
+                        pending.append((kind,item))
+                    continue
+                panel_path = self._external_pdf_path(item) if kind == 'panel' and item.visible else None
+                vector = None
+                panel = self.project.get_panel(item.panel_uid) if kind == 'panel' and item.visible else None
+                rect = self._panel_content_rect(self._reference_rect(item)) if panel is not None else None
+                if panel_path is None and rect is not None and (typography or item.print_typography) and not item.chart_text_overrides:
+                    if not self._plot_svg_text_overrides_for_ref(panel, item):
+                        vector = self._plot_payload_bytes_for_ref(panel, item, 'pdf', rect.width(), rect.height(), dpi)
+                if panel_path is None and vector is None:
+                    pending.append((kind, item))
+                    continue
+                flush()
+                with (pymupdf.open(panel_path) if panel_path is not None
+                      else pymupdf.open(stream=vector, filetype='pdf')) as part:
+                    source = part[0].rect
+                    aspect = source.width / source.height
+                    crop = self.visible_crop(item, aspect) if panel_path is not None else FULL_FRAME
+                    box = self._fit_rect(rect, aspect * crop[2] / crop[3])
+                    show_pdf(part, box, crop)
+                if item.border:
+                    pending.append(('decoration', item))
+            flush()
+            return document.tobytes(garbage=3, deflate=True)
+
+    def _insert_pdf_label(self, page, annotation, unit, fonts):
+        import pymupdf
+        from matplotlib.font_manager import FontProperties, findfont
+
+        obj = self.annotation_object(annotation)
+        font_key = (obj.style.font_family, obj.style.bold, obj.style.italic)
+        if font_key not in fonts:
+            file = findfont(FontProperties(family=[font_key[0]], weight='bold' if font_key[1] else 'normal',
+                                           style='italic' if font_key[2] else 'normal'))
+            name = f'SFLabel{len(fonts)}'
+            font = pymupdf.Font(fontfile=file)
+            page.insert_font(fontname=name, fontfile=file)
+            fonts[font_key] = name, font
+        name, font = fonts[font_key]
+        size = obj.style.font_size_pt
+        x, y = annotation.x_mm * MM_TO_PX * unit, annotation.y_mm * MM_TO_PX * unit
+        baseline = pymupdf.Point(x, y + size * font.ascender)
+        origin = pymupdf.Point(x, y)
+        morph = (origin, pymupdf.Matrix(-obj.rotation_deg)) if obj.rotation_deg else None
+        _, background = self.label_appearance(annotation)
+        if background:
+            color = QColor(background)
+            rect = pymupdf.Rect(x - 2 * unit, y - unit, x + font.text_length(obj.text, fontsize=size) + 2 * unit,
+                                baseline.y - size * font.descender + unit)
+            page.draw_rect(rect, color=None, fill=(color.redF(), color.greenF(), color.blueF()),
+                           fill_opacity=color.alphaF(), morph=morph)
+        color = QColor(obj.style.text_color)
+        page.insert_text(baseline, obj.text, fontsize=size, fontname=name, color=(color.redF(), color.greenF(), color.blueF()),
+                         morph=morph)
 
     def _export_raster(self, target: Path, dpi: int) -> None:
         width_mm, height_mm = self._export_page_size_mm()
@@ -1692,20 +2483,56 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         painter.scale(self._export_painter_scale(dpi),self._export_painter_scale(dpi))
         self._paint_export(painter, dpi)
         painter.end()
-        if not image.save(str(target)):
-            raise ValueError(f"Could not save Composer export: {target}")
+        writer = QImageWriter(str(target))
+        if target.suffix.lower() in {'.tif', '.tiff'}:
+            writer.setCompression(1)
+        if not writer.write(image):
+            raise ValueError(f"Could not save Composer export: {writer.errorString()}")
+
+    def export_preview(self, dpi, *, max_width=580, max_height=420):
+        width, height = self._export_scene_size()
+        scale = min(max_width / width, max_height / height)
+        image = QImage(max(1, round(width * scale)), max(1, round(height * scale)), QImage.Format.Format_RGB32)
+        painter = QPainter(image)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        painter.scale(scale, scale)
+        self._paint_export(painter, dpi)
+        painter.end()
+        return QPixmap.fromImage(image)
 
     def _paint_export(self, painter: QPainter, dpi: int) -> None:
-        figure = self.current_figure()
-        width_scene, height_scene = self._export_scene_size()
-        painter.fillRect(QRectF(0, 0, width_scene, height_scene), QColor("white"))
-        panel_layers = [(ref.layer_index, "panel", ref) for ref in figure.panel_refs]
-        annotation_layers = [(annotation.layer_index, "annotation", annotation) for annotation in figure.annotations]
-        for _layer, kind, item in sorted(panel_layers + annotation_layers, key=lambda value: value[0]):
-            if kind == "panel":
+        self._paint_export_background(painter)
+        for kind, item in self._export_layers():
+            if kind == 'panel':
                 self._paint_panel_ref(painter, item, dpi)
+            elif kind == 'connections':
+                self._paint_inset_connections(painter)
             else:
                 self._paint_annotation(painter, item)
+
+    def _paint_export_background(self, painter):
+        width_scene, height_scene = self._export_scene_size()
+        painter.fillRect(QRectF(0, 0, width_scene, height_scene), QColor("white"))
+
+    def _export_layers(self):
+        figure = self.current_figure()
+        panel_layers = [(ref.layer_index, "panel", ref) for ref in figure.panel_refs]
+        annotation_layers = [(annotation.layer_index, "annotation", annotation) for annotation in figure.annotations]
+        layers = [(kind, item) for _layer, kind, item in sorted(panel_layers + annotation_layers, key=lambda value: value[0])]
+        if any(ref.visible and ref.inset_parent_uid for ref in figure.panel_refs):
+            layers.append(('connections', None))
+        return layers
+
+    @staticmethod
+    def _reference_rect(ref):
+        return QRectF(ref.x_mm * MM_TO_PX, ref.y_mm * MM_TO_PX, ref.width_mm * MM_TO_PX, ref.height_mm * MM_TO_PX)
+
+    def _external_pdf_path(self, ref):
+        if ref.internal_layout:
+            return None
+        panel = self.project.get_panel(ref.panel_uid)
+        source = self._external_source_path(panel) if isinstance(panel, ExternalImagePanel) else None
+        return source if source is not None and source.suffix.lower() == '.pdf' and source.is_file() else None
 
     def _paint_panel_ref(self, painter: QPainter, ref: PanelReference, dpi: int) -> None:
         if not ref.visible or self.project is None:
@@ -1713,18 +2540,120 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         panel = self.project.get_panel(ref.panel_uid)
         if panel is None:
             return
-        rect = QRectF(ref.x_mm * MM_TO_PX, ref.y_mm * MM_TO_PX, ref.width_mm * MM_TO_PX, ref.height_mm * MM_TO_PX)
-        if isinstance(panel, ExternalImagePanel):
+        rect = self._reference_rect(ref)
+        if ref.internal_layout:
+            self.paint_internal_panel(painter, ref, rect, dpi)
+        elif isinstance(panel, ExternalImagePanel):
             self._paint_external_panel(painter, panel, rect, dpi, ref=ref)
         elif isinstance(panel, QPCRPanel):
             self._paint_qpcr_panel(painter, panel, rect, dpi, ref=ref)
         else:
             self._paint_raster_panel(painter, panel, rect, dpi)
+        self._paint_panel_decoration(painter, ref)
+
+    def _paint_panel_decoration(self, painter, ref):
+        panel = self.project.get_panel(ref.panel_uid)
+        rect = self._reference_rect(ref)
+        if not ref.internal_layout:
+            self.paint_image_marks(painter, ref, panel, rect)
         if ref.border:
             painter.save()
             painter.setPen(QPen(QColor(ref.border_color), ref.border_width_pt))
             painter.drawRect(rect)
             painter.restore()
+
+    def paint_internal_panel(self, painter, ref, rect, dpi, *, skip_pdf=False, preview_sources=None):
+        from ui.widgets.composer_panel_editor import panel_asset
+
+        model = PanelLayout.from_dict(ref.internal_layout)
+        styles = ref.print_typography or {}
+        sources = {} if preview_sources is None else preview_sources
+
+        def source(cell):
+            key = cell.asset, cell.width_um, cell.strip
+            if key not in sources:
+                sources[key] = panel_asset(self,cell,MM_TO_PX,preview=preview_sources is not None)
+            return sources[key]
+
+        def paint_content(cell, bounds, crop):
+            panel = self.project.get_panel(cell.asset)
+            if panel is None or cell.lane >= 0:
+                return False
+            virtual = PanelReference(panel_uid=cell.asset, source_module=self._panel_source_module(panel),
+                                     width_mm=bounds.width()/MM_TO_PX, height_mm=bounds.height()/MM_TO_PX,
+                                     crop_rect=crop, print_typography=styles)
+            vector = isinstance(panel, ExternalImagePanel) and panel.data.get('is_vector')
+            source_path = self._external_source_path(panel) if isinstance(panel, ExternalImagePanel) else None
+            if source_path is not None and source_path.is_file() and source_path.suffix.lower() == '.pdf':
+                if not skip_pdf:
+                    self._paint_flat_pdf(painter, source_path, bounds, None, dpi, cell=cell)
+                return True
+            if not vector and self._plot_payload_for_ref(panel, virtual) is None:
+                return False
+            if isinstance(panel, ExternalImagePanel):
+                self._paint_external_panel(painter,panel,bounds,dpi,ref=virtual)
+            elif isinstance(panel, QPCRPanel):
+                self._paint_qpcr_panel(painter,panel,bounds,dpi,ref=virtual)
+            else:
+                rendered = self._plot_payload_bytes_for_ref(panel,virtual,'svg',bounds.width(),bounds.height(),dpi)
+                if not rendered:
+                    return False
+                QSvgRenderer(QByteArray(rendered)).render(painter,bounds)
+            return True
+
+        painter.save()
+        painter.translate(rect.topLeft())
+        k=self.internal_scale(ref,model)
+        painter.scale(k,k)
+        paint_panel(painter,model,ref.base_w_mm*MM_TO_PX,MM_TO_PX,source,
+                    frame=QRectF(0,0,rect.width()/k,rect.height()/k),paint_content=paint_content)
+        painter.restore()
+
+    @staticmethod
+    def internal_scale(ref,model):
+        # Contain taller labels on an unchanged page frame.
+        height=panel_geometry(model,ref.base_w_mm*MM_TO_PX,MM_TO_PX)[3]
+        return min(ref.panel_scale,ref.height_mm*MM_TO_PX/max(.001,height))
+
+    @staticmethod
+    def placed_cells(ref,model):
+        scale=ComposerCanvas.internal_scale(ref,model)
+        return {key:QRectF(*(v*scale for v in rect.getRect()))
+                for key,rect in panel_geometry(model,ref.base_w_mm*MM_TO_PX,MM_TO_PX)[0].items()}
+
+    def internal_pdf_sources(self, ref):
+        if not ref.internal_layout:
+            return []
+        import pymupdf
+
+        model = PanelLayout.from_dict(ref.internal_layout)
+        frame = self._reference_rect(ref)
+        rectangles = self.placed_cells(ref,model)
+        result = []
+        for (r,c), bounds in rectangles.items():
+            cell = model.cells[r][c]
+            panel = self.project.get_panel(cell.asset)
+            if not isinstance(panel, ExternalImagePanel) or cell.lane >= 0:
+                continue
+            path = self._external_source_path(panel)
+            if path is None or path.suffix.lower() != '.pdf' or not path.is_file():
+                continue
+            visible = bounds.translated(frame.topLeft()).intersected(frame)
+            if visible.isEmpty():
+                continue
+            try:
+                with pymupdf.open(path) as source:
+                    original = source[0].rect
+                    crop = cell_crop(cell,original.width,original.height,bounds,None)
+            except (RuntimeError,OSError,ValueError,IndexError):
+                continue
+            if visible.size() != bounds.size():
+                x, y, w, h = crop
+                crop = (x + (visible.x() - frame.x() - bounds.x()) / bounds.width() * w,
+                        y + (visible.y() - frame.y() - bounds.y()) / bounds.height() * h,
+                        w * visible.width() / bounds.width(), h * visible.height() / bounds.height())
+            result.append((path,visible,crop,(r,c)))
+        return result
 
     def _paint_external_panel(
         self,
@@ -1746,7 +2675,10 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         if plot_bytes:
             renderer = QSvgRenderer(QByteArray(plot_bytes))
             if renderer.isValid():
-                renderer.render(painter, self._panel_content_rect(rect))
+                if self._plot_payload_for_ref(panel, ref) is not None:
+                    renderer.render(painter, self._panel_content_rect(rect))
+                else:
+                    self._paint_external_svg(painter, renderer, rect, ref)
             return
         source_path = self._external_source_path(panel)
         if source_path is None or not source_path.exists():
@@ -1755,15 +2687,21 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         if suffix == ".svg":
             renderer = QSvgRenderer(str(source_path))
             if renderer.isValid():
-                renderer.render(painter, self._panel_content_rect(rect))
+                self._paint_external_svg(painter, renderer, rect, ref)
+            return
+        if suffix == '.pdf':
+            self._paint_flat_pdf(painter, source_path, rect, ref, dpi)
             return
         if suffix in COMPOSER_NATIVE_RASTER_SUFFIXES:
             pixmap = self._native_external_pixmap(panel, source_path, suffix)
             if pixmap is None or pixmap.isNull():
                 return
-            content_rect = self._panel_content_rect(rect)
-            target_rect = self._fit_rect(content_rect, pixmap.width() / max(pixmap.height(), 1))
-            painter.drawPixmap(target_rect, pixmap, QRectF(pixmap.rect()))
+            aspect = pixmap.width() / max(pixmap.height(), 1)
+            crop = self.visible_crop(ref, aspect) if ref is not None else FULL_FRAME
+            target_rect = self.image_target(rect, crop, aspect)
+            source_rect = QRectF(crop[0] * pixmap.width(), crop[1] * pixmap.height(),
+                                 crop[2] * pixmap.width(), crop[3] * pixmap.height())
+            painter.drawPixmap(target_rect, pixmap, source_rect)
             return
         try:
             image = panel.render_preview(rect.width() / MM_TO_PX, rect.height() / MM_TO_PX, dpi=dpi)
@@ -1772,6 +2710,42 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         if image.isNull():
             return
         painter.drawImage(self._panel_content_rect(rect), image)
+
+    def _paint_external_svg(self, painter, renderer, rect, ref):
+        source = renderer.viewBoxF()
+        if source.isEmpty():
+            return
+        aspect = source.width() / source.height()
+        crop = self.visible_crop(ref, aspect) if ref is not None else FULL_FRAME
+        x, y, width, height = crop
+        target = self.image_target(rect, crop, aspect)
+        full = QRectF(target.x() - x * target.width() / width, target.y() - y * target.height() / height,
+                      target.width() / width, target.height() / height)
+        painter.save()
+        if crop != FULL_FRAME:
+            painter.setClipRect(target, Qt.ClipOperation.IntersectClip)
+        renderer.render(painter, full)
+        painter.restore()
+
+    def _paint_flat_pdf(self, painter, source, rect, ref, dpi, *, cell=None):
+        import pymupdf
+
+        with pymupdf.open(source) as doc:
+            page = doc[0]
+            aspect = page.rect.width / page.rect.height
+            if cell is None:
+                crop = self.visible_crop(ref, aspect) if ref is not None else FULL_FRAME
+                target = self.image_target(rect, crop, aspect)
+            else:
+                crop = cell_crop(cell, page.rect.width, page.rect.height, rect, None)
+                target = rect
+            x, y, width, height = crop
+            clip = pymupdf.Rect(x * page.rect.width, y * page.rect.height,
+                                (x + width) * page.rect.width, (y + height) * page.rect.height)
+            scale = target.width() * self._export_painter_scale(dpi) / clip.width
+            pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), clip=clip, alpha=False)
+            image = QImage.fromData(pixmap.tobytes('png'), 'PNG')
+        painter.drawImage(target, image)
 
     def _paint_qpcr_panel(
         self,
@@ -1828,8 +2802,90 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         painter.save()
         painter.translate(annotation.x_mm * MM_TO_PX, annotation.y_mm * MM_TO_PX)
         painter.rotate(float(properties.get("rotation_deg", 0.0)))
-        SharedTextLayout.render(painter, annotation_layout_object(annotation, MM_TO_PX))
+        obj = self.annotation_object(annotation)
+        if properties.get('role')=='bracket':paint_bracket(painter,obj)
+        _, background = self.label_appearance(annotation)
+        owner = self.panel_reference(properties.get('panel_ref_uid'))
+        printed_label = self.current_figure().global_style.get('print_typography') or (owner and owner.print_typography)
+        plain_print = properties.get('print_size') and not properties.get('text') and '\n' not in obj.text
+        if (properties.get('role') == 'panel_label' and printed_label) or plain_print:
+            font = QFont(obj.style.font_family)
+            font.setPixelSize(100)
+            font.setBold(obj.style.bold)
+            font.setItalic(obj.style.italic)
+            scale = obj.style.font_size_pt / (100 * self._export_painter_scale(72))
+            painter.scale(scale, scale)
+            painter.setFont(font)
+            metrics = QFontMetricsF(font, painter.device())
+            if background:
+                painter.fillRect(QRectF(-2 / scale, -1 / scale, metrics.horizontalAdvance(obj.text) + 4 / scale,
+                                        metrics.height() + 2 / scale), QColor(background))
+            painter.setPen(QColor(obj.style.text_color))
+            painter.drawText(QPointF(0, metrics.ascent()), obj.text)
+            painter.restore()
+            return
+        if background:
+            document = SharedTextLayout.document_for(obj)
+            painter.fillRect(self.label_background_rect(annotation, document), QColor(background))
+        if properties.get('print_size'):
+            from PyQt6.QtGui import QImage
+            dpi=QImage(1,1,QImage.Format.Format_RGB32).logicalDpiY()
+            logical_px=max(1,int(obj.style.font_size_pt*dpi/72+.5))
+            factor=obj.style.font_size_pt/(logical_px*self._export_painter_scale(72))
+            painter.scale(factor,factor)
+            obj=replace(obj,width=obj.width/factor,height=obj.height/factor)
+        SharedTextLayout.render(painter, obj)
         painter.restore()
+
+    def annotation_object(self, annotation):
+        obj = annotation_layout_object(annotation, MM_TO_PX)
+        color, _ = self.label_appearance(annotation)
+        if color:
+            font = QFont(obj.style.font_family)
+            font.setPointSizeF(obj.style.font_size_pt)
+            font.setBold(obj.style.bold)
+            metrics = QFontMetricsF(font)
+            width = max(12.0, metrics.horizontalAdvance(obj.text) + 1.0)
+            obj = replace(obj, style=replace(obj.style, text_color=color),
+                          width=width, height=max(obj.height, metrics.height()))
+        return obj
+
+    def label_appearance(self, annotation):
+        props = annotation.properties
+        if props.get('role') != 'panel_label':
+            return None, None
+        color = props.get('color', '#111111')
+        background = props.get('background', 'none')
+        dark = False
+        if color == 'auto' or background == 'auto':
+            ref = next((ref for ref in self.current_figure().panel_refs
+                        if ref.ref_uid == props.get('panel_ref_uid')), None)
+            if ref is not None and ref.x_mm <= annotation.x_mm < ref.x_mm + ref.width_mm and (
+                    ref.y_mm <= annotation.y_mm < ref.y_mm + ref.height_mm):
+                if ref.panel_uid not in self._dark_assets:
+                    asset = self.project.get_panel(ref.panel_uid)
+                    thumbnail = self.panel_thumbnail(asset, 12, 12) if asset is not None else None
+                    self._dark_assets[ref.panel_uid] = self._dark_thumbnail(thumbnail)
+                dark = self._dark_assets[ref.panel_uid]
+        if background == 'auto':
+            background = 'light' if dark else 'none'
+        if color == 'auto':
+            color = '#ffffff' if background == 'dark' or (background == 'none' and dark) else '#111111'
+        return color, {'light': '#f5ffffff', 'dark': '#e6222020'}.get(background)
+
+    @staticmethod
+    def _dark_thumbnail(thumbnail):
+        if thumbnail is None:
+            return False
+        image = thumbnail.toImage().convertToFormat(QImage.Format.Format_Grayscale8)
+        samples = [image.pixelColor(x, y).red() for y in range(image.height()) for x in range(image.width())]
+        return bool(samples) and sum(level < 128 for level in samples) > len(samples) / 2
+
+    @staticmethod
+    def label_background_rect(annotation, document):
+        width = float(annotation.properties.get('width_mm', 8)) * MM_TO_PX
+        bounds = document.size()
+        return QRectF(-2, -1, min(width, document.idealWidth()) + 4, bounds.height() + 2)
 
     def _paint_shape_annotation(self, painter: QPainter, annotation: AnnotationObject) -> None:
         painter.save()
@@ -1843,6 +2899,8 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
             painter.restore()
 
     def _panel_content_rect(self, rect: QRectF) -> QRectF:
+        if self.project is not None and 'label_preset' in self.current_figure().canvas:
+            return QRectF(rect)
         return QRectF(rect.x() + 4.0, rect.y() + 12.0, max(1.0, rect.width() - 8.0), max(1.0, rect.height() - 16.0))
 
     def _draw_text_path(self, painter: QPainter, pos: QPointF, text: str, font: QFont, color: QColor) -> None:
@@ -1895,6 +2953,13 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         return source_modified > asset_modified
 
     def _source_panel_context_hash(self, panel: ExternalImagePanel, source_panel) -> str:
+        if panel.data.get('single_result'):
+            from ui.layout_adapters.chart_adapter import result_context_hash
+            from core.chart_payload import layout_export_item_from_panel
+            item=layout_export_item_from_panel(panel)
+            if item is None:return ''
+            try:return result_context_hash(source_panel,item)
+            except (KeyError,ValueError,TypeError,AttributeError):return ''
         candidates = [
             panel.data.get("source_module", ""),
             panel.data.get("source_record_namespace", ""),
@@ -1959,8 +3024,10 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
                 import tifffile
 
                 with tifffile.TiffFile(path) as tif:
-                    shape = tif.series[0].shape
-                    return int(shape[1]), int(shape[0])
+                    series = tif.series[0]
+                    if 'X' in series.axes and 'Y' in series.axes:
+                        return int(series.shape[series.axes.index('X')]), int(series.shape[series.axes.index('Y')])
+                    return int(tif.pages[0].imagewidth), int(tif.pages[0].imagelength)
             from PIL import Image
 
             Image.MAX_IMAGE_PIXELS = None
@@ -1977,10 +3044,10 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         pixmap = self._pillow_preview_pixmap(path, width, height)
         return pixmap.toImage() if pixmap is not None and not pixmap.isNull() else None
 
-    def _record_export(self, target: Path, dpi: int) -> None:
+    def _record_export(self, target: Path, dpi: int, *, figure: ComposerFigure | None = None) -> None:
         if self.project is None:
             return
-        figure = self.current_figure()
+        figure = figure if figure is not None else self.current_figure()
         record = {
             "timestamp": utc_now_iso(),
             "path": str(target),
@@ -1992,7 +3059,7 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         figure.append_audit("export_composer_figure", f"{target.name}; {dpi}dpi")
         self.project.append_audit("export_composer_figure", target.name)
 
-    def export_source_data_package(self, figure_path: str | Path) -> Path:
+    def export_source_data_package(self, figure_path: str | Path, *, audit: bool = True) -> Path:
         if self.project is None:
             raise RuntimeError("ComposerCanvas has no project.")
         target = Path(figure_path)
@@ -2003,14 +3070,16 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         (source_dir / f"{target.stem}_composer.json").write_text(json.dumps(figure.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
         panel_payloads = []
         source_metadata_payloads = []
-        for ref in figure.panel_refs:
-            panel = self.project.get_panel(ref.panel_uid)
+        placements = [(ref,uid) for ref in figure.panel_refs for uid in
+                      (sorted(PanelLayout.from_dict(ref.internal_layout).assets()) if ref.internal_layout else [ref.panel_uid])]
+        for ref,source_uid in placements:
+            panel = self.project.get_panel(source_uid)
             if panel is None:
                 continue
             panel_payloads.append(panel.to_dict())
             source_metadata_payload = {
                 "ref_uid": ref.ref_uid,
-                "panel_uid": ref.panel_uid,
+                "panel_uid": source_uid,
                 "panel_id": panel.panel_id,
                 "source_module": self._panel_source_module(panel),
                 "source_metadata": self._panel_source_metadata(panel),
@@ -2033,5 +3102,6 @@ class ComposerCanvas(SceneCanvasOwnerMixin, QWidget):
         audit_lines.extend(json.dumps(entry.to_dict(), ensure_ascii=False, sort_keys=True) for entry in self.project.audit_log)
         (source_dir / f"{target.stem}_audit.log").write_text("\n".join(audit_lines) + ("\n" if audit_lines else ""), encoding="utf-8")
         (source_dir / f"{target.stem}_preflight.json").write_text(json.dumps(figure.export_settings.get("last_preflight", {}), ensure_ascii=False, indent=2), encoding="utf-8")
-        figure.append_audit("export_source_data_package", source_dir.name)
+        if audit:
+            figure.append_audit("export_source_data_package", source_dir.name)
         return source_dir

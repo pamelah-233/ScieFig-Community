@@ -433,15 +433,10 @@ def test_composite_rejects_merge_split_and_hides_display_phantoms(tmp_path: Path
     hint_texts = [widget.text() for widget in workspace.channel_controls.findChildren(workspace.channel_layout.itemAt(0).widget().__class__) if hasattr(widget, "text")]
     assert any(tr("rgb_composite_mode_hint") in str(text) for text in hint_texts)
     assert workspace.measure_channel_combo.findText(tr("combined_intensity")) >= 0
-    merge_split_row = workspace.layout_mode_combo.findData("merge_split")
-    assert not workspace.layout_mode_combo.model().item(merge_split_row).isEnabled()
-    for value in ("merge_only", "batch_grid", "custom"):
-        row = workspace.layout_mode_combo.findData(value)
-        assert workspace.layout_mode_combo.model().item(row).isEnabled()
-
+    assert panel.active_image()['layout_mode']=='merge_only'
     panel.force_split_rgb_samples(uid)
     workspace.refresh()
-    assert workspace.layout_mode_combo.model().item(merge_split_row).isEnabled()
+    assert panel.active_image()["layout_mode"]=="merge_split"
     assert len(workspace._channel_widgets) == 3
     assert workspace._layout_scale_bar_target_ids(panel.active_image(), False) == [
         "merge_split:merge",

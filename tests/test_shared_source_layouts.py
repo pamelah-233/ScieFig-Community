@@ -1,43 +1,13 @@
 from PyQt6.QtWidgets import QApplication
 from core.models import QPCRPanel
-from ui.widgets.qpcr_layout_canvas import QPCRLayoutCanvas
 from ui.widgets.shared_layout_text import SharedTextItem
 from ui.widgets.shared_layout_shapes import SharedShapeItem
 
 _APP=QApplication.instance() or QApplication([])
 
 
-def test_source_svg_style_is_included_in_layout_undo():
-    from PyQt6.QtWidgets import QMainWindow
-    from test_layout_chart_adapter import _qpcr_panel
-    from ui.controllers.layout_edit_controller import LayoutEditController
-    from ui.widgets.shared_svg_text import SvgEditableTextItem
-    from copy import deepcopy
-    window=QMainWindow();panel=_qpcr_panel();canvas=QPCRLayoutCanvas();canvas.set_panel(panel)
-    controller=LayoutEditController(window);controller.set_target('qpcr',panel,canvas)
-    before=deepcopy(panel.data['qpcr_layout']['plots'])
-    item=next(i for i in canvas.scene.items() if isinstance(i,SvgEditableTextItem))
-    item.setSelected(True)
-    controller.apply_style({'font_size_pt':13.5})
-    assert panel.data['qpcr_layout']['plots']!=before
-    controller.undo()
-    assert panel.data['qpcr_layout']['plots']==before
-    controller.set_target();canvas.close();window.close();_APP.processEvents()
 
 
-def test_source_inline_text_commit_has_its_own_undo_step():
-    from PyQt6.QtWidgets import QMainWindow
-    from PyQt6.QtGui import QTextCursor
-    from ui.controllers.layout_edit_controller import LayoutEditController
-    window=QMainWindow();panel=QPCRPanel(panel_id='undo');canvas=QPCRLayoutCanvas();canvas.set_panel(panel)
-    item=canvas.add_text('Before')
-    controller=LayoutEditController(window);controller.set_target('qpcr',panel,canvas)
-    item.begin_edit();cursor=item.textCursor();cursor.select(QTextCursor.SelectionType.Document);cursor.insertText('After');item.setTextCursor(cursor);item.finish_edit()
-    _APP.processEvents()
-    assert panel.data['qpcr_layout']['texts'][0]['text']=='After'
-    controller.undo()
-    assert panel.data['qpcr_layout']['texts'][0]['text']=='Before'
-    controller.set_target();canvas.close();window.close();_APP.processEvents()
 
 
 def test_histology_adapters_keep_shared_rich_text_and_shape_fields():
@@ -68,40 +38,12 @@ def test_histology_adapters_keep_shared_rich_text_and_shape_fields():
 def test_histology_deleted_text_does_not_reappear_after_writeback():
     from test_layout_chart_adapter import _ihc_panel
     from ui.layout_adapters.ihc_layout_adapter import ihc_layout_objects,apply_ihc_layout_objects,ihc_canvas_spec
-    from ui.widgets.layout_editor_canvas import LayoutEditorCanvas
     panel=_ihc_panel()
     panel.data['ihc_layout']['texts']=[{'text_uuid':'remove','text':'Remove me','x':10,'y':10}]
-    canvas=LayoutEditorCanvas()
-    canvas.set_layout_objects(ihc_canvas_spec(panel),ihc_layout_objects(panel))
-    item=next(i for i in canvas.layout_items() if i.layout_object.object_type=='text')
-    item.setSelected(True)
-    canvas.delete_selected()
-    apply_ihc_layout_objects(panel,canvas.layout_objects())
+    apply_ihc_layout_objects(panel,[obj for obj in ihc_layout_objects(panel) if obj.object_type!='text'])
     assert panel.data['ihc_layout']['texts']==[]
-    canvas.close()
 
 
-def test_qpcr_shared_text_and_shape_survive_refresh_with_formatting():
-    panel=QPCRPanel(panel_id='q')
-    canvas=QPCRLayoutCanvas()
-    canvas.set_panel(panel)
-    text=canvas.add_text('H2O')
-    assert isinstance(text,SharedTextItem)
-    text.apply_text_range_style(1,1,{'vertical_align':'subscript','bold':True})
-    from ui.layout_adapters.qpcr_layout_adapter import qpcr_layout_objects
-    assert next(o for o in qpcr_layout_objects(panel) if o.object_type=='text').metadata['text']['runs'][0]['vertical_align']=='subscript'
-    text.update_geometry(30,40,180,60)
-    shape=canvas.add_shape('arrow')
-    assert isinstance(shape,SharedShapeItem)
-    shape.apply_shape_style({'stroke_dash':'dash','fill_alpha':.3})
-    canvas.persist_layout_edits()
-    canvas.refresh()
-    text=next(i for i in canvas.scene.items() if i.data(0)=='qpcr_layout_text')
-    assert text.layout_object.width==180
-    assert text.to_layout_object().metadata['text']['runs'][0]['vertical_align']=='subscript'
-    shape=next(i for i in canvas.scene.items() if i.data(0)=='qpcr_layout_shape')
-    assert shape.shape_kind=='arrow' and shape.layout_object.metadata['stroke_dash']=='dash'
-    canvas.close()
 
 
 def test_fluorescence_shared_annotations_persist_without_changing_measurements(tmp_path):

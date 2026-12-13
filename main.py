@@ -120,6 +120,12 @@ def main() -> int:
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             gc.collect()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            if sys.platform == 'win32':
+                app.setStyleSheet('')
+                for widget in app.topLevelWidgets():
+                    if not sip.isdeleted(widget) and widget.parent() is None:
+                        widget.deleteLater()
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             sip.delete(app)
 
 

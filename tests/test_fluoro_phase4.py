@@ -403,25 +403,14 @@ def test_fluoro_ui_imports_and_exports_scene(tmp_path) -> None:
     _wait_for_fluoro_analysis(window, "threshold")
     threshold_key = f"{panel.active_image()['uid']}:0"
     assert panel.analysis["threshold_masks"][threshold_key]["method"] == "otsu"
-    window.fluoro_workspace.layout_mode_combo.setCurrentText("batch_grid")
-    assert panel.active_image()["layout_mode"] == "batch_grid"
     window.fluoro_workspace._plot_overlap()
     _wait_for_fluoro_analysis(window, "overlap-profile")
     assert any(isinstance(item, QGraphicsPathItem) for item in window.fluoro_workspace.canvas.scene.items())
     assert window.fluoro_workspace.width() >= 500
     assert window.fluoro_workspace.canvas.scene.backgroundBrush().color().name().lower() == "#ffffff"
-    window.fluoro_workspace.layout_mode_combo.setCurrentText("custom")
-    window.fluoro_workspace.layout_add_text_edit.setText("Merged")
-    window.fluoro_workspace._add_layout_text()
-    text_items = [item for item in window.fluoro_workspace.canvas.selected_text_items() if item.toPlainText() == "Merged"]
-    assert text_items
-    window.fluoro_workspace.layout_text_size_spin.setValue(14)
-    window.fluoro_workspace.layout_text_bold.setChecked(True)
-    window.fluoro_workspace.layout_font_combo.setCurrentFont(text_items[0].font())
-    window.fluoro_workspace._apply_layout_text_style()
-    assert text_items[0].font().bold()
-    assert int(text_items[0].font().pointSizeF()) == 14
-    target = export_fluoro_figure_scene(window.fluoro_workspace.canvas.scene, tmp_path / "fluoro_export.svg", dpi=300)
+    window.fluoro_workspace.set_step(4)
+    assert window.results.active()
+    target=window.results.export_to(tmp_path/'fluoro_export.svg')
     assert target.exists()
     assert target.stat().st_size > 0
     _close_window(window, app)
