@@ -7,15 +7,17 @@ These scripts are developer-side export helpers for ScieFig AI Pack release arti
 On Windows:
 
 ```powershell
-py -3.12 -m venv D:\ScieFig_spike_envs\cellpose_c3
-D:\ScieFig_spike_envs\cellpose_c3\Scripts\python.exe -m pip install --upgrade pip
-D:\ScieFig_spike_envs\cellpose_c3\Scripts\python.exe -m pip install "cellpose>=3,<4" torch onnx onnxruntime
+$venv = Join-Path $HOME '.venvs/cellpose_c3'
+py -3.12 -m venv $venv
+$python = Join-Path $venv 'Scripts/python.exe'
+& $python -m pip install --upgrade pip
+& $python -m pip install "cellpose>=3,<4" torch onnx onnxruntime
 ```
 
 ## Export command
 
 ```powershell
-D:\ScieFig_spike_envs\cellpose_c3\Scripts\python.exe scripts\ai_pack\export\export_cellpose_onnx.py --model cyto3 --out artifacts\ai_pack\release
+& $python scripts\ai_pack\export\export_cellpose_onnx.py --model cyto3 --out artifacts\ai_pack\release
 ```
 
 The script:
