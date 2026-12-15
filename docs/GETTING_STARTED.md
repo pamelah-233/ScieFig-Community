@@ -23,7 +23,7 @@
 
 Ubuntu x86-64 CPU 安装包保留在 1.2.6。 / Version 1.2.6 remains available for Ubuntu x86-64 on CPU. [下载 .deb / Download .deb](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb)
 
-安装包无需另装 Python 或激活。 / The installers run without a separate Python installation or activation.
+安装包无需另装 Python。 / The installers run without a separate Python installation.
 
 [历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases) · [1.2.3](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.3)
 

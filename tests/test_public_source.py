@@ -62,7 +62,7 @@ def test_public_export_copies_licensed_code_without_weights_or_history(tmp_path)
 
 
 def test_public_text_allows_public_key_and_portable_paths():
-    check_text("resources/license_public_key.pem", b"-----BEGIN PUBLIC KEY-----\nexample")
+    check_text("resources/example_public_key.pem", b"-----BEGIN PUBLIC KEY-----\nexample")
     check_text("main.py", b"image = 'sample_data/example.png'")
 
 

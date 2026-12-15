@@ -10,7 +10,6 @@
   #define IconFile "..\resources\icons\sciefig_app_icon.ico"
 #endif
 
-; DistDir must already contain resources\license_public_key.pem and no private key material.
 
 [Setup]
 AppId={{0C73A76E-0E1D-49D2-A2D1-9809DE8926BE}
@@ -42,7 +41,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Icons]
 Name: "{autoprograms}\ScieFig"; Filename: "{app}\ScieFig_R10.exe"
-Name: "{autoprograms}\ScieFig Getting Started"; Filename: "{app}\_internal\resources\ScieFig_R10_Activation_Guide.txt"
+Name: "{autoprograms}\ScieFig Getting Started"; Filename: "{app}\_internal\resources\Getting_Started.txt"
 Name: "{autodesktop}\ScieFig"; Filename: "{app}\ScieFig_R10.exe"; Tasks: desktopicon
 
 [Run]
