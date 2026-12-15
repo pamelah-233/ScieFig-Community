@@ -1,7 +1,4 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$PublicKeyPath,
-
     [string]$DistRoot = '',
 
     [string]$CellposeDir = '',
@@ -24,13 +21,9 @@ $mainScript = Join-Path $repoRoot 'main.py'
 $resourcesDir = Join-Path $repoRoot 'resources'
 $configDir = Join-Path $repoRoot 'config'
 $iconPath = Join-Path $resourcesDir 'icons\sciefig_app_icon.ico'
-$resolvedPublicKeyPath = (Resolve-Path $PublicKeyPath).Path
 $distBase = if ($DistRoot) { $DistRoot } else { Join-Path $repoRoot 'dist\r10' }
 $buildRoot = Join-Path $repoRoot 'build\r10'
 $distDir = Join-Path $distBase 'ScieFig_R10'
-$stagingResources = Join-Path $buildRoot 'staging_resources'
-$bundledPublicKeyPath = Join-Path $stagingResources 'license_public_key.pem'
-$activationGuidePath = Join-Path $resourcesDir 'ScieFig_R10_Activation_Guide.txt'
 $pyinstallerWorkPath = Join-Path $buildRoot 'pyinstaller_work'
 $specPath = Join-Path $buildRoot 'spec'
 $versionFilePath = Join-Path $buildRoot 'version_r10.txt'
@@ -46,20 +39,11 @@ if (-not (Test-Path (Join-Path $tesseractDir 'tesseract.exe')) -or -not (Test-Pa
     throw 'The local style OCR runtime (Tesseract and English traineddata) is required.'
 }
 
-if ((Get-Content -Raw $resolvedPublicKeyPath) -match 'PRIVATE KEY') {
-    throw "Refusing to package a private key. Provide the public key PEM only."
-}
-
-if (-not (Test-Path $activationGuidePath)) {
-    throw "Activation guide was not found: $activationGuidePath"
-}
-
 if (-not (Test-Path $iconPath)) {
     throw "Application icon was not found: $iconPath"
 }
 
-New-Item -ItemType Directory -Force -Path $distBase, $buildRoot, $stagingResources, $pyinstallerWorkPath, $specPath | Out-Null
-Copy-Item $resolvedPublicKeyPath $bundledPublicKeyPath -Force
+New-Item -ItemType Directory -Force -Path $distBase, $buildRoot, $pyinstallerWorkPath, $specPath | Out-Null
 
 @'
 VSVersionInfo(
@@ -158,8 +142,6 @@ $pyinstallerArgs = @(
     '--add-data'
     "${configDir};config"
     '--add-data'
-    "${bundledPublicKeyPath};resources"
-    '--add-data'
     "$(Join-Path $repoRoot 'LICENSES\imagecodecs-BSD-3-Clause.txt');THIRD_PARTY_LICENSES"
     $mainScript
 )
@@ -169,12 +151,6 @@ if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller failed with exit code $LASTEXITCODE"
 }
 
-if (-not (Test-Path (Join-Path $distDir '_internal\resources\license_public_key.pem'))) {
-    throw 'Bundled public key was not copied into the frozen resources directory.'
-}
-if (-not (Test-Path (Join-Path $distDir '_internal\resources\ScieFig_R10_Activation_Guide.txt'))) {
-    throw 'Bundled activation guide was not copied into the frozen resources directory.'
-}
 if (-not (Test-Path (Join-Path $distDir '_internal\resources\icons\sciefig_app_icon.ico'))) {
     throw 'Bundled application icon was not copied into the frozen resources directory.'
 }

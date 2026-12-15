@@ -2,7 +2,7 @@
 
 已于 2026-10-28 完成本机验收并获准发布。构建源码固定为 `f453541b70eeb69a39d44b84c96ff8bcb42d58d9`，标签 `macos-v1.2.2`；安装包取自该提交成功的 macOS Actions 构建。
 
-与本页 Windows 1.2.2 并列提供，基于同一公开 ScieFig-Community 源码和修复。本版本无机器码激活、许可证校验入口或额外验证工具；安装后直接运行。
+与本页 Windows 1.2.2 并列提供，基于同一公开 ScieFig-Community 源码和修复。安装后直接运行。
 
 | 下载 | 用途 |
 | --- | --- |
@@ -24,14 +24,14 @@
 - 修正 Mac 英文最窄侧栏下通道背景校正复选框越界、测量任务按钮退化成单列挤占参数区的问题；保留全部操作入口和原有信号。
 - 修正实际安装版切换语言后风格工作台缩放按钮恢复文字导致裁切的问题，沿用统一图标并更新本地化提示。
 
-详细核查依据见 [Mac 对照记录](https://github.com/pamelah-233/ScieFig-Community/blob/main/docs/MACOS_1.2.2_AUDIT.md)。本机六模型 CPU/MPS 共 12 组调用通过。云端发布前执行 Mac 相关回归、六模型 CPU 冒烟和可用时的 MPS 检查、无激活冻结版启动／退出、签名及安装包内容检查；虚拟 runner 没有 MPS 时明确跳过，不冒充 GPU 验证。不表示全部图片和算法精度都已验收。
+详细核查依据见 [Mac 对照记录](https://github.com/pamelah-233/ScieFig-Community/blob/main/docs/MACOS_1.2.2_AUDIT.md)。本机六模型 CPU/MPS 共 12 组调用通过。云端发布前执行 Mac 相关回归、六模型 CPU 冒烟和可用时的 MPS 检查、冻结版启动／退出、签名及安装包内容检查；虚拟 runner 没有 MPS 时明确跳过，不冒充 GPU 验证。不表示全部图片和算法精度都已验收。
 
 ### 安装说明与边界
 
 升级前保存工程并退出旧版，在原位置替换，避免保留多个启动图标。PKG 默认安装到系统 Applications；此前安装在外接盘的用户宜使用 DMG 替换原位置。
 
-**无需激活不等于 Apple 公证。** 当前为 ad-hoc 应用签名、未进行 Developer ID 签名和 Apple 公证，PKG 也未作 Developer ID Installer 签名；系统可能显示安全或未识别开发者提示。不能保证所有 Mac 都能无系统提示安装，本版不附带绕过系统保护的脚本。第三方许可和模型说明随安装包提供。
+当前为 ad-hoc 应用签名、未进行 Developer ID 签名和 Apple 公证，PKG 也未作 Developer ID Installer 签名；系统可能显示安全或未识别开发者提示。不能保证所有 Mac 都能无系统提示安装，本版不附带绕过系统保护的脚本。第三方许可和模型说明随安装包提供。
 
 ---
 
-The macOS package uses the same public 1.2.2 fixes, with MPS replacing CUDA. It requires no device activation or separate verification utility. PKG provides the standard installer; DMG supports replacing an existing external-disk installation. Python, runtime dependencies and six offline models are bundled. Apple Silicon/macOS 14+ only. The application is ad-hoc signed, not Developer ID signed or notarized; macOS security prompts may still appear.
+The macOS package uses the same public 1.2.2 fixes, with MPS replacing CUDA. PKG provides the standard installer; DMG supports replacing an existing external-disk installation. Python, runtime dependencies and six offline models are bundled. Apple Silicon/macOS 14+ only. The application is ad-hoc signed, not Developer ID signed or notarized; macOS security prompts may still appear.

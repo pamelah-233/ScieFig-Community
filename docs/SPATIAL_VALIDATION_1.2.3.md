@@ -28,8 +28,6 @@
 
 读取本批原图时发现本地冻结运行库只有 imagecodecs `_shared.pyd`，缺少实际 LZW 解码实现。补入与原 imagecodecs **2026.10.10 同版本**的 `_imcd.pyd` 和 `_shared_cython.pyd`，保留 BSD-3-Clause notice；开发版共享读取器已能读取该 LZW TIFF，输出原生 CYX、原始宽高且 downsample=1。用独立 Pillow 解码比较像素完全一致，并验证 uint16 LZW 无损编解码。`requirements.txt` 与 Windows 构建 hidden imports 同步补齐，避免重建时丢失组件；未修改独立安装版或 Cellpose 模型运行库。
 
-复查文件：`.local-runtime/spatial-validation/sources/tissue-annotated/manifest.json` 与 `dataset/` 保留原图、标签、源 URL；`results/tissue-tuning/` 包含计划、逐图模型输出、真实推理 metadata、开发／评估分数和汇总，以及 `weak-and-touching-diagnostics.json`、`development-field6-comparison.png`。可复运行 `packaging/validate_tissue_nuclei.py`，不会下载数据或训练权重。
-
 下文 BBBC039 成绩和 cyto3 参考参数属于前一轮培养细胞开发记录，保留以追踪变更；它们不与本次组织数据混合汇总。
 
 ## 后续接入与参数优化（同日追加）
@@ -53,13 +51,11 @@
 
 MCMICRO cycle 07 的原生组织图块完成真实模型推理，并通过统一主界面后台任务完成多标记计算：1565 个面积过滤后的核对象，1521 个计入、44 个按源记录边缘规则排除；原画布叠加 1565 个轮廓。测试阈值 CD11B=1500、SMA=3000、CD16=1000 只为检查组合输出，不是经验证的生物学阳性阈值。无该组织核／表型真值，因此不报告其准确率。验证过结果历史、逐细胞／表型／汇总 CSV、源核修改后的失效状态，以及后台禁用控件时保持参数快照不变。
 
-“核分割：加载参考参数”会打开现有核测量任务并填入可编辑参考值；不会自动执行。先核分割并复核，再回到多标记任务选择该结果。旧导入页的 Demo 入口已移除，独立 Demo 快捷方式保留为早期原型。
-
-新增本地记录：`results/model-tuning/validation-sweep.json`、`selected.json`、`test-results.json`、`tissue-labels.npy`，以及 `results/integrated-spatial-measurement.png` 和 `integrated-spatial*.csv`（均位于 `.local-runtime/spatial-validation/` 下）。
+“核分割：加载参考参数”会打开现有核测量任务并填入可编辑参考值；不会自动执行。先核分割并复核，再回到多标记任务选择该结果。
 
 ## 结论
 
-- **尺寸读取与运算检查通过**：开发版已更新分析核心、Demo 界面、共享读取器和应用入口。支持格式内不要求固定宽高，不把预览尺寸作为定量尺寸。
+- **尺寸读取与运算检查通过**：支持格式内不要求固定宽高，不把预览尺寸作为定量尺寸。
 - **默认核分割准确性未通过**：BBBC039 官方 50 张 held-out test 图共 5720 个标注核，默认阈值检测 0 个。固定阈值连通域不能作为可靠的密集组织分割方案。
 - MCMICRO 与 AI 图没有本次可用的细胞／表型标准答案，不能据此报告分割准确率、表型准确率或空间统计的生物学有效性。
 
@@ -76,7 +72,7 @@ BBBC039 标注按[作者解码示例](https://gist.github.com/jccaicedo/15e81172
 
 ## ImageGen 荧光测试图
 
-使用内置 ImageGen 模式，每图独立生成。原图和最终提示词保存在 `.local-runtime/spatial-validation/ai/`。IHC／H&E 生成图已移出本次验证集，存于独立 excluded-brightfield 目录，未计入任何结果。
+各张荧光示例图均由 ImageGen 独立生成。IHC 和 H&E 生成图未纳入验证。
 
 | 文件 | 实际尺寸（宽×高） | 场景 |
 |---|---|---|
@@ -95,28 +91,19 @@ AI 输出是 8-bit RGB 合成图，没有独立荧光通道、物理标定和标
 - 对 MCMICRO 和 AI 图逐例抽取最多 20 个细胞，用直接像素索引计算均值和核质心；用独立逐点距离计算最近邻、半径邻居数，和核心输出核对。保留核像素归属一致性检查。全部通过。
 - 另外使用 **3840×2160 的确定性数组**验证原生大数组运行：10336 个已知独立矩形对象全部检出，当前机器分析核心约 1.23 秒。这不是 ImageGen 图，也不是接触细胞的准确率或整张病理切片内存测试。时间不包含读盘、界面绘制或空间置换。
 - WB／荧光／IHC／明场／Browser／Composer／Style lab 各检查 17×1、1×31、340×173、1024×1536、8200×4400，35 个组合通过。检验原图宽高；预览仍可缩放。尺寸验证不计算文件哈希。
-- 空间 Demo 使用开发版 EXE 中的模块，经实际 TIFF 文件选择入口读取 MCMICRO cycle 07 图块：1280×1080、0.65 µm/px；验证 ROI、显示场景尺寸、可编辑 marker、CSV 原始数据来源及坐标单位。无标定时切换为 px，CSV 也使用 px 字段。
+- 空间演示程序通过 TIFF 文件选择窗口读取 MCMICRO cycle 07 图块：1280×1080、0.65 µm/px；验证 ROI、显示场景尺寸、可编辑 marker、CSV 原始数据来源及坐标单位。无标定时切换为 px，CSV 也使用 px 字段。
 - 核心单元检查覆盖原有合成样本、非方形原生图、ROI 边界、同类细胞自身排除、重合质心与单个细胞；共享读图检查包含单像素宽高和带样本轴的图像。
 
-## 开发版修改及使用
-
-桌面“ScieFig 开发版”和“ScieFig 空间分析 Demo”仍指向本项目 `.local-runtime/ScieFig/ScieFig_R10.exe`。已更新对应冻结模块，不依赖 EXE 自动加载源码。未改动 `D:/ScieFig` 独立安装版。
+## 图像输入与显示
 
 在 Demo 左上角选择“载入 4 通道 TIFF（核通道在首位）”。当前 Demo 数据契约仍为四个独立 uint16 通道：第一通道为核，后三通道为 marker；这属于通道／数据类型要求，图片宽高没有固定值。普通 RGB 合成图应在图片浏览或荧光模块读取，不能作为四个独立原始标记通道。
 
 取消 Qt／Pillow 的通用大图配额；共享读取器保留单像素 X／Y 轴；Demo 的画面、ROI、标尺和导出跟随原图尺寸。邻域使用 cKDTree，避免分配 N×N 全距离数组。界面默认合成样本仍为 512×512，仅是默认样本尺寸。
 
-审阅发现的 256×256 旧 ONNX 明场后端是模型内部推理尺寸，不是图片导入尺寸限制；此次没有擅自更换其模型或声称修复它的降采样准确性。各模块现有缩略图和排版目标输出尺寸也不作为原始读取限制。
+审阅发现的 256×256 旧 ONNX 明场后端是模型内部推理尺寸，不是图片导入尺寸限制；此次未评估降采样对精度的影响。各模块现有缩略图和排版目标输出尺寸也不作为原始读取限制。
 
 不设软件固定宽高并不等于已实现无限尺寸或全切片流式分析。可用内存、解码器能力仍构成实际边界；本次没有验证 100GB 级 WSI、跨循环配准、光谱解混、组织自发荧光消除或真实细胞边界与表型准确性。
 
-## 本地可复查文件
+## 复核方法
 
-- `.local-runtime/spatial-validation/sources/`：公开原始 ZIP 与 OME-TIFF；原始文件保留。
-- `.local-runtime/spatial-validation/ai/prompts.json`：最终荧光生成提示词。
-- `.local-runtime/spatial-validation/results/validation.json`：逐图参数、输出、分割分数和时间。
-- 同目录 `bbbc039.csv`、`mcmicro.csv`、`imagegen.csv`、`dimension-checks.json`：逐项检查结果。
-- 同目录 `development-demo-real-tissue.png` 与 `development-demo-real-tissue-cells.csv`：开发版真实组织视图和导出。
-- `packaging/validate_spatial_demo.py`：可重复运行的图像验证器；沿用官方 test 列表，不下载、不调参。
-
-这些大文件和本地运行库不提交 Git。验证结论是“读取和指定计算检查通过，默认弱信号核分割失败”，不是新分析功能已获得生物学验证。
+组织核分割可用 `packaging/validate_tissue_nuclei.py` 复查，空间分析可用 `packaging/validate_spatial_demo.py` 复查。输入数据需另行准备。图像读取和指定计算通过检查，默认弱信号核分割未通过。上述结果不能替代生物学验证。

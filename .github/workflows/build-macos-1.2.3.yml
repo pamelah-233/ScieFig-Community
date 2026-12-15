@@ -98,7 +98,7 @@ jobs:
         run: |
           .venv/bin/python packaging/build_macos.py --worker-dir build/macos/worker/ScieFig_Cellpose --output "$RUNNER_TEMP/ScieFig-macos.noindex"
           codesign --verify --deep --strict "$RUNNER_TEMP/ScieFig-macos.noindex/ScieFig.app"
-      - name: Verify activation-free frozen startup and shutdown
+      - name: Verify frozen startup and shutdown
         run: |
           .venv/bin/python - <<'PY_START'
           import os, subprocess

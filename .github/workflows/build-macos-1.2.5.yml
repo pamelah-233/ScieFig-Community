@@ -126,7 +126,7 @@ jobs:
           .venv/bin/python packaging/build_macos.py --worker-dir build/macos/worker/ScieFig_Cellpose --output "$RUNNER_TEMP/ScieFig-macos.noindex"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$RUNNER_TEMP/ScieFig-macos.noindex/ScieFig.app/Contents/Info.plist")" = "$MACOS_VERSION"
           codesign --verify --deep --strict "$RUNNER_TEMP/ScieFig-macos.noindex/ScieFig.app"
-      - name: Verify activation-free frozen startup and shutdown
+      - name: Verify frozen startup and shutdown
         run: |
           cat > build/macos/verify_startup.py <<'PY'
           import os

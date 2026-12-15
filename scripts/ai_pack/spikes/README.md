@@ -7,22 +7,24 @@ These scripts are dev-only feasibility probes for Phase C-2.1. They are not Scie
 On Windows:
 
 ```powershell
-py -3.12 -m venv D:\ScieFig_spike_envs\cellpose_c2_1
-D:\ScieFig_spike_envs\cellpose_c2_1\Scripts\python.exe -m pip install --upgrade pip
-D:\ScieFig_spike_envs\cellpose_c2_1\Scripts\python.exe -m pip install "cellpose>=3,<4" onnx onnxruntime
+$venv = Join-Path $HOME '.venvs/cellpose_c2_1'
+py -3.12 -m venv $venv
+$python = Join-Path $venv 'Scripts/python.exe'
+& $python -m pip install --upgrade pip
+& $python -m pip install "cellpose>=3,<4" onnx onnxruntime
 ```
 
 Example runs:
 
 ```powershell
-D:\ScieFig_spike_envs\cellpose_c2_1\Scripts\python.exe scripts\ai_pack\spikes\export_cellpose_onnx_spike.py --model cyto3
-D:\ScieFig_spike_envs\cellpose_c2_1\Scripts\python.exe scripts\ai_pack\spikes\inspect_cellpose_dynamics_spike.py
+& $python scripts\ai_pack\spikes\export_cellpose_onnx_spike.py --model cyto3
+& $python scripts\ai_pack\spikes\inspect_cellpose_dynamics_spike.py
 ```
 
 If `cyto3` succeeds:
 
 ```powershell
-D:\ScieFig_spike_envs\cellpose_c2_1\Scripts\python.exe scripts\ai_pack\spikes\export_cellpose_onnx_spike.py --model nuclei
+& $python scripts\ai_pack\spikes\export_cellpose_onnx_spike.py --model nuclei
 ```
 
 ## Outputs
