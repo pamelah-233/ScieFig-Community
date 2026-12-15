@@ -1,7 +1,6 @@
 {
   "name": "HE 通用核检测",
   "algorithm": "cellpose_cyto3",
-  "description": "保留原cyto3单次检测，局部归一化128px；不做浅小核补查。直径和面积可按图调整。",
   "parameters": {
     "stain": "he",
     "method": "cellpose_cyto3",
@@ -12,4 +11,3 @@
     "cellpose_input": "tile_normalization"
   }
 }
-
