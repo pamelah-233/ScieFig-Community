@@ -8,6 +8,5 @@
     "sensitivity": 1,
     "cellpose_input": "tile_normalization"
   },
-  "scope": "Starting settings for the reviewed native DAPI images; load explicitly and adjust to image scale. Not a universal accuracy guarantee."
+  "scope": "For weak DAPI signals. Adjust the diameter to the image scale and review additional detections."
 }
-

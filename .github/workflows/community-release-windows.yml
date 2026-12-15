@@ -122,8 +122,8 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH="$PWD/.venv/Scripts;$env:PATH"
-          & ./packaging/build_r10.ps1 -PublicKeyPath resources/license_public_key.pem -DistRoot "$PWD/artifacts/windows" -SkipInstaller
-      - name: Verify actual frozen activation-free startup
+          & ./packaging/build_r10.ps1 -DistRoot "$PWD/artifacts/windows" -SkipInstaller
+      - name: Verify actual frozen startup
         shell: pwsh
         run: |
           $exe=Join-Path $PWD 'artifacts/windows/ScieFig_R10/ScieFig_R10.exe'

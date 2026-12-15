@@ -1,6 +1,6 @@
 # ScieFig Windows 压力测试方案
 
-测试对象是桌面「ScieFig 开发版」对应的 Windows 程序。每次记下 EXE 路径与修改时间、CPU、内存、显卡和驱动版本、Qt 显示缩放、模型设备、输入文件数量及解码后尺寸。用真实图像与独立测试项目，报告和导出写到新的目录。涉及文件损坏、磁盘写满和强制退出的场景在隔离环境里执行。
+测试对象是待测的 ScieFig Windows 程序。每次记下 EXE 路径与修改时间、CPU、内存、显卡和驱动版本、Qt 显示缩放、模型设备、输入文件数量及解码后尺寸。用真实图像与独立测试项目，报告和导出写到新的目录。涉及文件损坏、磁盘写满和强制退出的场景在隔离环境里执行。
 
 ## 优先验证的并发链路
 
@@ -32,14 +32,14 @@
 
 `tests/run_windows_overlap_stress.py` 使用本机开发版的嵌入模块及 `.local-runtime/bundled-dev-imports.py`，在隔离配置的离屏 Qt 窗口跑真实计算。它覆盖两图切换的 `gains` 回归、缩放与 Fit、IHC 和明场 ROI 计算、并行荧光导入及编辑、任务运行区间、分析和导出像素一致性、保存与重开。每轮记录到 `events.jsonl`，并保留两张 PNG 和 `.sfig`。失败时保存终端输出，原生异常或超时堆栈写入 `faults.log`。可见窗口、GPU、故障注入和长稳需另按矩阵执行。
 
-在 `D:\ScieFig dev` 的 PowerShell Core 中运行，替换素材路径。输出目录应为新的测试目录。
+在项目根目录打开 PowerShell Core，将示例路径替换为测试素材的实际路径。输出目录应为新的测试目录。
 
 ```powershell
 $report = Join-Path $env:TEMP ('ScieFig-overlap-' + [guid]::NewGuid().ToString('N'))
 & '.local-runtime/python314/python.exe' 'tests/run_windows_overlap_stress.py' `
-  --brightfield 'E:/test/HE/A.tif' 'E:/test/HE/B.tif' `
-  --ihc 'E:/test/IHC/A.jpg' 'E:/test/IHC/B.jpg' `
-  --fluoro 'E:/test/Fluoro/A.czi' 'E:/test/Fluoro/B.czi' `
+  --brightfield './test-data/HE/A.tif' './test-data/HE/B.tif' `
+  --ihc './test-data/IHC/A.jpg' './test-data/IHC/B.jpg' `
+  --fluoro './test-data/Fluoro/A.czi' './test-data/Fluoro/B.czi' `
   --rounds 3 --timeout 180 --output $report
 ```
 

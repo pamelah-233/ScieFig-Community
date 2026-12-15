@@ -1,7 +1,6 @@
 {
   "name": "HE 局部对比分水岭",
   "algorithm": "he_local_contrast_v1",
-  "description": "保留本轮传统 HE 核分割方案。新图片从本配置复制微调，不覆盖此基线。大圆形、内部浅染核尚未针对性适配。",
   "parameters": {
     "stain": "he",
     "method": "watershed",

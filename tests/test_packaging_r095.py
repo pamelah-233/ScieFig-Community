@@ -4,21 +4,18 @@ from pathlib import Path
 import re
 
 
-def test_build_script_requires_public_key_and_uses_pyinstaller_onedir() -> None:
+def test_build_script_uses_pyinstaller_onedir() -> None:
     script_path = Path(__file__).resolve().parents[1] / "packaging" / "build_r10.ps1"
 
     assert script_path.exists()
     script = script_path.read_text(encoding="utf-8")
 
     assert "param(" in script
-    assert "PublicKeyPath" in script
     assert "pyinstaller" in script.lower()
     assert "--onedir" in script
     assert "main.py" in script
-    assert "license_public_key.pem" in script
     assert "config" in script
     assert "journal_presets.json" in script
-    assert "ScieFig_R10_Activation_Guide.txt" in script
     assert "['SOFTWARE_VERSION']" in script
     assert "filevers=($versionTuple)" in script
     assert "prodvers=($versionTuple)" in script
@@ -63,9 +60,8 @@ def test_inno_setup_script_consumes_dist_only_and_registers_shortcuts() -> None:
     assert 'Name: "{autoprograms}\\{#ScieFigName}"' in script
     assert 'Name: "{autoprograms}\\{#ScieFigName} Getting Started"' in script
     assert "LicenseFile=..\\LICENSE" in script
-    assert "_internal\\resources\\ScieFig_R10_Activation_Guide.txt" in script
+    assert "_internal\\resources\\Getting_Started.txt" in script
     assert 'Name: "{autodesktop}\\{#ScieFigName}"' in script
-    assert "license_public_key.pem" in script
     assert "SetupIconFile={#IconFile}" in script
     assert "sciefig_app_icon.ico" in script
 
@@ -105,44 +101,9 @@ def test_build_script_excludes_frozen_internal_icuuc_before_iscc() -> None:
     assert "icuuc.dll" not in script[iscc_block:]
 
 
-def test_packaging_readme_documents_public_key_only_boundary() -> None:
-    readme_path = Path(__file__).resolve().parents[1] / "packaging" / "README.md"
-
-    assert readme_path.exists()
-    readme = readme_path.read_text(encoding="utf-8")
-
-    assert "public key" in readme.casefold()
-    assert "private key" in readme.casefold()
-    assert "PyInstaller" in readme
-    assert "Inno Setup" in readme
-    assert "1.2.0" in readme
-    assert "R0.95 license channel" in readme
-    assert "sciefig_app_icon.ico" in readme
-    assert "czifile" in readme
-    assert "openpyxl" in readme
-
-
-def test_user_activation_guide_is_packaged_with_runtime_resources() -> None:
-    guide_path = Path(__file__).resolve().parents[1] / "resources" / "ScieFig_R10_Activation_Guide.txt"
-
-    assert guide_path.exists()
-    guide = guide_path.read_text(encoding="utf-8")
-
-    assert "Community source does not require machine-code activation" in guide
-    assert "ScieFig 1.1.0 Activation Guide" in guide
-    assert "R0.95 licenses remain accepted" in guide
-    assert "machine code" in guide.casefold()
-    assert "license JSON" in guide
-    assert "permanent" in guide.casefold()
-
-
-def test_r10_keeps_r095_license_channel_and_machine_code_formula() -> None:
+def test_getting_started_and_build_instructions() -> None:
     root = Path(__file__).resolve().parents[1]
-    licensing = (root / "core" / "licensing.py").read_text(encoding="utf-8")
-
-    assert 'LICENSE_CHANNEL: Final[str] = "R0.95"' in licensing
-    assert 'f"{PRODUCT_NAME}|{LICENSE_CHANNEL}|{normalized}"' in licensing
-    assert "SOFTWARE\\Microsoft\\Cryptography" in licensing
-    assert "skip_signature" in licensing
-    assert "install_license_file" in licensing
-    assert "self.validate_license_file(source_path)" in licensing
+    assert (root / "resources/Getting_Started.txt").read_text(encoding="utf-8").strip()
+    readme = (root / "packaging/README.md").read_text(encoding="utf-8")
+    for item in ("PyInstaller", "Inno Setup", "build_r10.ps1", "sciefig_app_icon.ico", "czifile", "openpyxl"):
+        assert item in readme

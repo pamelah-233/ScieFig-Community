@@ -27,8 +27,6 @@ by this document.
 
 ## Completed preparation
 
-- Community source startup no longer requests Windows device activation.
-  Historical activation support and old installers are preserved privately.
 - Application copyright, license, third-party boundaries, brand guidance,
   contribution policy and private security-reporting guidance prepared.
 - Portable local-fixture environment variables replace institution/user paths in
@@ -47,7 +45,7 @@ by this document.
 ## Targeted verification
 
 - The community source entrypoint reached a real main window using isolated,
-  empty settings, without importing activation support; startup and exit returned 0.
+  empty settings; startup and exit returned 0.
 - Thirty-one source-export, startup and packaging-rule checks passed; two
   directly changed portable-fixture checks also passed.
 - Four approved model archives had their pickle metadata inspected without
@@ -74,7 +72,7 @@ by this document.
 - [ ] Verify actual application/worker/Qt/CUDA/OCR package notices and required
   corresponding source; a list of URLs alone is not blanket license clearance.
 - [ ] Build community installers from the reviewed public snapshot, install and
-  launch them, and check version, activation-free startup and the chosen model
+  launch them, and check version, startup and the chosen model
   execution paths. Do not rename old activated installers as community builds.
 
 Current weight-publication status is machine-readable in
