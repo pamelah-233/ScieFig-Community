@@ -251,7 +251,7 @@ class CanvasViewController(QObject):
             self.pan_by(delta.x(), delta.y())
             event.accept()
             return True
-        delta = event.angleDelta().y()
+        delta = event.angleDelta().y() or event.pixelDelta().y()
         if delta == 0:
             event.accept()
             return True

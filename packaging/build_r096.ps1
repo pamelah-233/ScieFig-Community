@@ -1,7 +1,4 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$PublicKeyPath,
-
     [string]$DistRoot = '',
 
     [switch]$SkipInstaller
@@ -13,29 +10,16 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $mainScript = Join-Path $repoRoot 'main.py'
 $resourcesDir = Join-Path $repoRoot 'resources'
 $configDir = Join-Path $repoRoot 'config'
-$resolvedPublicKeyPath = (Resolve-Path $PublicKeyPath).Path
 $distBase = if ($DistRoot) { $DistRoot } else { Join-Path $repoRoot 'dist\r096' }
 $buildRoot = Join-Path $repoRoot 'build\r096'
 $distDir = Join-Path $distBase 'ScieFig_R096'
-$stagingResources = Join-Path $buildRoot 'staging_resources'
-$bundledPublicKeyPath = Join-Path $stagingResources 'license_public_key.pem'
-$activationGuidePath = Join-Path $resourcesDir 'ScieFig_R096_Activation_Guide.txt'
 $pyinstallerWorkPath = Join-Path $buildRoot 'pyinstaller_work'
 $specPath = Join-Path $buildRoot 'spec'
 $versionFilePath = Join-Path $buildRoot 'version_r096.txt'
 $issPath = Join-Path $PSScriptRoot 'ScieFig_R096.iss'
 $excludedMarkers = @('.scratch', 'tests', '.git', 'docs\superpowers')
 
-if ((Get-Content -Raw $resolvedPublicKeyPath) -match 'PRIVATE KEY') {
-    throw "Refusing to package a private key. Provide the public key PEM only."
-}
-
-if (-not (Test-Path $activationGuidePath)) {
-    throw "Activation guide was not found: $activationGuidePath"
-}
-
-New-Item -ItemType Directory -Force -Path $distBase, $buildRoot, $stagingResources, $pyinstallerWorkPath, $specPath | Out-Null
-Copy-Item $resolvedPublicKeyPath $bundledPublicKeyPath -Force
+New-Item -ItemType Directory -Force -Path $distBase, $buildRoot, $pyinstallerWorkPath, $specPath | Out-Null
 
 @'
 VSVersionInfo(
@@ -101,19 +85,11 @@ $pyinstallerArgs = @(
     "${resourcesDir};resources"
     '--add-data'
     "${configDir};config"
-    '--add-data'
-    "${bundledPublicKeyPath};resources"
     $mainScript
 )
 
 & $pythonCommand.Source @pyinstallerArgs
 
-if (-not (Test-Path (Join-Path $distDir '_internal\resources\license_public_key.pem'))) {
-    throw 'Bundled public key was not copied into the frozen resources directory.'
-}
-if (-not (Test-Path (Join-Path $distDir '_internal\resources\ScieFig_R096_Activation_Guide.txt'))) {
-    throw 'Bundled activation guide was not copied into the frozen resources directory.'
-}
 if (-not (Test-Path (Join-Path $distDir '_internal\config\journal_presets.json'))) {
     throw 'Bundled journal preset config was not copied into the frozen config directory.'
 }

@@ -1,0 +1,5 @@
+ScieFig Community - Getting Started
+
+Open an existing .sfig project or import your data. Check image calibration before measuring. Review segmentation overlays before exporting results. Save your project to retain settings and measurements.
+
+Documentation: https://github.com/pamelah-233/ScieFig-Community

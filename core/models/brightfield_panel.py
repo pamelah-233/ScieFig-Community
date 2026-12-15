@@ -767,6 +767,7 @@ class BrightfieldPanel(BasePanel):
             merged.get("he_fiber_segmentation_method", HE_FIBER_DEFAULT_METHOD)
         )
         stored['he_fiber_cellpose_diameter_px'] = float(merged.get('he_fiber_cellpose_diameter_px', 90.))
+        stored['he_filter_non_muscle'] = bool(merged.get('he_filter_non_muscle', False))
         self.data["analysis_settings"] = stored
         return stored
 
@@ -793,6 +794,7 @@ class BrightfieldPanel(BasePanel):
             "max_area_px": max_area_px,
             "segmentation_method": method,
             "cellpose_diameter_px": float(payload.get('he_fiber_cellpose_diameter_px', 90.)),
+            "filter_non_muscle": bool(payload.get("he_filter_non_muscle", False)),
         }
 
     def he_fiber_area_calibration(self, image_uid: str | None = None) -> dict[str, Any] | None:

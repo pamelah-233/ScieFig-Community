@@ -6,7 +6,6 @@
   #define OutputDir "dist\r096"
 #endif
 
-; DistDir must already contain resources\license_public_key.pem and no private key material.
 
 [Setup]
 AppId={{0C73A76E-0E1D-49D2-A2D1-9809DE8926BE}
@@ -33,7 +32,7 @@ Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cr
 
 [Icons]
 Name: "{autoprograms}\ScieFig"; Filename: "{app}\ScieFig_R096.exe"
-Name: "{autoprograms}\ScieFig R0.96 Activation Guide"; Filename: "{app}\_internal\resources\ScieFig_R096_Activation_Guide.txt"
+Name: "{autoprograms}\ScieFig R0.96 Getting Started"; Filename: "{app}\_internal\resources\Getting_Started.txt"
 Name: "{autodesktop}\ScieFig"; Filename: "{app}\ScieFig_R096.exe"; Tasks: desktopicon
 
 [Run]

@@ -91,6 +91,7 @@ def panel_asset(canvas, cell, units=4.0, *, preview=False, panel=None):
 class PanelView(QGraphicsView):
     def __init__(self, editor):
         super().__init__(QGraphicsScene(editor), editor)
+        self._auto_fit = True
         self.editor = editor
         self.setAcceptDrops(True)
         self.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
@@ -119,11 +120,13 @@ class PanelView(QGraphicsView):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.fit_width()
+        if self._auto_fit:
+            self.fit_width()
         if hasattr(self,'group_action'):
             self.group_action.move(max(0,self.viewport().width()-self.group_action.width()-12),8)
 
     def fit_width(self):
+        self._auto_fit = True
         paper = self.scene().sceneRect()
         frame_width = self.viewport().width()-18
         frame_height = self.viewport().height()-12
@@ -133,10 +136,14 @@ class PanelView(QGraphicsView):
 
     def wheelEvent(self,event):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            factor = 1.15 if event.angleDelta().y()>0 else 1/1.15
+            delta = event.angleDelta().y() or event.pixelDelta().y()
+            if not delta:
+                return super().wheelEvent(event)
+            factor = 1.15 if delta > 0 else 1 / 1.15
             self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
             scale = self.transform().m11()*factor
             if .15 <= scale <= 9:
+                self._auto_fit = False
                 self.scale(factor,factor)
             event.accept()
             return

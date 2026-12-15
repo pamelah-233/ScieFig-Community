@@ -13,7 +13,7 @@ from ui.widgets.startup_splash import StartupSplash,COPY
 def test_entrypoint_import_leaves_analysis_modules_unloaded():
     root=Path(__file__).resolve().parents[1]
     result=subprocess.run([sys.executable,'-c',
-        "import main,sys; assert 'ui.main_window' not in sys.modules; assert 'numpy' not in sys.modules; assert 'core.licensing' not in sys.modules"],
+        "import main,sys; assert 'ui.main_window' not in sys.modules; assert 'numpy' not in sys.modules"],
         cwd=root,env=dict(os.environ,QT_QPA_PLATFORM='offscreen'),capture_output=True,text=True,timeout=15)
     assert result.returncode==0,result.stderr
 
@@ -53,7 +53,6 @@ def test_progress_tracks_completed_stages_instead_of_elapsed_time(qt_application
 @pytest.mark.parametrize('fail_window',[False,True])
 def test_startup_shows_feedback_before_window_and_cleans_up_on_failure(qt_application,monkeypatch,tmp_path,fail_window):
     import main
-    import core.licensing
     import ui.main_window
     import ui.widgets.startup_splash
     events=[]
@@ -83,9 +82,6 @@ def test_startup_shows_feedback_before_window_and_cleans_up_on_failure(qt_applic
     monkeypatch.setattr(main,'configure_window',lambda window:None)
     monkeypatch.setattr(main,'resolve_resources_dir',lambda:tmp_path)
     monkeypatch.setattr(main,'load_qss',lambda resources:'')
-    def forbid_activation(*args, **kwargs):
-        raise AssertionError('Community startup must not request device activation')
-    monkeypatch.setattr(core.licensing,'LicenseManager',forbid_activation)
     monkeypatch.setattr(ui.main_window,'MainWindow',Window)
     monkeypatch.setattr(ui.widgets.startup_splash,'StartupSplash',Splash)
     monkeypatch.setattr('ui.controllers.project_open_controller.schedule_startup_project',lambda *a:events.append('project-routing'))

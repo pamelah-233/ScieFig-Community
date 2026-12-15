@@ -35,7 +35,10 @@ class TissueView(QGraphicsView):
             self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
 
     def wheelEvent(self, event):
-        factor = 1.18 if event.angleDelta().y() > 0 else 1/1.18
+        delta = event.angleDelta().y() or event.pixelDelta().y()
+        if not delta:
+            return super().wheelEvent(event)
+        factor = 1.18 if delta > 0 else 1 / 1.18
         current = self.transform().m11()
         if .2 <= current*factor <= 8:
             self.scale(factor, factor)

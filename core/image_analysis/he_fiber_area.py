@@ -96,11 +96,13 @@ def analyze_he_fiber_area(
     segmentation_method: str = HE_FIBER_DEFAULT_METHOD,
     preserve_fiber_boundaries: bool = False,
     cellpose_diameter_px: float = 90.,
+    filter_non_muscle: bool = False,
 ) -> dict[str, Any]:
     image = _as_rgb_uint8(rgb)
     method = normalize_he_fiber_segmentation_method(segmentation_method)
     if method in HE_FIBER_CELLPOSE_MODELS:
-        return _analyze_cellpose_fibers(image, roi_mask, cellpose_diameter_px, min_area_px, max_area_px, method)
+        return _analyze_cellpose_fibers(image, roi_mask, cellpose_diameter_px, min_area_px, max_area_px,
+                                        method, filter_non_muscle=filter_non_muscle)
     anti_path = uses_anti_oversegmentation_he_fiber_path(method)
     foreground = clamp_he_fiber_sensitivity(foreground_sensitivity, HE_FIBER_DEFAULT_FOREGROUND_SENSITIVITY)
     splitting = clamp_he_fiber_sensitivity(splitting_sensitivity, HE_FIBER_DEFAULT_SPLITTING_SENSITIVITY)
@@ -317,7 +319,98 @@ def _call_skimage_size_filter(func, mask: np.ndarray, size: int) -> np.ndarray:
     return np.asarray(func(array, **kwargs), dtype=bool)
 
 
-def _analyze_cellpose_fibers(image, roi_mask, diameter, min_area, max_area, method=HE_FIBER_METHOD_CELLPOSE):
+_HE_VOID_SCORE_LIMIT = 42
+
+
+def _is_he_void(image, region):
+    """Require both the instance and its interior to be bright and nearly neutral."""
+    from scipy.ndimage import distance_transform_cdt
+
+    mask = region.image
+    rgb = image[region.slice][mask]
+    low = rgb.min(axis=1)
+    if np.count_nonzero(low >= 255 - _HE_VOID_SCORE_LIMIT) * 2 < len(low):
+        return False
+    chroma = (rgb.max(axis=1) - low).astype(np.int16)
+    score = np.maximum(255 - low, 2 * chroma)
+    if np.median(score) > _HE_VOID_SCORE_LIMIT:
+        return False
+    # A stained core surrounded by a white halo must survive. Padding defines
+    # the distance at image edges and for narrow, completely filled boxes.
+    depth = distance_transform_cdt(np.pad(mask, 1))[1:-1, 1:-1][mask]
+    return bool(np.median(score[depth * 2 >= depth.max()]) <= _HE_VOID_SCORE_LIMIT)
+
+
+def _recover_he_fibers(image, raw, labels, voids, roi, diameter, min_area, max_area):
+    from scipy.ndimage import binary_dilation, binary_fill_holes, distance_transform_cdt, label
+    from skimage.measure import regionprops
+    from .cellpose_backend import run_cellpose_labels
+
+    # Suppress neutral spaces before the larger-scale pass, without changing the source.
+    stain = np.maximum(image[..., 0].astype(np.int16) - image[..., 1], 0).astype(np.uint8)
+    lower = max(min_area, int(.25 * diameter ** 2))
+    upper = max_area or np.inf
+    if lower > upper:
+        return 0
+    # first pass. Do not extrapolate from a field without a tissue reference.
+    if not labels.any():
+        return 0
+    def saturation(rgb):
+        high = rgb.max(axis=1)
+        return (high - rgb.min(axis=1)) / np.maximum(high, 1)
+
+    reference = np.percentile(saturation(image[labels > 0]), 10)
+    candidates, _ = run_cellpose_labels(stain, model='cyto3', diameter=1.5 * diameter, min_size=lower)
+    added = 0
+    next_id = int(raw.max())
+    for r in regionprops(candidates):
+        y, x, bottom, right = r.bbox
+        if not lower <= r.area <= upper or y == 0 or x == 0 or bottom == raw.shape[0] or right == raw.shape[1]:
+            continue
+        mask = r.image
+        if not roi[r.slice][mask].all():
+            continue
+        occupied = raw[r.slice]
+        touched = occupied[mask]
+        if np.count_nonzero((touched != 0) & ~voids[touched]) > .03 * r.area:
+            continue
+        # A rim can touch another outline. Require an untouched core, keep
+        # just its connected component and never reclaim first-pass pixels.
+        depth = distance_transform_cdt(np.pad(mask, 1))[1:-1, 1:-1]
+        core = depth * 2 >= depth.max()
+        if occupied[core].any():
+            continue
+        parts, _ = label(mask & (occupied == 0))
+        main = parts.flat[depth.argmax()]
+        if np.any(parts[core] != main):
+            continue
+        mask = binary_fill_holes(parts == main)
+        if not lower <= mask.sum() <= upper or occupied[mask].any() or not roi[r.slice][mask].all():
+            continue
+        if np.any((candidates[r.slice][mask] != 0) & (candidates[r.slice][mask] != r.label)):
+            continue
+        values = stain[r.slice][mask]
+        if np.percentile(values, 25) < 40 or r.solidity < .88 or r.eccentricity > .95:
+            continue
+        if np.median(saturation(image[r.slice][mask])) < reference:
+            continue
+        if r.area > 4 * diameter ** 2 and r.solidity < .95:
+            continue
+        # Reject fragments without a lighter separation from surrounding tissue.
+        pad = max(2, round(.06 * diameter))
+        y0, x0 = max(0, y - pad), max(0, x - pad)
+        patch = np.s_[y0:bottom + pad, x0:right + pad]
+        inside = candidates[patch] == r.label
+        ring = binary_dilation(inside, iterations=pad) & ~inside
+        if np.median(values) - np.median(stain[patch][ring]) < 15:
+            continue
+        added += 1
+        labels[r.slice][mask] = next_id + added
+    return added
+
+
+def _analyze_cellpose_fibers(image, roi_mask, diameter, min_area, max_area, method=HE_FIBER_METHOD_CELLPOSE,
+                             *, filter_non_muscle=False):
     from .cellpose_backend import run_cellpose_labels
     from skimage.measure import regionprops
 
@@ -326,11 +419,23 @@ def _analyze_cellpose_fibers(image, roi_mask, diameter, min_area, max_area, meth
         raise ValueError('Cellpose fiber ROI must match the source image and not be empty.')
     model = HE_FIBER_CELLPOSE_MODELS[method]
     labels, metadata = run_cellpose_labels(image, model=model, diameter=diameter, min_size=min_area)
-    labels = labels.copy()
-    labels[~roi] = 0
-    for region in regionprops(labels):
-        if region.area < min_area or (max_area > 0 and region.area > max_area):
-            labels[labels == region.label] = 0
+    sizes = np.bincount(labels[roi], minlength=int(labels.max()) + 1)
+    keep = sizes >= min_area
+    if max_area > 0:
+        keep &= sizes <= max_area
+    keep[0] = False
+    voids = np.zeros_like(keep)
+    if filter_non_muscle:
+        for region in regionprops(labels):
+            if keep[region.label] and _is_he_void(image, region):
+                keep[region.label] = False
+                voids[region.label] = True
+    excluded = int(voids.sum())
+    raw = labels
+    labels = np.where(roi & keep[raw], raw, 0)
+    recovered = 0
+    if filter_non_muscle and excluded >= 5 and excluded >= .1 * (excluded + keep.sum()):
+        recovered = _recover_he_fibers(image, raw, labels, voids, roi, diameter, min_area, max_area)
     areas, centroids = _areas_and_centroids(labels)
     fraction = float(np.count_nonzero(labels)) / int(roi.sum())
     return {
@@ -344,6 +449,8 @@ def _analyze_cellpose_fibers(image, roi_mask, diameter, min_area, max_area, meth
             'he_fiber_segmentation_method': method,
             'segmentation_path': 'cellpose', 'backend': 'cellpose', 'model': model,
             'cellpose': metadata, 'min_area_px': int(min_area), 'max_area_px': int(max_area),
+            'he_void_filter': {'enabled': bool(filter_non_muscle), 'score_limit': _HE_VOID_SCORE_LIMIT,
+                               'excluded_count': excluded, 'recovered_count': recovered},
             'coordinate_space': 'source_pixels', 'colour_calibration_used': False},
         'analysis_warnings': [],
     }
@@ -500,11 +607,14 @@ def _contours_for_labels(labels: np.ndarray) -> list[dict[str, Any]]:
     from skimage import measure
     contours: list[dict[str, Any]] = []
     for region in measure.regionprops(labels):
-        region_mask = labels == region.label
+        # of context without inventing a border outside the original image.
+        y, x, bottom, right = region.bbox
+        y, x = max(0, y - 1), max(0, x - 1)
+        region_mask = labels[y:bottom + 1, x:right + 1] == region.label
         paths = measure.find_contours(region_mask.astype(np.uint8), 0.5)
         if not paths:
             continue
-        path = max(paths, key=lambda item: item.shape[0])
+        path = max(paths, key=lambda item: item.shape[0]) + (y, x)
         contours.append(
             {
                 "label": int(region.label),

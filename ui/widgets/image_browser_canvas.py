@@ -264,6 +264,8 @@ class ImageBrowserCanvas(PreviewCanvas):
     def eventFilter(self, watched, event):
         if watched is self._navigation_viewport and event.type() == QEvent.Type.Resize:
             self._position_navigation()
+        if watched is self._navigation_viewport and watched is not self.scroll_area.viewport():
+            return False
         return super().eventFilter(watched, event)
 
     def set_line_selection_enabled(self, enabled):

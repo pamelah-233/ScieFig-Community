@@ -50,6 +50,7 @@ class ObjectReviewCanvas(QGraphicsView):
     def __init__(self, image, parent=None):
         super().__init__(parent)
         self.setScene(QGraphicsScene(self))
+        self._auto_fit = True
         self._image_item = self.scene().addPixmap(QPixmap.fromImage(image))
         self.setSceneRect(QRectF(0, 0, image.width(), image.height()))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -177,18 +178,24 @@ class ObjectReviewCanvas(QGraphicsView):
             super().keyPressEvent(event)
 
     def wheelEvent(self, event):
-        factor = 1.2 if event.angleDelta().y() > 0 else 1 / 1.2
+        delta = event.angleDelta().y() or event.pixelDelta().y()
+        if not delta:
+            return super().wheelEvent(event)
+        factor = 1.2 if delta > 0 else 1 / 1.2
         if .01 <= self.transform().m11() * factor <= 200:
+            self._auto_fit = False
             self.setTransformationAnchor(self.ViewportAnchor.AnchorUnderMouse)
             self.scale(factor, factor)
         event.accept()
 
     def fit_image(self):
+        self._auto_fit = True
         self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.fit_image()
+        if self._auto_fit:
+            self.fit_image()
 
 
 class ObjectReviewDialog(QDialog):

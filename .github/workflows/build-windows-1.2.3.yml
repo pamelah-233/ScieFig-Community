@@ -93,7 +93,7 @@ jobs:
           $env:PATH="$PWD/.venv/Scripts;$env:PATH"
           $gpu="$PWD/build/reuse/gpu-cache/cellpose3-torch212-win64-v1/cuda"
           $ocr="$PWD/build/reuse/cpu-app/_internal/build/local_style_runtime"
-          & packaging/build_r10.ps1 -PublicKeyPath resources/license_public_key.pem -DistRoot "$PWD/build/windows123" -CellposeDir $gpu -StyleRuntimeDir $ocr -GpuRuntimeManifest "$PWD/build/reuse/model_runtime.json" -SkipInstaller
+          & packaging/build_r10.ps1 -DistRoot "$PWD/build/windows123" -CellposeDir $gpu -StyleRuntimeDir $ocr -GpuRuntimeManifest "$PWD/build/reuse/model_runtime.json" -SkipInstaller
           if ($LASTEXITCODE) { throw 'Application freeze failed' }
           $version=(Get-Item build/windows123/ScieFig_R10/ScieFig_R10.exe).VersionInfo
           if ($version.FileVersion -ne '1.2.3' -or $version.ProductVersion -ne '1.2.3') { throw 'Executable version mismatch' }

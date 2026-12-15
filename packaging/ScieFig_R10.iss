@@ -26,7 +26,6 @@
   #define ScieFigName "ScieFig"
 #endif
 
-; DistDir must already contain resources\license_public_key.pem and no private key material.
 
 [Setup]
 #ifdef DevelopmentBuild
@@ -68,7 +67,7 @@ Source: "{#DistDir}\ScieFig_R10.exe"; DestDir: "{app}"; Attribs: hidden; Flags: 
 
 [Icons]
 Name: "{autoprograms}\{#ScieFigName}"; Filename: "{app}\{#ScieFigExecutableName}"
-Name: "{autoprograms}\{#ScieFigName} Getting Started"; Filename: "{app}\_internal\resources\ScieFig_R10_Activation_Guide.txt"
+Name: "{autoprograms}\{#ScieFigName} Getting Started"; Filename: "{app}\_internal\resources\Getting_Started.txt"
 Name: "{autodesktop}\{#ScieFigName}"; Filename: "{app}\{#ScieFigExecutableName}"; Tasks: desktopicon
 
 [Run]

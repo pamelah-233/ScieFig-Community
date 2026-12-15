@@ -1003,6 +1003,8 @@ class DataInputPanel(QFrame):
         self.brightfield_he_fiber_cellpose_diameter_spin.setValue(90.)
         self.brightfield_he_fiber_cellpose_diameter_spin.setSuffix(' px')
         bind_i18n(self.brightfield_he_fiber_cellpose_diameter_spin, 'cellpose_diameter_hint', 'toolTip')
+        self.brightfield_he_filter = bind_i18n(QCheckBox(), 'he_filter_non_muscle')
+        bind_i18n(self.brightfield_he_filter, 'he_filter_non_muscle_tip', 'toolTip')
         self.brightfield_he_fiber_method_combo.setCurrentIndex(0)
         bind_i18n(self.brightfield_he_fiber_method_combo, "he_fiber_method_tooltip", "toolTip")
         self.brightfield_he_fiber_foreground_combo = QComboBox()
@@ -1366,6 +1368,7 @@ class DataInputPanel(QFrame):
         he_fiber_tuning_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         he_fiber_tuning_form.addRow(self._i18n_form_label("he_fiber_segmentation_method"), self.brightfield_he_fiber_method_combo)
         he_fiber_tuning_form.addRow(self._i18n_form_label('cellpose_object_diameter'), self.brightfield_he_fiber_cellpose_diameter_spin)
+        he_fiber_tuning_form.addRow(self.brightfield_he_filter)
         he_fiber_tuning_form.addRow(self.brightfield_he_fiber_model_hint)
         he_fiber_tuning_form.addRow(self._i18n_form_label("he_fiber_foreground_sensitivity"), self.brightfield_he_fiber_foreground_combo)
         splitting_row = QWidget()
@@ -2886,6 +2889,7 @@ class DataInputPanel(QFrame):
             "he_fiber_splitting_sensitivity": int(self.brightfield_he_fiber_splitting_slider.value()),
             "he_fiber_segmentation_method": str(self.brightfield_he_fiber_method_combo.currentData() or HE_FIBER_METHOD_CELLPOSE),
             "he_fiber_cellpose_diameter_px": self.brightfield_he_fiber_cellpose_diameter_spin.value(),
+            "he_filter_non_muscle": self.brightfield_he_filter.isChecked(),
         }
 
     def _update_he_fiber_splitting_label(self, value: int) -> None:
@@ -2900,6 +2904,9 @@ class DataInputPanel(QFrame):
         self.brightfield_he_fiber_cellpose_diameter_spin.blockSignals(True)
         self.brightfield_he_fiber_cellpose_diameter_spin.setValue(float(payload.get('he_fiber_cellpose_diameter_px', 90.)))
         self.brightfield_he_fiber_cellpose_diameter_spin.blockSignals(False)
+        blocked = self.brightfield_he_filter.blockSignals(True)
+        self.brightfield_he_filter.setChecked(bool(payload.get('he_filter_non_muscle', False)))
+        self.brightfield_he_filter.blockSignals(blocked)
         foreground_raw = payload.get("he_fiber_foreground_sensitivity", 50)
         foreground = 50 if foreground_raw is None else int(foreground_raw)
         nearest = min((35, 50, 65), key=lambda item: abs(item - foreground))
@@ -2923,6 +2930,7 @@ class DataInputPanel(QFrame):
         cellpose = self.brightfield_he_fiber_method_combo.currentData() in HE_FIBER_CELLPOSE_MODELS
         self.he_fiber_tuning_form.setRowVisible(self.brightfield_he_fiber_cellpose_diameter_spin, cellpose)
         self.brightfield_he_fiber_cellpose_diameter_spin.setEnabled(cellpose)
+        self.he_fiber_tuning_form.setRowVisible(self.brightfield_he_filter, cellpose)
         self.brightfield_he_fiber_method_combo.setEnabled(True)
         self.brightfield_he_fiber_foreground_combo.setEnabled(anti)
         self.brightfield_he_fiber_splitting_slider.setEnabled(anti)

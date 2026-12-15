@@ -633,6 +633,7 @@ class MainWindow(QMainWindow):
         self.data_panel.brightfield_he_fiber_foreground_combo.currentIndexChanged.connect(self._persist_brightfield_he_fiber_settings)
         self.data_panel.brightfield_he_fiber_method_combo.currentIndexChanged.connect(self._persist_brightfield_he_fiber_settings)
         self.data_panel.brightfield_he_fiber_cellpose_diameter_spin.valueChanged.connect(self._persist_brightfield_he_fiber_settings)
+        self.data_panel.brightfield_he_filter.toggled.connect(self._persist_brightfield_he_fiber_settings)
         self.data_panel.brightfield_bright_round_cell_measure_button.clicked.connect(self.run_bright_round_cell_diameter)
         self.data_panel.brightfield_measure_type_combo.currentIndexChanged.connect(self.refresh_brightfield_measurement_type)
         self.data_panel.brightfield_ai_object_count_button.clicked.connect(self.run_brightfield_ai_object_count)
@@ -1355,6 +1356,7 @@ class MainWindow(QMainWindow):
             data.brightfield_small_region_filter_combo,
             data.brightfield_he_fiber_method_combo, data.brightfield_he_fiber_foreground_combo,
             data.brightfield_he_fiber_cellpose_diameter_spin,
+            data.brightfield_he_filter,
             data.brightfield_he_fiber_splitting_slider, data.brightfield_measure_type_combo,
             data.brightfield_bright_round_cell_threshold_spin, data.brightfield_bright_round_cell_elongated_contrast_threshold_spin,
             data.brightfield_bright_round_cell_min_brightness_spin, data.brightfield_bright_round_cell_min_circularity_spin,
