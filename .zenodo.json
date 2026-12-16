@@ -1,5 +1,5 @@
 {
-  "title": "ScieFig v1.3.0: Task-routed skeletal muscle microscopy analysis and reproducibility package",
+  "title": "Systematic quantification biases in skeletal muscle microscopy mitigated by task-routed analysis in ScieFig",
   "upload_type": "software",
   "version": "1.3.0",
   "license": "agpl-3.0",
@@ -64,6 +64,23 @@
       "identifier": "https://github.com/pamelah-233/ScieFig-Community",
       "relation": "isSupplementTo",
       "resource_type": "software"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Liu, Huan",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China; Tongji University School of Medicine, Shanghai, 200092, China",
+      "type": "ContactPerson"
+    },
+    {
+      "name": "Shao, Xiexiang",
+      "affiliation": "Spine Center, Xin Hua Hospital Affiliated to Shanghai Jiao Tong University School of Medicine, No. 1665 Kongjiang Road, Shanghai, 200092, China",
+      "type": "ContactPerson"
+    },
+    {
+      "name": "Zhuang, Chengle",
+      "affiliation": "Department of Gastrointestinal Surgery, Renji Hospital, Shanghai Jiao Tong University School of Medicine, Shanghai, 200001, China",
+      "type": "ContactPerson"
     }
   ]
 }

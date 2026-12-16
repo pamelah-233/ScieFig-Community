@@ -1,0 +1,183 @@
+{
+  "sample_id": "HE_M2806",
+  "code_name": "HE-01",
+  "um_per_px": 0.548645,
+  "image_size_px": [
+    2734,
+    2734
+  ],
+  "human_manual": {
+    "status": "in_progress_near_complete",
+    "elapsed_s": 1739.24,
+    "elapsed_min": 28.99,
+    "total_nuclei": 1844,
+    "central": 304,
+    "peripheral": 1138,
+    "interstitial": 402,
+    "extrapolated_full_slide_min": 37.1
+  },
+  "sciefig_full_slide": {
+    "total_elapsed_s": 68.5,
+    "fiber_seg_s": 56.28,
+    "he_refined_cpu_s": 9.41,
+    "classification_s": 2.8,
+    "total_objects": 2386,
+    "non_excluded_objects": 2359,
+    "central": 329,
+    "peripheral": 965,
+    "extra_fiber_stromal": 290,
+    "qc_review": 775,
+    "excluded": 27
+  },
+  "speedup": {
+    "vs_incomplete_human_total_fold": 25.4,
+    "vs_extrapolated_full_slide_fold": 32.5,
+    "nuclear_engine_only_fold": 142.4
+  },
+  "point_matching_15px": {
+    "matched_tp": 1463,
+    "human_total": 1844,
+    "sciefig_non_excl": 2359,
+    "recall_vs_human": 0.7934,
+    "precision_vs_sf": 0.6202,
+    "f1_detection": 0.6962,
+    "median_distance_px": 6.77,
+    "median_distance_um": 3.71,
+    "confusion_matrix": {
+      "中心核->中心核": 243,
+      "中心核->周边核": 11,
+      "中心核->纤维外核": 1,
+      "中心核->待确认": 1,
+      "周边核->中心核": 23,
+      "周边核->周边核": 534,
+      "周边核->纤维外核": 25,
+      "周边核->待确认": 324,
+      "间质核->中心核": 3,
+      "间质核->周边核": 65,
+      "间质核->纤维外核": 118,
+      "间质核->待确认": 115
+    },
+    "central_auto_called": {
+      "n_auto_matched": 1023,
+      "tp": 243,
+      "fp": 26,
+      "fn": 12,
+      "tn": 742,
+      "precision": 0.9033,
+      "recall": 0.9529,
+      "f1": 0.9275
+    },
+    "three_class_auto_accuracy": 0.8749,
+    "qc_review_specificity": {
+      "total_matched_qc": 440,
+      "from_human_peripheral": 324,
+      "from_human_interstitial": 115,
+      "from_human_central": 1,
+      "pct_qc_from_boundary_noncentral": 99.77,
+      "pct_human_central_auto_called": 99.61
+    }
+  },
+  "best_512_showcase_crop": {
+    "x0": 2064,
+    "y0": 1040,
+    "size": 512,
+    "human_n": 79,
+    "sf_n": 89,
+    "human_central": 14,
+    "sf_central": 15,
+    "matched_tp": 67,
+    "crop_recall": 0.8481
+  },
+  "random_10_fovs_real_human_vs_sf": [
+    {
+      "fov": 1,
+      "x": 0,
+      "y": 342,
+      "human_tot": 29,
+      "sf_tot": 39,
+      "human_central": 6,
+      "sf_central": 8
+    },
+    {
+      "fov": 2,
+      "x": 1368,
+      "y": 342,
+      "human_tot": 32,
+      "sf_tot": 45,
+      "human_central": 8,
+      "sf_central": 9
+    },
+    {
+      "fov": 3,
+      "x": 684,
+      "y": 684,
+      "human_tot": 32,
+      "sf_tot": 47,
+      "human_central": 8,
+      "sf_central": 9
+    },
+    {
+      "fov": 4,
+      "x": 1710,
+      "y": 684,
+      "human_tot": 25,
+      "sf_tot": 27,
+      "human_central": 4,
+      "sf_central": 4
+    },
+    {
+      "fov": 5,
+      "x": 1026,
+      "y": 1026,
+      "human_tot": 27,
+      "sf_tot": 29,
+      "human_central": 3,
+      "sf_central": 2
+    },
+    {
+      "fov": 6,
+      "x": 1710,
+      "y": 1026,
+      "human_tot": 26,
+      "sf_tot": 33,
+      "human_central": 6,
+      "sf_central": 6
+    },
+    {
+      "fov": 7,
+      "x": 1368,
+      "y": 1710,
+      "human_tot": 31,
+      "sf_tot": 31,
+      "human_central": 8,
+      "sf_central": 4
+    },
+    {
+      "fov": 8,
+      "x": 0,
+      "y": 2052,
+      "human_tot": 28,
+      "sf_tot": 37,
+      "human_central": 4,
+      "sf_central": 8
+    },
+    {
+      "fov": 9,
+      "x": 1710,
+      "y": 2052,
+      "human_tot": 37,
+      "sf_tot": 40,
+      "human_central": 5,
+      "sf_central": 8
+    },
+    {
+      "fov": 10,
+      "x": 342,
+      "y": 2394,
+      "human_tot": 34,
+      "sf_tot": 39,
+      "human_central": 0,
+      "sf_central": 1
+    }
+  ]
+}

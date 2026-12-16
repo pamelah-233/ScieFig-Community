@@ -8,6 +8,29 @@ Scientific data and image analysis, plotting and figure assembly.
 > **NVIDIA GPU**：基础包可另行安装 GPU 加速组件；完整离线安装包已经包含，无需重复安装。
 > The basic installer supports a separate NVIDIA GPU component. The full offline installer already includes it.
 
+## Citation and reproducibility / 引用与复现
+
+**Systematic quantification biases in skeletal muscle microscopy mitigated by task-routed analysis in ScieFig**
+
+Huan Liu<sup>1,2,†,*</sup>, Fengmin Zhang<sup>3,†</sup>, Qi Ren<sup>1,†</sup>, Haofan Wu<sup>1,†</sup>, Minzhi Jia<sup>4</sup>, Yuanhao Liu<sup>1</sup>, Zhuo Wu<sup>1</sup>, Chi Huang<sup>1</sup>, Qian Wu<sup>1</sup>, Xin Zhang<sup>5</sup>, Rongcheng Hu<sup>5</sup>, Xiexiang Shao<sup>5,*</sup>, Chengle Zhuang<sup>3,*</sup>
+
+1. Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China.
+2. Tongji University School of Medicine, Shanghai, 200092, China.
+3. Department of Gastrointestinal Surgery, Renji Hospital, Shanghai Jiao Tong University School of Medicine, Shanghai, 200001, China.
+4. The Fifth Affiliated Hospital, Guangzhou Medical University, Guangzhou, China.
+5. Spine Center, Xin Hua Hospital Affiliated to Shanghai Jiao Tong University School of Medicine, No. 1665 Kongjiang Road, Shanghai, 200092, China.
+
+† Equal contribution. * Corresponding authors: Huan Liu, Xiexiang Shao, and Chengle Zhuang.
+
+The manuscript evaluates ScieFig v1.3.0 (AGPL-3.0). This archive preparation branch retains the v1.3.0-dev executable version string from its source snapshot. The [reproducibility package](benchmarks/reproducibility/README_REPRODUCIBILITY.md) contains 103 locked, verified metrics and the supporting benchmark summaries and tables.
+
+### Model weights and inference
+
+- Three task-adapted Cellpose3 `cyto3` checkpoints (26.6 MB each): `cyto3_he_fiber_boundary_v1` for H&E muscle fibers, `cyto3_laminin_final_v1` for Laminin-labeled fibers, and `cyto3_dapi_reviewed_v1` for DAPI nuclei.
+- `truefad_myotube.pt` is the PyTorch conversion of the upstream TRUEFAD checkpoint. It uses the upstream weights without retraining.
+- `he_refined` is the deterministic CPU H&E nucleus engine and uses 0 MB of learned weights.
+- See [Supplementary Table 1](benchmarks/reproducibility/tables/Supplementary_Table1.md) for method descriptions and [SHA256SUMS](SHA256SUMS) for verification of the packaged weights, inference presets, and reproducibility files.
+
 ## qPCR
 
 Excel 一键导入，自动识别支持的仪器导出格式、样本、靶标和 Ct；选择内参和对照后计算并绘图。下图使用本机真实 Excel，展示导入记录和表达量，不进行显著性推断。<br>

@@ -1,6 +1,6 @@
 # ScieFig v1.3.0 — Manuscript Reproducibility & Source Data Package
 
-This directory contains the synchronized benchmark source data, summary tables, parameter-level weight audit, ten-reader human validation data (anonymized `R1`–`R14`), and Windows/macOS cross-platform parity records supporting:
+This directory contains the synchronized benchmark source data, summary tables, parameter-level weight audit, twelve-reader human validation data (anonymized `R1`–`R14`), `HE_M2806` full-slide manual and native `QuPath v0.7.1` nuclear audit logs, and Windows/macOS cross-platform parity records supporting:
 
 > **Systematic quantification biases in skeletal muscle microscopy mitigated by task-routed analysis in ScieFig**
 
