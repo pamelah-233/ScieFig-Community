@@ -1,0 +1,42 @@
+{
+  "bbbc039_nuclei_cpsam": {
+    "n_images": 50,
+    "micro_f1": 0.9599,
+    "weak_q1_recall": 0.831,
+    "median_elapsed_s": 0.99
+  },
+  "sbiad634_nuclei_cpsam": {
+    "n_images": 79,
+    "micro_f1": 0.893,
+    "micro_precision": 0.8686,
+    "micro_recall": 0.9189,
+    "weak_q1_recall": 0.8776,
+    "median_elapsed_s": 2.92,
+    "otherspecimen_4": {
+      "gt_n": 100,
+      "pred_n": 95,
+      "f1": 0.9538
+    }
+  },
+  "myofuse_20imgs_myotubes_cpsam": {
+    "n_images": 20,
+    "total_objects": 1007,
+    "stubby_shard_pct": 18.3,
+    "jagged_merged_pct": 0.9,
+    "nuclear_hole_pct": 0.0,
+    "mean_solidity": 0.921,
+    "median_elapsed_s": 2.45
+  },
+  "23wu_subtype_mae": {
+    "cpsam": {
+      "t1_mae_um2": 468.6,
+      "t2_mae_um2": 563.8,
+      "inverted_fields_of_9": 0
+    },
+    "musclej2": {
+      "t1_mae_um2": 595.5,
+      "t2_mae_um2": 1234.4,
+      "inverted_fields_of_9": 2
+    }
+  }
+}

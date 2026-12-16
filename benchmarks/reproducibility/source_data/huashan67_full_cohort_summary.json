@@ -1,0 +1,4838 @@
+{
+  "n_biopsies": 67,
+  "total_nuclei_he_refined": 175031,
+  "median_nuc_elapsed_s": 22.45,
+  "tertile_cutoffs_pub_cv": [
+    0.371,
+    0.5492
+  ],
+  "tertile_counts": [
+    22,
+    23,
+    22
+  ],
+  "paired_shard_wilcoxon_p": {
+    "vs_myopath_groovy": 2.8485019804915673e-11,
+    "vs_myopath_fatfilter": 2.8485019804915673e-11,
+    "vs_cpsam_default": 1.640735723404469e-12
+  },
+  "fiber_summary": {
+    "cpsam_default": {
+      "n_biopsies": 67,
+      "total_valid_fibers": 26723,
+      "qc_pass": 2,
+      "qc_pass_pct": 3.0,
+      "mean_sub250_pct": 53.36,
+      "median_sub250_pct": 52.66,
+      "cv_pearson_r": 0.6374,
+      "cv_pearson_p": 6.629221992534032e-09,
+      "cv_spearman_rho": 0.8969,
+      "med_csa_pearson_r": 0.7179,
+      "med_csa_pearson_p": 8.080477802321016e-12,
+      "med_csa_mae_um2": 482.3,
+      "count_pearson_r": 0.8201,
+      "count_pearson_p": 2.067832435804031e-17
+    },
+    "myopath_groovy": {
+      "n_biopsies": 67,
+      "total_valid_fibers": 43994,
+      "qc_pass": 52,
+      "qc_pass_pct": 77.6,
+      "mean_sub250_pct": 2.51,
+      "median_sub250_pct": 1.45,
+      "cv_pearson_r": 0.9414,
+      "cv_pearson_p": 2.1570587007414518e-32,
+      "cv_spearman_rho": 0.9535,
+      "med_csa_pearson_r": 0.9813,
+      "med_csa_pearson_p": 3.017311045228438e-48,
+      "med_csa_mae_um2": 171.9,
+      "count_pearson_r": 0.9889,
+      "count_pearson_p": 1.7053408522716783e-55
+    },
+    "myopath_groovy_fatfilter": {
+      "n_biopsies": 67,
+      "total_valid_fibers": 43940,
+      "qc_pass": 52,
+      "qc_pass_pct": 77.6,
+      "mean_sub250_pct": 2.36,
+      "median_sub250_pct": 1.45,
+      "cv_pearson_r": 0.947,
+      "cv_pearson_p": 9.014643550359626e-34,
+      "cv_spearman_rho": 0.9535,
+      "med_csa_pearson_r": 0.9848,
+      "med_csa_pearson_p": 3.484831778822232e-51,
+      "med_csa_mae_um2": 167.5,
+      "count_pearson_r": 0.99,
+      "count_pearson_p": 5.766116425726351e-57
+    },
+    "sciefig_nofilter": {
+      "n_biopsies": 67,
+      "total_valid_fibers": 43586,
+      "qc_pass": 67,
+      "qc_pass_pct": 100.0,
+      "mean_sub250_pct": 0.25,
+      "median_sub250_pct": 0.11,
+      "cv_pearson_r": 0.9446,
+      "cv_pearson_p": 3.62261825020137e-33,
+      "cv_spearman_rho": 0.9476,
+      "med_csa_pearson_r": 0.9792,
+      "med_csa_pearson_p": 8.943258774010381e-47,
+      "med_csa_mae_um2": 161.6,
+      "count_pearson_r": 0.9686,
+      "count_pearson_p": 5.189212705433205e-41
+    },
+    "sciefig_v130": {
+      "n_biopsies": 67,
+      "total_valid_fibers": 43232,
+      "qc_pass": 67,
+      "qc_pass_pct": 100.0,
+      "mean_sub250_pct": 0.25,
+      "median_sub250_pct": 0.11,
+      "cv_pearson_r": 0.9536,
+      "cv_pearson_p": 1.3006162161764365e-35,
+      "cv_spearman_rho": 0.9547,
+      "med_csa_pearson_r": 0.9824,
+      "med_csa_pearson_p": 4.246080288719816e-49,
+      "med_csa_mae_um2": 154.8,
+      "count_pearson_r": 0.9708,
+      "count_pearson_p": 4.976788043966089e-42
+    }
+  },
+  "cnf_summary": {
+    "cpsam_default_cnf": {
+      "n_biopsies": 67,
+      "all_mean": 10.14,
+      "all_median": 7.5,
+      "t1_low_mean": 7.47,
+      "t1_low_sd": 4.77,
+      "t1_low_med": 6.61,
+      "t2_mid_mean": 9.36,
+      "t2_mid_sd": 9.08,
+      "t3_high_mean": 13.61,
+      "t3_high_sd": 11.92,
+      "fold_t3_vs_t1": 1.82,
+      "auroc_t3_vs_t1": 0.6446,
+      "mwu_p_t3_vs_t1": 0.1028170094632185,
+      "kruskal_p_3tertiles": 0.2231307408805646,
+      "r_pub_cen": 0.4761,
+      "p_pub_cen": 4.6571959990619365e-05,
+      "rho_pub_cen": 0.4441,
+      "r_pub_nci": 0.4992,
+      "p_pub_nci": 1.7036722504160105e-05,
+      "rho_pub_nci": 0.4211
+    },
+    "naive_centroid_cnf": {
+      "n_biopsies": 67,
+      "all_mean": 21.13,
+      "all_median": 12.96,
+      "t1_low_mean": 8.19,
+      "t1_low_sd": 6.18,
+      "t1_low_med": 6.44,
+      "t2_mid_mean": 22.04,
+      "t2_mid_sd": 25.48,
+      "t3_high_mean": 33.13,
+      "t3_high_sd": 23.22,
+      "fold_t3_vs_t1": 4.05,
+      "auroc_t3_vs_t1": 0.8822,
+      "mwu_p_t3_vs_t1": 1.4863636985800664e-05,
+      "kruskal_p_3tertiles": 9.251808899917401e-05,
+      "r_pub_cen": 0.7816,
+      "p_pub_cen": 5.962186662549013e-15,
+      "rho_pub_cen": 0.7442,
+      "r_pub_nci": 0.8578,
+      "p_pub_nci": 1.8727944396871475e-20,
+      "rho_pub_nci": 0.8075
+    },
+    "myopath_groovy_cnf": {
+      "n_biopsies": 67,
+      "all_mean": 18.11,
+      "all_median": 8.61,
+      "t1_low_mean": 6.06,
+      "t1_low_sd": 4.37,
+      "t1_low_med": 5.35,
+      "t2_mid_mean": 20.09,
+      "t2_mid_sd": 25.57,
+      "t3_high_mean": 28.08,
+      "t3_high_sd": 20.93,
+      "fold_t3_vs_t1": 4.64,
+      "auroc_t3_vs_t1": 0.8864,
+      "mwu_p_t3_vs_t1": 1.1996864924280933e-05,
+      "kruskal_p_3tertiles": 0.00017132636913021093,
+      "r_pub_cen": 0.7931,
+      "p_pub_cen": 1.2445481034431284e-15,
+      "rho_pub_cen": 0.759,
+      "r_pub_nci": 0.8375,
+      "p_pub_nci": 1.0111960268784725e-18,
+      "rho_pub_nci": 0.8395
+    },
+    "myopath_groovy_fatfilter_cnf": {
+      "n_biopsies": 67,
+      "all_mean": 18.36,
+      "all_median": 8.61,
+      "t1_low_mean": 6.06,
+      "t1_low_sd": 4.37,
+      "t1_low_med": 5.35,
+      "t2_mid_mean": 20.15,
+      "t2_mid_sd": 25.68,
+      "t3_high_mean": 28.79,
+      "t3_high_sd": 21.69,
+      "fold_t3_vs_t1": 4.76,
+      "auroc_t3_vs_t1": 0.8864,
+      "mwu_p_t3_vs_t1": 1.1996864924280933e-05,
+      "kruskal_p_3tertiles": 0.00017132636913021093,
+      "r_pub_cen": 0.802,
+      "p_pub_cen": 3.457240015392892e-16,
+      "rho_pub_cen": 0.7593,
+      "r_pub_nci": 0.8522,
+      "p_pub_nci": 5.916885562186735e-20,
+      "rho_pub_nci": 0.8408
+    },
+    "sciefig_v130_cnf": {
+      "n_biopsies": 67,
+      "all_mean": 17.06,
+      "all_median": 7.37,
+      "t1_low_mean": 5.47,
+      "t1_low_sd": 4.12,
+      "t1_low_med": 4.61,
+      "t2_mid_mean": 19.04,
+      "t2_mid_sd": 25.42,
+      "t3_high_mean": 26.59,
+      "t3_high_sd": 22.59,
+      "fold_t3_vs_t1": 4.86,
+      "auroc_t3_vs_t1": 0.8554,
+      "mwu_p_t3_vs_t1": 5.684099162129698e-05,
+      "kruskal_p_3tertiles": 0.0004589929666729729,
+      "r_pub_cen": 0.7969,
+      "p_pub_cen": 7.301251310414053e-16,
+      "rho_pub_cen": 0.774,
+      "r_pub_nci": 0.8431,
+      "p_pub_nci": 3.5820560759358956e-19,
+      "rho_pub_nci": 0.7921
+    }
+  },
+  "per_biopsy": [
+    {
+      "sample_id": "HE_M1600",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 1768,
+      "pub_median_csa_um2": 849.2,
+      "pub_mean_csa_um2": 1026.5,
+      "pub_fiber_cv": 0.6793,
+      "pub_fat_pct": 0.7,
+      "pub_fibrosis_pct": 18.64,
+      "pub_central_ratio": 0.0019563090968373,
+      "pub_nci": 0.09997575820593767,
+      "pub_nonmuscle_pct": 19.34,
+      "nuc_elapsed_s": 25.84,
+      "total_nuclei_he_refined": 3953,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2451,
+          "count_valid": 1144,
+          "sub250_pct": 56.1,
+          "mean_csa_um2": 960.5,
+          "median_csa_um2": 773.5,
+          "fiber_cv": 0.6638
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 1481,
+          "count_valid": 1464,
+          "sub250_pct": 2.23,
+          "mean_csa_um2": 1281.8,
+          "median_csa_um2": 1133.0,
+          "fiber_cv": 0.5605
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 1481,
+          "count_valid": 1464,
+          "sub250_pct": 2.23,
+          "mean_csa_um2": 1281.8,
+          "median_csa_um2": 1133.0,
+          "fiber_cv": 0.5605
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 1348,
+          "count_valid": 1348,
+          "sub250_pct": 0.67,
+          "mean_csa_um2": 1226.1,
+          "median_csa_um2": 1070.6,
+          "fiber_cv": 0.5506
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 1347,
+          "count_valid": 1347,
+          "sub250_pct": 0.67,
+          "mean_csa_um2": 1225.6,
+          "median_csa_um2": 1069.5,
+          "fiber_cv": 0.5509
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.853,
+        "naive_centroid_cnf": 14.347,
+        "myopath_groovy_cnf": 14.358,
+        "myopath_groovy_fatfilter_cnf": 14.358,
+        "sciefig_v130_cnf": 4.518,
+        "sf_included_fibers": 1173,
+        "sf_central_nuclei": 60,
+        "sf_peripheral_nuclei": 1069,
+        "sf_uncertain_nuclei": 1812
+      }
+    },
+    {
+      "sample_id": "HE_M1670",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 460,
+      "pub_median_csa_um2": 4678.9,
+      "pub_mean_csa_um2": 4503.5,
+      "pub_fiber_cv": 0.5929,
+      "pub_fat_pct": 2.1,
+      "pub_fibrosis_pct": 5.83,
+      "pub_central_ratio": 0.003291020216267043,
+      "pub_nci": 0.06003238852586734,
+      "pub_nonmuscle_pct": 7.93,
+      "nuc_elapsed_s": 22.17,
+      "total_nuclei_he_refined": 2011,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1065,
+          "count_valid": 32,
+          "sub250_pct": 97.09,
+          "mean_csa_um2": 4495.8,
+          "median_csa_um2": 4230.7,
+          "fiber_cv": 0.3753
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 375,
+          "count_valid": 362,
+          "sub250_pct": 4.53,
+          "mean_csa_um2": 5208.4,
+          "median_csa_um2": 5404.7,
+          "fiber_cv": 0.4647
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 375,
+          "count_valid": 362,
+          "sub250_pct": 4.53,
+          "mean_csa_um2": 5208.4,
+          "median_csa_um2": 5404.7,
+          "fiber_cv": 0.4647
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 350,
+          "count_valid": 350,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4601.7,
+          "median_csa_um2": 4422.8,
+          "fiber_cv": 0.4658
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 345,
+          "count_valid": 345,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4614.8,
+          "median_csa_um2": 4424.3,
+          "fiber_cv": 0.4614
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 8.568,
+        "naive_centroid_cnf": 10.687,
+        "myopath_groovy_cnf": 14.857,
+        "myopath_groovy_fatfilter_cnf": 14.857,
+        "sciefig_v130_cnf": 6.364,
+        "sf_included_fibers": 330,
+        "sf_central_nuclei": 26,
+        "sf_peripheral_nuclei": 722,
+        "sf_uncertain_nuclei": 829
+      }
+    },
+    {
+      "sample_id": "HE_M1818",
+      "um_per_px": 0.548649,
+      "pub_fiber_count": 1138,
+      "pub_median_csa_um2": 1830.3,
+      "pub_mean_csa_um2": 1879.6,
+      "pub_fiber_cv": 0.6892,
+      "pub_fat_pct": 0.01,
+      "pub_fibrosis_pct": 4.92,
+      "pub_central_ratio": 0.0016452780519907865,
+      "pub_nci": 0.062474133963569156,
+      "pub_nonmuscle_pct": 4.93,
+      "nuc_elapsed_s": 24.38,
+      "total_nuclei_he_refined": 2854,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1680,
+          "count_valid": 316,
+          "sub250_pct": 81.31,
+          "mean_csa_um2": 2026.3,
+          "median_csa_um2": 2000.3,
+          "fiber_cv": 0.4348
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 904,
+          "count_valid": 887,
+          "sub250_pct": 2.21,
+          "mean_csa_um2": 2269.0,
+          "median_csa_um2": 2239.9,
+          "fiber_cv": 0.459
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 904,
+          "count_valid": 887,
+          "sub250_pct": 2.21,
+          "mean_csa_um2": 2269.0,
+          "median_csa_um2": 2239.9,
+          "fiber_cv": 0.459
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 904,
+          "count_valid": 904,
+          "sub250_pct": 0.66,
+          "mean_csa_um2": 1960.5,
+          "median_csa_um2": 1908.7,
+          "fiber_cv": 0.5026
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 904,
+          "count_valid": 904,
+          "sub250_pct": 0.66,
+          "mean_csa_um2": 1960.5,
+          "median_csa_um2": 1908.7,
+          "fiber_cv": 0.5026
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 10.738,
+        "naive_centroid_cnf": 7.181,
+        "myopath_groovy_cnf": 9.481,
+        "myopath_groovy_fatfilter_cnf": 9.481,
+        "sciefig_v130_cnf": 5.809,
+        "sf_included_fibers": 878,
+        "sf_central_nuclei": 54,
+        "sf_peripheral_nuclei": 422,
+        "sf_uncertain_nuclei": 1880
+      }
+    },
+    {
+      "sample_id": "HE_M1857",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 1096,
+      "pub_median_csa_um2": 1874.3,
+      "pub_mean_csa_um2": 1892.4,
+      "pub_fiber_cv": 0.3557,
+      "pub_fat_pct": 0.59,
+      "pub_fibrosis_pct": 7.24,
+      "pub_central_ratio": 0.0027146250424160165,
+      "pub_nci": 0.07197289039884656,
+      "pub_nonmuscle_pct": 7.82,
+      "nuc_elapsed_s": 24.07,
+      "total_nuclei_he_refined": 2411,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1067,
+          "count_valid": 802,
+          "sub250_pct": 25.21,
+          "mean_csa_um2": 1804.6,
+          "median_csa_um2": 1806.5,
+          "fiber_cv": 0.3241
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 1019,
+          "count_valid": 1009,
+          "sub250_pct": 1.28,
+          "mean_csa_um2": 1907.8,
+          "median_csa_um2": 1896.7,
+          "fiber_cv": 0.3342
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 1019,
+          "count_valid": 1009,
+          "sub250_pct": 1.28,
+          "mean_csa_um2": 1907.8,
+          "median_csa_um2": 1896.7,
+          "fiber_cv": 0.3342
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 994,
+          "count_valid": 994,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 1849.7,
+          "median_csa_um2": 1819.0,
+          "fiber_cv": 0.319
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 993,
+          "count_valid": 993,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 1847.9,
+          "median_csa_um2": 1818.1,
+          "fiber_cv": 0.3181
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.055,
+        "naive_centroid_cnf": 7.422,
+        "myopath_groovy_cnf": 5.741,
+        "myopath_groovy_fatfilter_cnf": 5.741,
+        "sciefig_v130_cnf": 4.984,
+        "sf_included_fibers": 943,
+        "sf_central_nuclei": 53,
+        "sf_peripheral_nuclei": 600,
+        "sf_uncertain_nuclei": 1351
+      }
+    },
+    {
+      "sample_id": "HE_M1863",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 1119,
+      "pub_median_csa_um2": 1975.9,
+      "pub_mean_csa_um2": 1951.8,
+      "pub_fiber_cv": 0.2924,
+      "pub_fat_pct": 1.06,
+      "pub_fibrosis_pct": 1.87,
+      "pub_central_ratio": 0.0,
+      "pub_nci": 0.06634397629909082,
+      "pub_nonmuscle_pct": 2.93,
+      "nuc_elapsed_s": 14.64,
+      "total_nuclei_he_refined": 1510,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1093,
+          "count_valid": 1040,
+          "sub250_pct": 5.22,
+          "mean_csa_um2": 1847.2,
+          "median_csa_um2": 1891.7,
+          "fiber_cv": 0.25
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 1013,
+          "count_valid": 1012,
+          "sub250_pct": 0.1,
+          "mean_csa_um2": 1996.0,
+          "median_csa_um2": 2005.6,
+          "fiber_cv": 0.2471
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 1013,
+          "count_valid": 1012,
+          "sub250_pct": 0.1,
+          "mean_csa_um2": 1996.0,
+          "median_csa_um2": 2005.6,
+          "fiber_cv": 0.2471
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 1012,
+          "count_valid": 1012,
+          "sub250_pct": 0.3,
+          "mean_csa_um2": 1739.5,
+          "median_csa_um2": 1793.3,
+          "fiber_cv": 0.289
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 1012,
+          "count_valid": 1012,
+          "sub250_pct": 0.3,
+          "mean_csa_um2": 1739.5,
+          "median_csa_um2": 1793.3,
+          "fiber_cv": 0.289
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 3.717,
+        "naive_centroid_cnf": 2.335,
+        "myopath_groovy_cnf": 3.6,
+        "myopath_groovy_fatfilter_cnf": 3.6,
+        "sciefig_v130_cnf": 1.682,
+        "sf_included_fibers": 1011,
+        "sf_central_nuclei": 17,
+        "sf_peripheral_nuclei": 180,
+        "sf_uncertain_nuclei": 844
+      }
+    },
+    {
+      "sample_id": "HE_M1887",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 1093,
+      "pub_median_csa_um2": 1879.9,
+      "pub_mean_csa_um2": 1867.2,
+      "pub_fiber_cv": 0.3046,
+      "pub_fat_pct": 3.61,
+      "pub_fibrosis_pct": 5.68,
+      "pub_central_ratio": 0.0017452006980802793,
+      "pub_nci": 0.07124337728058157,
+      "pub_nonmuscle_pct": 9.3,
+      "nuc_elapsed_s": 22.88,
+      "total_nuclei_he_refined": 2366,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1610,
+          "count_valid": 511,
+          "sub250_pct": 68.7,
+          "mean_csa_um2": 1747.5,
+          "median_csa_um2": 1750.1,
+          "fiber_cv": 0.2846
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 979,
+          "count_valid": 977,
+          "sub250_pct": 0.31,
+          "mean_csa_um2": 1939.2,
+          "median_csa_um2": 1909.6,
+          "fiber_cv": 0.2531
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 979,
+          "count_valid": 977,
+          "sub250_pct": 0.31,
+          "mean_csa_um2": 1939.2,
+          "median_csa_um2": 1909.6,
+          "fiber_cv": 0.2531
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 1031,
+          "count_valid": 1031,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 1770.8,
+          "median_csa_um2": 1762.7,
+          "fiber_cv": 0.2923
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 1031,
+          "count_valid": 1031,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 1770.8,
+          "median_csa_um2": 1762.7,
+          "fiber_cv": 0.2923
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 20.639,
+        "naive_centroid_cnf": 5.128,
+        "myopath_groovy_cnf": 4.525,
+        "myopath_groovy_fatfilter_cnf": 4.525,
+        "sciefig_v130_cnf": 4.043,
+        "sf_included_fibers": 1014,
+        "sf_central_nuclei": 44,
+        "sf_peripheral_nuclei": 863,
+        "sf_uncertain_nuclei": 1027
+      }
+    },
+    {
+      "sample_id": "HE_M1900",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 800,
+      "pub_median_csa_um2": 2602.8,
+      "pub_mean_csa_um2": 2519.5,
+      "pub_fiber_cv": 0.3845,
+      "pub_fat_pct": 0.91,
+      "pub_fibrosis_pct": 9.51,
+      "pub_central_ratio": 0.006478209658421673,
+      "pub_nci": 0.06984548812899578,
+      "pub_nonmuscle_pct": 10.42,
+      "nuc_elapsed_s": 19.59,
+      "total_nuclei_he_refined": 2178,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 773,
+          "count_valid": 573,
+          "sub250_pct": 26.65,
+          "mean_csa_um2": 2546.4,
+          "median_csa_um2": 2567.0,
+          "fiber_cv": 0.3355
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 700,
+          "count_valid": 696,
+          "sub250_pct": 1.0,
+          "mean_csa_um2": 2702.1,
+          "median_csa_um2": 2708.2,
+          "fiber_cv": 0.3054
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 700,
+          "count_valid": 696,
+          "sub250_pct": 1.0,
+          "mean_csa_um2": 2702.1,
+          "median_csa_um2": 2708.2,
+          "fiber_cv": 0.3054
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 729,
+          "count_valid": 729,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2620.7,
+          "median_csa_um2": 2629.6,
+          "fiber_cv": 0.3303
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 729,
+          "count_valid": 729,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2620.7,
+          "median_csa_um2": 2629.6,
+          "fiber_cv": 0.3303
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 7.032,
+        "naive_centroid_cnf": 10.385,
+        "myopath_groovy_cnf": 7.601,
+        "myopath_groovy_fatfilter_cnf": 7.601,
+        "sciefig_v130_cnf": 7.371,
+        "sf_included_fibers": 719,
+        "sf_central_nuclei": 59,
+        "sf_peripheral_nuclei": 818,
+        "sf_uncertain_nuclei": 940
+      }
+    },
+    {
+      "sample_id": "HE_M1903",
+      "um_per_px": 0.548644,
+      "pub_fiber_count": 653,
+      "pub_median_csa_um2": 3310.1,
+      "pub_mean_csa_um2": 3249.9,
+      "pub_fiber_cv": 0.3622,
+      "pub_fat_pct": 0.77,
+      "pub_fibrosis_pct": 4.91,
+      "pub_central_ratio": 0.001899335232668566,
+      "pub_nci": 0.06935887128258318,
+      "pub_nonmuscle_pct": 5.68,
+      "nuc_elapsed_s": 17.62,
+      "total_nuclei_he_refined": 1894,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 756,
+          "count_valid": 468,
+          "sub250_pct": 38.1,
+          "mean_csa_um2": 3322.8,
+          "median_csa_um2": 3275.3,
+          "fiber_cv": 0.2971
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 602,
+          "count_valid": 589,
+          "sub250_pct": 2.49,
+          "mean_csa_um2": 3363.2,
+          "median_csa_um2": 3376.7,
+          "fiber_cv": 0.3209
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 602,
+          "count_valid": 589,
+          "sub250_pct": 2.49,
+          "mean_csa_um2": 3363.2,
+          "median_csa_um2": 3376.7,
+          "fiber_cv": 0.3209
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 591,
+          "count_valid": 591,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3245.6,
+          "median_csa_um2": 3272.6,
+          "fiber_cv": 0.3254
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 591,
+          "count_valid": 591,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3245.6,
+          "median_csa_um2": 3272.6,
+          "fiber_cv": 0.3254
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 6.575,
+        "naive_centroid_cnf": 7.242,
+        "myopath_groovy_cnf": 6.383,
+        "myopath_groovy_fatfilter_cnf": 6.383,
+        "sciefig_v130_cnf": 4.53,
+        "sf_included_fibers": 574,
+        "sf_central_nuclei": 43,
+        "sf_peripheral_nuclei": 592,
+        "sf_uncertain_nuclei": 975
+      }
+    },
+    {
+      "sample_id": "HE_M1924",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 601,
+      "pub_median_csa_um2": 3776.7,
+      "pub_mean_csa_um2": 3667.0,
+      "pub_fiber_cv": 0.3667,
+      "pub_fat_pct": 0.42,
+      "pub_fibrosis_pct": 1.63,
+      "pub_central_ratio": 0.004121586810922205,
+      "pub_nci": 0.0599218731113352,
+      "pub_nonmuscle_pct": 2.05,
+      "nuc_elapsed_s": 18.18,
+      "total_nuclei_he_refined": 1433,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 447,
+          "count_valid": 321,
+          "sub250_pct": 28.86,
+          "mean_csa_um2": 3400.2,
+          "median_csa_um2": 3431.0,
+          "fiber_cv": 0.3441
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 535,
+          "count_valid": 534,
+          "sub250_pct": 0.37,
+          "mean_csa_um2": 3739.0,
+          "median_csa_um2": 3761.2,
+          "fiber_cv": 0.3278
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 535,
+          "count_valid": 534,
+          "sub250_pct": 0.37,
+          "mean_csa_um2": 3739.0,
+          "median_csa_um2": 3761.2,
+          "fiber_cv": 0.3278
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 530,
+          "count_valid": 530,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3679.5,
+          "median_csa_um2": 3708.5,
+          "fiber_cv": 0.3071
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 529,
+          "count_valid": 529,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3683.8,
+          "median_csa_um2": 3708.8,
+          "fiber_cv": 0.3058
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 8.471,
+        "naive_centroid_cnf": 7.504,
+        "myopath_groovy_cnf": 6.501,
+        "myopath_groovy_fatfilter_cnf": 6.501,
+        "sciefig_v130_cnf": 4.19,
+        "sf_included_fibers": 525,
+        "sf_central_nuclei": 23,
+        "sf_peripheral_nuclei": 539,
+        "sf_uncertain_nuclei": 707
+      }
+    },
+    {
+      "sample_id": "HE_M1940",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 361,
+      "pub_median_csa_um2": 5033.8,
+      "pub_mean_csa_um2": 5411.2,
+      "pub_fiber_cv": 0.5393,
+      "pub_fat_pct": 5.01,
+      "pub_fibrosis_pct": 8.17,
+      "pub_central_ratio": 0.007598784194528876,
+      "pub_nci": 0.07696371924925012,
+      "pub_nonmuscle_pct": 13.18,
+      "nuc_elapsed_s": 21.12,
+      "total_nuclei_he_refined": 1883,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 770,
+          "count_valid": 78,
+          "sub250_pct": 90.0,
+          "mean_csa_um2": 3989.9,
+          "median_csa_um2": 3389.7,
+          "fiber_cv": 0.5522
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 302,
+          "count_valid": 297,
+          "sub250_pct": 2.32,
+          "mean_csa_um2": 5808.8,
+          "median_csa_um2": 5460.1,
+          "fiber_cv": 0.5132
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 302,
+          "count_valid": 297,
+          "sub250_pct": 2.32,
+          "mean_csa_um2": 5808.8,
+          "median_csa_um2": 5460.1,
+          "fiber_cv": 0.5132
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 318,
+          "count_valid": 318,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 5580.1,
+          "median_csa_um2": 5228.1,
+          "fiber_cv": 0.5116
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 313,
+          "count_valid": 313,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 5619.5,
+          "median_csa_um2": 5265.3,
+          "fiber_cv": 0.5077
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 12.914,
+        "naive_centroid_cnf": 17.906,
+        "myopath_groovy_cnf": 18.213,
+        "myopath_groovy_fatfilter_cnf": 18.213,
+        "sciefig_v130_cnf": 16.774,
+        "sf_included_fibers": 310,
+        "sf_central_nuclei": 62,
+        "sf_peripheral_nuclei": 689,
+        "sf_uncertain_nuclei": 720
+      }
+    },
+    {
+      "sample_id": "HE_M1942",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 592,
+      "pub_median_csa_um2": 3537.8,
+      "pub_mean_csa_um2": 3549.2,
+      "pub_fiber_cv": 0.4611,
+      "pub_fat_pct": 2.71,
+      "pub_fibrosis_pct": 3.91,
+      "pub_central_ratio": 0.0006818956699624957,
+      "pub_nci": 0.08504725320781789,
+      "pub_nonmuscle_pct": 6.62,
+      "nuc_elapsed_s": 20.43,
+      "total_nuclei_he_refined": 2546,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 600,
+          "count_valid": 191,
+          "sub250_pct": 68.33,
+          "mean_csa_um2": 3002.3,
+          "median_csa_um2": 2958.6,
+          "fiber_cv": 0.4185
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 523,
+          "count_valid": 513,
+          "sub250_pct": 2.49,
+          "mean_csa_um2": 3658.9,
+          "median_csa_um2": 3666.0,
+          "fiber_cv": 0.4239
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 523,
+          "count_valid": 513,
+          "sub250_pct": 2.49,
+          "mean_csa_um2": 3658.9,
+          "median_csa_um2": 3666.0,
+          "fiber_cv": 0.4239
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 531,
+          "count_valid": 531,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3498.7,
+          "median_csa_um2": 3411.4,
+          "fiber_cv": 0.4449
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 528,
+          "count_valid": 528,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3478.4,
+          "median_csa_um2": 3406.4,
+          "fiber_cv": 0.4313
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 8.529,
+        "naive_centroid_cnf": 22.513,
+        "myopath_groovy_cnf": 19.048,
+        "myopath_groovy_fatfilter_cnf": 19.048,
+        "sciefig_v130_cnf": 14.403,
+        "sf_included_fibers": 486,
+        "sf_central_nuclei": 115,
+        "sf_peripheral_nuclei": 1070,
+        "sf_uncertain_nuclei": 966
+      }
+    },
+    {
+      "sample_id": "HE_M1944",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 936,
+      "pub_median_csa_um2": 2360.9,
+      "pub_mean_csa_um2": 2339.0,
+      "pub_fiber_cv": 0.4032,
+      "pub_fat_pct": 0.75,
+      "pub_fibrosis_pct": 1.95,
+      "pub_central_ratio": 0.0004997501249375312,
+      "pub_nci": 0.06386773799464734,
+      "pub_nonmuscle_pct": 2.7,
+      "nuc_elapsed_s": 17.8,
+      "total_nuclei_he_refined": 1502,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 814,
+          "count_valid": 765,
+          "sub250_pct": 6.14,
+          "mean_csa_um2": 2351.2,
+          "median_csa_um2": 2279.6,
+          "fiber_cv": 0.3472
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 830,
+          "count_valid": 825,
+          "sub250_pct": 0.84,
+          "mean_csa_um2": 2413.6,
+          "median_csa_um2": 2367.2,
+          "fiber_cv": 0.3589
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 830,
+          "count_valid": 825,
+          "sub250_pct": 0.84,
+          "mean_csa_um2": 2413.6,
+          "median_csa_um2": 2367.2,
+          "fiber_cv": 0.3589
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 806,
+          "count_valid": 806,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2273.6,
+          "median_csa_um2": 2226.6,
+          "fiber_cv": 0.3673
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 805,
+          "count_valid": 805,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2274.3,
+          "median_csa_um2": 2229.6,
+          "fiber_cv": 0.3673
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.492,
+        "naive_centroid_cnf": 4.768,
+        "myopath_groovy_cnf": 5.934,
+        "myopath_groovy_fatfilter_cnf": 5.934,
+        "sciefig_v130_cnf": 3.54,
+        "sf_included_fibers": 791,
+        "sf_central_nuclei": 30,
+        "sf_peripheral_nuclei": 381,
+        "sf_uncertain_nuclei": 826
+      }
+    },
+    {
+      "sample_id": "HE_M2025",
+      "um_per_px": 0.548649,
+      "pub_fiber_count": 895,
+      "pub_median_csa_um2": 2079.4,
+      "pub_mean_csa_um2": 2277.4,
+      "pub_fiber_cv": 0.5666,
+      "pub_fat_pct": 0.02,
+      "pub_fibrosis_pct": 9.39,
+      "pub_central_ratio": 0.002055921052631579,
+      "pub_nci": 0.08672987975550672,
+      "pub_nonmuscle_pct": 9.41,
+      "nuc_elapsed_s": 19.42,
+      "total_nuclei_he_refined": 2464,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 847,
+          "count_valid": 578,
+          "sub250_pct": 32.59,
+          "mean_csa_um2": 2081.0,
+          "median_csa_um2": 1928.6,
+          "fiber_cv": 0.5363
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 812,
+          "count_valid": 804,
+          "sub250_pct": 1.97,
+          "mean_csa_um2": 2334.8,
+          "median_csa_um2": 2129.7,
+          "fiber_cv": 0.5505
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 812,
+          "count_valid": 804,
+          "sub250_pct": 1.97,
+          "mean_csa_um2": 2334.8,
+          "median_csa_um2": 2129.7,
+          "fiber_cv": 0.5505
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 801,
+          "count_valid": 800,
+          "sub250_pct": 0.5,
+          "mean_csa_um2": 2250.3,
+          "median_csa_um2": 2026.3,
+          "fiber_cv": 0.5623
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 801,
+          "count_valid": 800,
+          "sub250_pct": 0.5,
+          "mean_csa_um2": 2250.3,
+          "median_csa_um2": 2026.3,
+          "fiber_cv": 0.5623
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 7.463,
+        "naive_centroid_cnf": 13.201,
+        "myopath_groovy_cnf": 11.483,
+        "myopath_groovy_fatfilter_cnf": 11.483,
+        "sciefig_v130_cnf": 7.794,
+        "sf_included_fibers": 757,
+        "sf_central_nuclei": 71,
+        "sf_peripheral_nuclei": 797,
+        "sf_uncertain_nuclei": 1144
+      }
+    },
+    {
+      "sample_id": "HE_M2029",
+      "um_per_px": 0.548649,
+      "pub_fiber_count": 632,
+      "pub_median_csa_um2": 3137.9,
+      "pub_mean_csa_um2": 3179.3,
+      "pub_fiber_cv": 0.4811,
+      "pub_fat_pct": 3.29,
+      "pub_fibrosis_pct": 7.41,
+      "pub_central_ratio": 0.0007518796992481203,
+      "pub_nci": 0.06346647966791989,
+      "pub_nonmuscle_pct": 10.7,
+      "nuc_elapsed_s": 24.25,
+      "total_nuclei_he_refined": 2998,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 942,
+          "count_valid": 319,
+          "sub250_pct": 66.14,
+          "mean_csa_um2": 2679.1,
+          "median_csa_um2": 2576.4,
+          "fiber_cv": 0.442
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 620,
+          "count_valid": 585,
+          "sub250_pct": 6.29,
+          "mean_csa_um2": 3326.5,
+          "median_csa_um2": 3213.0,
+          "fiber_cv": 0.4452
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 620,
+          "count_valid": 585,
+          "sub250_pct": 6.29,
+          "mean_csa_um2": 3326.5,
+          "median_csa_um2": 3213.0,
+          "fiber_cv": 0.4452
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 580,
+          "count_valid": 580,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3021.6,
+          "median_csa_um2": 2885.4,
+          "fiber_cv": 0.4591
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 578,
+          "count_valid": 578,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3023.2,
+          "median_csa_um2": 2885.4,
+          "fiber_cv": 0.4596
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 8.158,
+        "naive_centroid_cnf": 14.085,
+        "myopath_groovy_cnf": 13.578,
+        "myopath_groovy_fatfilter_cnf": 13.578,
+        "sciefig_v130_cnf": 10.459,
+        "sf_included_fibers": 545,
+        "sf_central_nuclei": 71,
+        "sf_peripheral_nuclei": 915,
+        "sf_uncertain_nuclei": 1280
+      }
+    },
+    {
+      "sample_id": "HE_M2044",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 1037,
+      "pub_median_csa_um2": 2177.2,
+      "pub_mean_csa_um2": 2134.0,
+      "pub_fiber_cv": 0.3586,
+      "pub_fat_pct": 0.39,
+      "pub_fibrosis_pct": 1.26,
+      "pub_central_ratio": 0.003206270039187745,
+      "pub_nci": 0.08641676613881406,
+      "pub_nonmuscle_pct": 1.65,
+      "nuc_elapsed_s": 22.06,
+      "total_nuclei_he_refined": 2495,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 709,
+          "count_valid": 540,
+          "sub250_pct": 23.84,
+          "mean_csa_um2": 2108.6,
+          "median_csa_um2": 2108.6,
+          "fiber_cv": 0.2812
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 963,
+          "count_valid": 952,
+          "sub250_pct": 1.56,
+          "mean_csa_um2": 2124.2,
+          "median_csa_um2": 2125.3,
+          "fiber_cv": 0.3194
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 963,
+          "count_valid": 952,
+          "sub250_pct": 1.56,
+          "mean_csa_um2": 2124.2,
+          "median_csa_um2": 2125.3,
+          "fiber_cv": 0.3194
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 674,
+          "count_valid": 674,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2124.7,
+          "median_csa_um2": 2066.9,
+          "fiber_cv": 0.3514
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 674,
+          "count_valid": 674,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2124.7,
+          "median_csa_um2": 2066.9,
+          "fiber_cv": 0.3514
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 10.373,
+        "naive_centroid_cnf": 15.352,
+        "myopath_groovy_cnf": 13.718,
+        "myopath_groovy_fatfilter_cnf": 13.718,
+        "sciefig_v130_cnf": 10.675,
+        "sf_included_fibers": 637,
+        "sf_central_nuclei": 78,
+        "sf_peripheral_nuclei": 749,
+        "sf_uncertain_nuclei": 967
+      }
+    },
+    {
+      "sample_id": "HE_M2065",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 951,
+      "pub_median_csa_um2": 1863.0,
+      "pub_mean_csa_um2": 1903.9,
+      "pub_fiber_cv": 0.3673,
+      "pub_fat_pct": 5.64,
+      "pub_fibrosis_pct": 13.89,
+      "pub_central_ratio": 0.0033175355450236967,
+      "pub_nci": 0.0762936408587642,
+      "pub_nonmuscle_pct": 19.53,
+      "nuc_elapsed_s": 28.7,
+      "total_nuclei_he_refined": 3024,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1026,
+          "count_valid": 743,
+          "sub250_pct": 27.58,
+          "mean_csa_um2": 1794.9,
+          "median_csa_um2": 1726.9,
+          "fiber_cv": 0.3527
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 911,
+          "count_valid": 873,
+          "sub250_pct": 4.61,
+          "mean_csa_um2": 1900.0,
+          "median_csa_um2": 1844.3,
+          "fiber_cv": 0.3538
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 911,
+          "count_valid": 873,
+          "sub250_pct": 4.61,
+          "mean_csa_um2": 1900.0,
+          "median_csa_um2": 1844.3,
+          "fiber_cv": 0.3538
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 904,
+          "count_valid": 904,
+          "sub250_pct": 0.11,
+          "mean_csa_um2": 1803.1,
+          "median_csa_um2": 1752.3,
+          "fiber_cv": 0.3593
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 887,
+          "count_valid": 887,
+          "sub250_pct": 0.11,
+          "mean_csa_um2": 1798.5,
+          "median_csa_um2": 1750.1,
+          "fiber_cv": 0.358
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 4.74,
+        "naive_centroid_cnf": 8.672,
+        "myopath_groovy_cnf": 7.412,
+        "myopath_groovy_fatfilter_cnf": 7.412,
+        "sciefig_v130_cnf": 5.473,
+        "sf_included_fibers": 804,
+        "sf_central_nuclei": 53,
+        "sf_peripheral_nuclei": 965,
+        "sf_uncertain_nuclei": 1161
+      }
+    },
+    {
+      "sample_id": "HE_M2075",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 947,
+      "pub_median_csa_um2": 2369.2,
+      "pub_mean_csa_um2": 2335.1,
+      "pub_fiber_cv": 0.3146,
+      "pub_fat_pct": 0.08,
+      "pub_fibrosis_pct": 1.64,
+      "pub_central_ratio": 0.0,
+      "pub_nci": 0.040338933410268625,
+      "pub_nonmuscle_pct": 1.72,
+      "nuc_elapsed_s": 16.92,
+      "total_nuclei_he_refined": 1420,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 775,
+          "count_valid": 775,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2397.4,
+          "median_csa_um2": 2347.6,
+          "fiber_cv": 0.2387
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 831,
+          "count_valid": 831,
+          "sub250_pct": 0.12,
+          "mean_csa_um2": 2453.9,
+          "median_csa_um2": 2427.4,
+          "fiber_cv": 0.2234
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 831,
+          "count_valid": 831,
+          "sub250_pct": 0.12,
+          "mean_csa_um2": 2453.9,
+          "median_csa_um2": 2427.4,
+          "fiber_cv": 0.2234
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 838,
+          "count_valid": 838,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2374.2,
+          "median_csa_um2": 2341.1,
+          "fiber_cv": 0.2416
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 837,
+          "count_valid": 837,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2376.1,
+          "median_csa_um2": 2341.3,
+          "fiber_cv": 0.2405
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 0.259,
+        "naive_centroid_cnf": 1.547,
+        "myopath_groovy_cnf": 0.366,
+        "myopath_groovy_fatfilter_cnf": 0.366,
+        "sciefig_v130_cnf": 0.597,
+        "sf_included_fibers": 837,
+        "sf_central_nuclei": 5,
+        "sf_peripheral_nuclei": 245,
+        "sf_uncertain_nuclei": 1018
+      }
+    },
+    {
+      "sample_id": "HE_M2155",
+      "um_per_px": 0.548651,
+      "pub_fiber_count": 681,
+      "pub_median_csa_um2": 2922.4,
+      "pub_mean_csa_um2": 2820.4,
+      "pub_fiber_cv": 0.4518,
+      "pub_fat_pct": 3.46,
+      "pub_fibrosis_pct": 11.18,
+      "pub_central_ratio": 0.000741839762611276,
+      "pub_nci": 0.04707786910311032,
+      "pub_nonmuscle_pct": 14.64,
+      "nuc_elapsed_s": 16.58,
+      "total_nuclei_he_refined": 2026,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 714,
+          "count_valid": 481,
+          "sub250_pct": 33.19,
+          "mean_csa_um2": 2842.2,
+          "median_csa_um2": 2936.4,
+          "fiber_cv": 0.3976
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 585,
+          "count_valid": 582,
+          "sub250_pct": 0.51,
+          "mean_csa_um2": 3018.0,
+          "median_csa_um2": 3114.8,
+          "fiber_cv": 0.4018
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 585,
+          "count_valid": 582,
+          "sub250_pct": 0.51,
+          "mean_csa_um2": 3018.0,
+          "median_csa_um2": 3114.8,
+          "fiber_cv": 0.4018
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 610,
+          "count_valid": 610,
+          "sub250_pct": 0.49,
+          "mean_csa_um2": 2717.7,
+          "median_csa_um2": 2759.3,
+          "fiber_cv": 0.4368
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 609,
+          "count_valid": 609,
+          "sub250_pct": 0.49,
+          "mean_csa_um2": 2718.0,
+          "median_csa_um2": 2765.7,
+          "fiber_cv": 0.4372
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 6.886,
+        "naive_centroid_cnf": 3.13,
+        "myopath_groovy_cnf": 2.744,
+        "myopath_groovy_fatfilter_cnf": 2.744,
+        "sciefig_v130_cnf": 2.627,
+        "sf_included_fibers": 609,
+        "sf_central_nuclei": 17,
+        "sf_peripheral_nuclei": 570,
+        "sf_uncertain_nuclei": 738
+      }
+    },
+    {
+      "sample_id": "HE_M2215",
+      "um_per_px": 0.54865,
+      "pub_fiber_count": 453,
+      "pub_median_csa_um2": 4311.2,
+      "pub_mean_csa_um2": 4356.9,
+      "pub_fiber_cv": 0.4479,
+      "pub_fat_pct": 9.42,
+      "pub_fibrosis_pct": 2.86,
+      "pub_central_ratio": 0.00243605359317905,
+      "pub_nci": 0.048714647081497246,
+      "pub_nonmuscle_pct": 12.28,
+      "nuc_elapsed_s": 14.88,
+      "total_nuclei_he_refined": 1660,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 341,
+          "count_valid": 257,
+          "sub250_pct": 24.93,
+          "mean_csa_um2": 4283.7,
+          "median_csa_um2": 4251.9,
+          "fiber_cv": 0.3299
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 382,
+          "count_valid": 382,
+          "sub250_pct": 0.26,
+          "mean_csa_um2": 4778.4,
+          "median_csa_um2": 4549.9,
+          "fiber_cv": 0.3897
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 382,
+          "count_valid": 382,
+          "sub250_pct": 0.26,
+          "mean_csa_um2": 4778.4,
+          "median_csa_um2": 4549.9,
+          "fiber_cv": 0.3897
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 392,
+          "count_valid": 392,
+          "sub250_pct": 0.26,
+          "mean_csa_um2": 4727.1,
+          "median_csa_um2": 4470.4,
+          "fiber_cv": 0.4128
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 388,
+          "count_valid": 388,
+          "sub250_pct": 0.26,
+          "mean_csa_um2": 4707.0,
+          "median_csa_um2": 4470.4,
+          "fiber_cv": 0.3838
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 7.692,
+        "naive_centroid_cnf": 7.589,
+        "myopath_groovy_cnf": 3.403,
+        "myopath_groovy_fatfilter_cnf": 3.403,
+        "sciefig_v130_cnf": 3.608,
+        "sf_included_fibers": 388,
+        "sf_central_nuclei": 20,
+        "sf_peripheral_nuclei": 843,
+        "sf_uncertain_nuclei": 411
+      }
+    },
+    {
+      "sample_id": "HE_M2218",
+      "um_per_px": 0.548653,
+      "pub_fiber_count": 964,
+      "pub_median_csa_um2": 2170.6,
+      "pub_mean_csa_um2": 2203.0,
+      "pub_fiber_cv": 0.3674,
+      "pub_fat_pct": 1.25,
+      "pub_fibrosis_pct": 4.37,
+      "pub_central_ratio": 0.0034782608695652175,
+      "pub_nci": 0.06086644432490023,
+      "pub_nonmuscle_pct": 5.62,
+      "nuc_elapsed_s": 14.91,
+      "total_nuclei_he_refined": 1599,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 920,
+          "count_valid": 820,
+          "sub250_pct": 11.09,
+          "mean_csa_um2": 2232.9,
+          "median_csa_um2": 2170.1,
+          "fiber_cv": 0.333
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 867,
+          "count_valid": 862,
+          "sub250_pct": 0.92,
+          "mean_csa_um2": 2285.4,
+          "median_csa_um2": 2230.1,
+          "fiber_cv": 0.3322
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 867,
+          "count_valid": 862,
+          "sub250_pct": 0.92,
+          "mean_csa_um2": 2285.4,
+          "median_csa_um2": 2230.1,
+          "fiber_cv": 0.3322
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 899,
+          "count_valid": 899,
+          "sub250_pct": 0.22,
+          "mean_csa_um2": 2039.9,
+          "median_csa_um2": 1983.4,
+          "fiber_cv": 0.3615
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 899,
+          "count_valid": 899,
+          "sub250_pct": 0.22,
+          "mean_csa_um2": 2039.9,
+          "median_csa_um2": 1983.4,
+          "fiber_cv": 0.3615
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 8.77,
+        "naive_centroid_cnf": 5.224,
+        "myopath_groovy_cnf": 4.959,
+        "myopath_groovy_fatfilter_cnf": 4.959,
+        "sciefig_v130_cnf": 4.682,
+        "sf_included_fibers": 897,
+        "sf_central_nuclei": 42,
+        "sf_peripheral_nuclei": 360,
+        "sf_uncertain_nuclei": 821
+      }
+    },
+    {
+      "sample_id": "HE_M2227",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 544,
+      "pub_median_csa_um2": 3838.1,
+      "pub_mean_csa_um2": 3679.7,
+      "pub_fiber_cv": 0.6575,
+      "pub_fat_pct": 5.31,
+      "pub_fibrosis_pct": 5.72,
+      "pub_central_ratio": 0.010262257696693273,
+      "pub_nci": 0.12126300198703341,
+      "pub_nonmuscle_pct": 11.03,
+      "nuc_elapsed_s": 21.24,
+      "total_nuclei_he_refined": 3028,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 945,
+          "count_valid": 33,
+          "sub250_pct": 96.51,
+          "mean_csa_um2": 3852.5,
+          "median_csa_um2": 3821.4,
+          "fiber_cv": 0.395
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 413,
+          "count_valid": 412,
+          "sub250_pct": 0.73,
+          "mean_csa_um2": 4434.9,
+          "median_csa_um2": 4367.5,
+          "fiber_cv": 0.4607
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 413,
+          "count_valid": 412,
+          "sub250_pct": 0.73,
+          "mean_csa_um2": 4434.9,
+          "median_csa_um2": 4367.5,
+          "fiber_cv": 0.4607
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 423,
+          "count_valid": 423,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4345.0,
+          "median_csa_um2": 4215.1,
+          "fiber_cv": 0.4471
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 414,
+          "count_valid": 414,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4354.7,
+          "median_csa_um2": 4215.2,
+          "fiber_cv": 0.4466
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 15.16,
+        "naive_centroid_cnf": 63.617,
+        "myopath_groovy_cnf": 62.393,
+        "myopath_groovy_fatfilter_cnf": 62.393,
+        "sciefig_v130_cnf": 59.58,
+        "sf_included_fibers": 381,
+        "sf_central_nuclei": 342,
+        "sf_peripheral_nuclei": 1196,
+        "sf_uncertain_nuclei": 1022
+      }
+    },
+    {
+      "sample_id": "HE_M2243",
+      "um_per_px": 0.548653,
+      "pub_fiber_count": 655,
+      "pub_median_csa_um2": 2275.1,
+      "pub_mean_csa_um2": 2430.7,
+      "pub_fiber_cv": 0.6416,
+      "pub_fat_pct": 5.47,
+      "pub_fibrosis_pct": 23.77,
+      "pub_central_ratio": 0.004796163069544364,
+      "pub_nci": 0.09543243347594722,
+      "pub_nonmuscle_pct": 29.24,
+      "nuc_elapsed_s": 20.13,
+      "total_nuclei_he_refined": 2500,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 790,
+          "count_valid": 385,
+          "sub250_pct": 52.66,
+          "mean_csa_um2": 2191.6,
+          "median_csa_um2": 2094.8,
+          "fiber_cv": 0.5784
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 564,
+          "count_valid": 561,
+          "sub250_pct": 2.13,
+          "mean_csa_um2": 2551.3,
+          "median_csa_um2": 2325.4,
+          "fiber_cv": 0.617
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 564,
+          "count_valid": 561,
+          "sub250_pct": 2.13,
+          "mean_csa_um2": 2551.3,
+          "median_csa_um2": 2325.4,
+          "fiber_cv": 0.617
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 581,
+          "count_valid": 579,
+          "sub250_pct": 2.24,
+          "mean_csa_um2": 2349.3,
+          "median_csa_um2": 2122.2,
+          "fiber_cv": 0.6446
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 580,
+          "count_valid": 578,
+          "sub250_pct": 2.24,
+          "mean_csa_um2": 2351.3,
+          "median_csa_um2": 2125.4,
+          "fiber_cv": 0.6443
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 11.096,
+        "naive_centroid_cnf": 14.992,
+        "myopath_groovy_cnf": 11.314,
+        "myopath_groovy_fatfilter_cnf": 11.314,
+        "sciefig_v130_cnf": 10.995,
+        "sf_included_fibers": 573,
+        "sf_central_nuclei": 81,
+        "sf_peripheral_nuclei": 865,
+        "sf_uncertain_nuclei": 337
+      }
+    },
+    {
+      "sample_id": "HE_M2326",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 1206,
+      "pub_median_csa_um2": 1750.5,
+      "pub_mean_csa_um2": 1721.9,
+      "pub_fiber_cv": 0.3818,
+      "pub_fat_pct": 2.33,
+      "pub_fibrosis_pct": 5.37,
+      "pub_central_ratio": 0.0013012361743656475,
+      "pub_nci": 0.053513319135166056,
+      "pub_nonmuscle_pct": 7.71,
+      "nuc_elapsed_s": 18.38,
+      "total_nuclei_he_refined": 1795,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1194,
+          "count_valid": 1075,
+          "sub250_pct": 10.8,
+          "mean_csa_um2": 1654.4,
+          "median_csa_um2": 1658.0,
+          "fiber_cv": 0.3326
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 1088,
+          "count_valid": 1078,
+          "sub250_pct": 1.1,
+          "mean_csa_um2": 1777.3,
+          "median_csa_um2": 1770.0,
+          "fiber_cv": 0.3084
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 1088,
+          "count_valid": 1078,
+          "sub250_pct": 1.1,
+          "mean_csa_um2": 1777.3,
+          "median_csa_um2": 1770.0,
+          "fiber_cv": 0.3084
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 1155,
+          "count_valid": 1155,
+          "sub250_pct": 0.17,
+          "mean_csa_um2": 1576.2,
+          "median_csa_um2": 1578.8,
+          "fiber_cv": 0.3238
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 1154,
+          "count_valid": 1154,
+          "sub250_pct": 0.17,
+          "mean_csa_um2": 1576.7,
+          "median_csa_um2": 1579.6,
+          "fiber_cv": 0.3238
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 2.743,
+        "naive_centroid_cnf": 2.263,
+        "myopath_groovy_cnf": 1.99,
+        "myopath_groovy_fatfilter_cnf": 1.99,
+        "sciefig_v130_cnf": 2.003,
+        "sf_included_fibers": 1148,
+        "sf_central_nuclei": 24,
+        "sf_peripheral_nuclei": 325,
+        "sf_uncertain_nuclei": 1133
+      }
+    },
+    {
+      "sample_id": "HE_M2338",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 584,
+      "pub_median_csa_um2": 2857.1,
+      "pub_mean_csa_um2": 3301.0,
+      "pub_fiber_cv": 0.7818,
+      "pub_fat_pct": 1.37,
+      "pub_fibrosis_pct": 12.95,
+      "pub_central_ratio": 0.012121212121212121,
+      "pub_nci": 0.12052127944471186,
+      "pub_nonmuscle_pct": 14.32,
+      "nuc_elapsed_s": 26.7,
+      "total_nuclei_he_refined": 3495,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2871,
+          "count_valid": 50,
+          "sub250_pct": 98.29,
+          "mean_csa_um2": 3028.2,
+          "median_csa_um2": 2867.0,
+          "fiber_cv": 0.5374
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 478,
+          "count_valid": 478,
+          "sub250_pct": 0.21,
+          "mean_csa_um2": 3807.9,
+          "median_csa_um2": 3168.9,
+          "fiber_cv": 0.6544
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 478,
+          "count_valid": 478,
+          "sub250_pct": 0.21,
+          "mean_csa_um2": 3807.9,
+          "median_csa_um2": 3168.9,
+          "fiber_cv": 0.6544
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 467,
+          "count_valid": 467,
+          "sub250_pct": 0.21,
+          "mean_csa_um2": 3618.2,
+          "median_csa_um2": 2998.4,
+          "fiber_cv": 0.6478
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 467,
+          "count_valid": 467,
+          "sub250_pct": 0.21,
+          "mean_csa_um2": 3618.2,
+          "median_csa_um2": 2998.4,
+          "fiber_cv": 0.6478
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 23.056,
+        "naive_centroid_cnf": 53.175,
+        "myopath_groovy_cnf": 53.63,
+        "myopath_groovy_fatfilter_cnf": 53.63,
+        "sciefig_v130_cnf": 51.835,
+        "sf_included_fibers": 436,
+        "sf_central_nuclei": 362,
+        "sf_peripheral_nuclei": 1263,
+        "sf_uncertain_nuclei": 1035
+      }
+    },
+    {
+      "sample_id": "HE_M2463",
+      "um_per_px": 0.548651,
+      "pub_fiber_count": 1204,
+      "pub_median_csa_um2": 1465.0,
+      "pub_mean_csa_um2": 1525.4,
+      "pub_fiber_cv": 0.4279,
+      "pub_fat_pct": 3.5,
+      "pub_fibrosis_pct": 14.87,
+      "pub_central_ratio": 0.0,
+      "pub_nci": 0.054394379519700865,
+      "pub_nonmuscle_pct": 18.37,
+      "nuc_elapsed_s": 17.61,
+      "total_nuclei_he_refined": 1552,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1163,
+          "count_valid": 1087,
+          "sub250_pct": 6.96,
+          "mean_csa_um2": 1570.9,
+          "median_csa_um2": 1470.5,
+          "fiber_cv": 0.3832
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 1102,
+          "count_valid": 1048,
+          "sub250_pct": 5.81,
+          "mean_csa_um2": 1583.0,
+          "median_csa_um2": 1518.2,
+          "fiber_cv": 0.3844
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 1102,
+          "count_valid": 1048,
+          "sub250_pct": 5.81,
+          "mean_csa_um2": 1583.0,
+          "median_csa_um2": 1518.2,
+          "fiber_cv": 0.3844
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 1050,
+          "count_valid": 1050,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 1471.1,
+          "median_csa_um2": 1386.9,
+          "fiber_cv": 0.4106
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 1040,
+          "count_valid": 1040,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 1456.7,
+          "median_csa_um2": 1386.0,
+          "fiber_cv": 0.3794
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 2.336,
+        "naive_centroid_cnf": 0.474,
+        "myopath_groovy_cnf": 1.134,
+        "myopath_groovy_fatfilter_cnf": 1.134,
+        "sciefig_v130_cnf": 0.096,
+        "sf_included_fibers": 1037,
+        "sf_central_nuclei": 1,
+        "sf_peripheral_nuclei": 367,
+        "sf_uncertain_nuclei": 676
+      }
+    },
+    {
+      "sample_id": "HE_M2591",
+      "um_per_px": 0.548653,
+      "pub_fiber_count": 473,
+      "pub_median_csa_um2": 3517.1,
+      "pub_mean_csa_um2": 3574.0,
+      "pub_fiber_cv": 0.6195,
+      "pub_fat_pct": 2.09,
+      "pub_fibrosis_pct": 22.78,
+      "pub_central_ratio": 0.002857142857142857,
+      "pub_nci": 0.056426867102014944,
+      "pub_nonmuscle_pct": 24.87,
+      "nuc_elapsed_s": 15.5,
+      "total_nuclei_he_refined": 1816,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1111,
+          "count_valid": 279,
+          "sub250_pct": 75.43,
+          "mean_csa_um2": 3410.6,
+          "median_csa_um2": 3490.6,
+          "fiber_cv": 0.5524
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 398,
+          "count_valid": 395,
+          "sub250_pct": 1.51,
+          "mean_csa_um2": 3858.1,
+          "median_csa_um2": 3776.6,
+          "fiber_cv": 0.5797
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 398,
+          "count_valid": 395,
+          "sub250_pct": 1.51,
+          "mean_csa_um2": 3858.1,
+          "median_csa_um2": 3776.6,
+          "fiber_cv": 0.5797
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 404,
+          "count_valid": 404,
+          "sub250_pct": 0.5,
+          "mean_csa_um2": 3815.9,
+          "median_csa_um2": 3735.5,
+          "fiber_cv": 0.5698
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 404,
+          "count_valid": 404,
+          "sub250_pct": 0.5,
+          "mean_csa_um2": 3815.9,
+          "median_csa_um2": 3735.5,
+          "fiber_cv": 0.5698
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 20.472,
+        "naive_centroid_cnf": 5.769,
+        "myopath_groovy_cnf": 2.284,
+        "myopath_groovy_fatfilter_cnf": 2.284,
+        "sciefig_v130_cnf": 3.97,
+        "sf_included_fibers": 403,
+        "sf_central_nuclei": 16,
+        "sf_peripheral_nuclei": 545,
+        "sf_uncertain_nuclei": 286
+      }
+    },
+    {
+      "sample_id": "HE_M2620",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 889,
+      "pub_median_csa_um2": 2469.5,
+      "pub_mean_csa_um2": 2420.9,
+      "pub_fiber_cv": 0.3605,
+      "pub_fat_pct": 0.02,
+      "pub_fibrosis_pct": 4.33,
+      "pub_central_ratio": 0.0006657789613848203,
+      "pub_nci": 0.039765055435847456,
+      "pub_nonmuscle_pct": 4.35,
+      "nuc_elapsed_s": 16.08,
+      "total_nuclei_he_refined": 1283,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 767,
+          "count_valid": 714,
+          "sub250_pct": 7.56,
+          "mean_csa_um2": 2567.5,
+          "median_csa_um2": 2507.6,
+          "fiber_cv": 0.2491
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 775,
+          "count_valid": 774,
+          "sub250_pct": 0.13,
+          "mean_csa_um2": 2603.2,
+          "median_csa_um2": 2574.4,
+          "fiber_cv": 0.2464
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 775,
+          "count_valid": 774,
+          "sub250_pct": 0.13,
+          "mean_csa_um2": 2603.2,
+          "median_csa_um2": 2574.4,
+          "fiber_cv": 0.2464
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 810,
+          "count_valid": 810,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2382.2,
+          "median_csa_um2": 2336.5,
+          "fiber_cv": 0.2702
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 810,
+          "count_valid": 810,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2382.2,
+          "median_csa_um2": 2336.5,
+          "fiber_cv": 0.2702
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 1.733,
+        "naive_centroid_cnf": 0.82,
+        "myopath_groovy_cnf": 0.655,
+        "myopath_groovy_fatfilter_cnf": 0.655,
+        "sciefig_v130_cnf": 0.371,
+        "sf_included_fibers": 809,
+        "sf_central_nuclei": 4,
+        "sf_peripheral_nuclei": 228,
+        "sf_uncertain_nuclei": 704
+      }
+    },
+    {
+      "sample_id": "HE_M2706",
+      "um_per_px": 0.54865,
+      "pub_fiber_count": 865,
+      "pub_median_csa_um2": 1330.4,
+      "pub_mean_csa_um2": 1510.2,
+      "pub_fiber_cv": 0.7016,
+      "pub_fat_pct": 12.36,
+      "pub_fibrosis_pct": 29.59,
+      "pub_central_ratio": 0.002875215641173088,
+      "pub_nci": 0.10048403351342218,
+      "pub_nonmuscle_pct": 41.94,
+      "nuc_elapsed_s": 18.18,
+      "total_nuclei_he_refined": 2913,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1231,
+          "count_valid": 495,
+          "sub250_pct": 62.31,
+          "mean_csa_um2": 1280.6,
+          "median_csa_um2": 1152.3,
+          "fiber_cv": 0.6319
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 796,
+          "count_valid": 783,
+          "sub250_pct": 4.4,
+          "mean_csa_um2": 1551.4,
+          "median_csa_um2": 1368.4,
+          "fiber_cv": 0.6719
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 796,
+          "count_valid": 783,
+          "sub250_pct": 4.4,
+          "mean_csa_um2": 1551.4,
+          "median_csa_um2": 1368.4,
+          "fiber_cv": 0.6719
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 699,
+          "count_valid": 699,
+          "sub250_pct": 1.0,
+          "mean_csa_um2": 1591.6,
+          "median_csa_um2": 1386.8,
+          "fiber_cv": 0.6419
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 689,
+          "count_valid": 689,
+          "sub250_pct": 1.02,
+          "mean_csa_um2": 1581.9,
+          "median_csa_um2": 1379.6,
+          "fiber_cv": 0.6413
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 14.178,
+        "naive_centroid_cnf": 16.62,
+        "myopath_groovy_cnf": 11.156,
+        "myopath_groovy_fatfilter_cnf": 11.156,
+        "sciefig_v130_cnf": 9.496,
+        "sf_included_fibers": 674,
+        "sf_central_nuclei": 76,
+        "sf_peripheral_nuclei": 704,
+        "sf_uncertain_nuclei": 559
+      }
+    },
+    {
+      "sample_id": "HE_M2711",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 845,
+      "pub_median_csa_um2": 2472.7,
+      "pub_mean_csa_um2": 2383.0,
+      "pub_fiber_cv": 0.3416,
+      "pub_fat_pct": 3.28,
+      "pub_fibrosis_pct": 7.23,
+      "pub_central_ratio": 0.0025,
+      "pub_nci": 0.1011581391139675,
+      "pub_nonmuscle_pct": 10.51,
+      "nuc_elapsed_s": 19.04,
+      "total_nuclei_he_refined": 2944,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1499,
+          "count_valid": 329,
+          "sub250_pct": 78.12,
+          "mean_csa_um2": 2240.2,
+          "median_csa_um2": 2268.7,
+          "fiber_cv": 0.2971
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 749,
+          "count_valid": 748,
+          "sub250_pct": 0.27,
+          "mean_csa_um2": 2488.1,
+          "median_csa_um2": 2540.4,
+          "fiber_cv": 0.299
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 749,
+          "count_valid": 748,
+          "sub250_pct": 0.27,
+          "mean_csa_um2": 2488.1,
+          "median_csa_um2": 2540.4,
+          "fiber_cv": 0.299
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 757,
+          "count_valid": 757,
+          "sub250_pct": 0.26,
+          "mean_csa_um2": 2399.9,
+          "median_csa_um2": 2426.5,
+          "fiber_cv": 0.4041
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 750,
+          "count_valid": 750,
+          "sub250_pct": 0.27,
+          "mean_csa_um2": 2371.0,
+          "median_csa_um2": 2428.3,
+          "fiber_cv": 0.3235
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 9.581,
+        "naive_centroid_cnf": 17.884,
+        "myopath_groovy_cnf": 14.682,
+        "myopath_groovy_fatfilter_cnf": 14.682,
+        "sciefig_v130_cnf": 10.678,
+        "sf_included_fibers": 693,
+        "sf_central_nuclei": 88,
+        "sf_peripheral_nuclei": 866,
+        "sf_uncertain_nuclei": 1435
+      }
+    },
+    {
+      "sample_id": "HE_M2717",
+      "um_per_px": 0.548649,
+      "pub_fiber_count": 616,
+      "pub_median_csa_um2": 3248.0,
+      "pub_mean_csa_um2": 3242.5,
+      "pub_fiber_cv": 0.302,
+      "pub_fat_pct": 3.2,
+      "pub_fibrosis_pct": 8.03,
+      "pub_central_ratio": 0.0,
+      "pub_nci": 0.04138206852276454,
+      "pub_nonmuscle_pct": 11.23,
+      "nuc_elapsed_s": 15.59,
+      "total_nuclei_he_refined": 1149,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 572,
+          "count_valid": 444,
+          "sub250_pct": 22.38,
+          "mean_csa_um2": 3282.6,
+          "median_csa_um2": 3197.5,
+          "fiber_cv": 0.239
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 533,
+          "count_valid": 532,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3440.3,
+          "median_csa_um2": 3361.1,
+          "fiber_cv": 0.2268
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 533,
+          "count_valid": 532,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3440.3,
+          "median_csa_um2": 3361.1,
+          "fiber_cv": 0.2268
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 560,
+          "count_valid": 560,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3204.4,
+          "median_csa_um2": 3186.9,
+          "fiber_cv": 0.2588
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 560,
+          "count_valid": 560,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3204.4,
+          "median_csa_um2": 3186.9,
+          "fiber_cv": 0.2588
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 13.523,
+        "naive_centroid_cnf": 0.824,
+        "myopath_groovy_cnf": 0.565,
+        "myopath_groovy_fatfilter_cnf": 0.565,
+        "sciefig_v130_cnf": 0.357,
+        "sf_included_fibers": 560,
+        "sf_central_nuclei": 2,
+        "sf_peripheral_nuclei": 438,
+        "sf_uncertain_nuclei": 494
+      }
+    },
+    {
+      "sample_id": "HE_M2785",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 838,
+      "pub_median_csa_um2": 1670.1,
+      "pub_mean_csa_um2": 2210.2,
+      "pub_fiber_cv": 0.9758,
+      "pub_fat_pct": 2.3,
+      "pub_fibrosis_pct": 15.38,
+      "pub_central_ratio": 0.006572769953051643,
+      "pub_nci": 0.1484417398759902,
+      "pub_nonmuscle_pct": 17.68,
+      "nuc_elapsed_s": 22.69,
+      "total_nuclei_he_refined": 4359,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2548,
+          "count_valid": 25,
+          "sub250_pct": 99.06,
+          "mean_csa_um2": 1709.7,
+          "median_csa_um2": 1313.3,
+          "fiber_cv": 0.6658
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 598,
+          "count_valid": 582,
+          "sub250_pct": 4.01,
+          "mean_csa_um2": 2879.2,
+          "median_csa_um2": 2462.3,
+          "fiber_cv": 0.7299
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 598,
+          "count_valid": 582,
+          "sub250_pct": 4.01,
+          "mean_csa_um2": 2879.2,
+          "median_csa_um2": 2462.3,
+          "fiber_cv": 0.7299
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 555,
+          "count_valid": 555,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2879.8,
+          "median_csa_um2": 2479.2,
+          "fiber_cv": 0.6713
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 553,
+          "count_valid": 553,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2871.3,
+          "median_csa_um2": 2477.3,
+          "fiber_cv": 0.6717
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 12.961,
+        "naive_centroid_cnf": 64.587,
+        "myopath_groovy_cnf": 60.042,
+        "myopath_groovy_fatfilter_cnf": 60.042,
+        "sciefig_v130_cnf": 59.539,
+        "sf_included_fibers": 477,
+        "sf_central_nuclei": 572,
+        "sf_peripheral_nuclei": 1533,
+        "sf_uncertain_nuclei": 1062
+      }
+    },
+    {
+      "sample_id": "HE_M2788",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 337,
+      "pub_median_csa_um2": 5506.1,
+      "pub_mean_csa_um2": 6080.4,
+      "pub_fiber_cv": 0.5567,
+      "pub_fat_pct": 0.48,
+      "pub_fibrosis_pct": 8.45,
+      "pub_central_ratio": 0.001388888888888889,
+      "pub_nci": 0.04974214031823609,
+      "pub_nonmuscle_pct": 8.93,
+      "nuc_elapsed_s": 19.56,
+      "total_nuclei_he_refined": 1869,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1811,
+          "count_valid": 2,
+          "sub250_pct": 99.94,
+          "mean_csa_um2": 3579.4,
+          "median_csa_um2": 3579.4,
+          "fiber_cv": 1.3732
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 300,
+          "count_valid": 289,
+          "sub250_pct": 4.67,
+          "mean_csa_um2": 6437.9,
+          "median_csa_um2": 6341.2,
+          "fiber_cv": 0.4299
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 300,
+          "count_valid": 289,
+          "sub250_pct": 4.67,
+          "mean_csa_um2": 6437.9,
+          "median_csa_um2": 6341.2,
+          "fiber_cv": 0.4299
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 299,
+          "count_valid": 299,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 6269.3,
+          "median_csa_um2": 5995.0,
+          "fiber_cv": 0.4125
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 299,
+          "count_valid": 299,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 6269.3,
+          "median_csa_um2": 5995.0,
+          "fiber_cv": 0.4125
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 27.199,
+        "naive_centroid_cnf": 7.53,
+        "myopath_groovy_cnf": 5.319,
+        "myopath_groovy_fatfilter_cnf": 5.319,
+        "sciefig_v130_cnf": 5.424,
+        "sf_included_fibers": 295,
+        "sf_central_nuclei": 19,
+        "sf_peripheral_nuclei": 682,
+        "sf_uncertain_nuclei": 770
+      }
+    },
+    {
+      "sample_id": "HE_M2791",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 744,
+      "pub_median_csa_um2": 2756.4,
+      "pub_mean_csa_um2": 2810.8,
+      "pub_fiber_cv": 0.4604,
+      "pub_fat_pct": 1.2,
+      "pub_fibrosis_pct": 5.86,
+      "pub_central_ratio": 0.0,
+      "pub_nci": 0.061468176160217894,
+      "pub_nonmuscle_pct": 7.06,
+      "nuc_elapsed_s": 20.24,
+      "total_nuclei_he_refined": 2033,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 776,
+          "count_valid": 560,
+          "sub250_pct": 27.96,
+          "mean_csa_um2": 2787.3,
+          "median_csa_um2": 2716.8,
+          "fiber_cv": 0.3379
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 630,
+          "count_valid": 629,
+          "sub250_pct": 0.16,
+          "mean_csa_um2": 3002.0,
+          "median_csa_um2": 2896.6,
+          "fiber_cv": 0.3681
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 630,
+          "count_valid": 629,
+          "sub250_pct": 0.16,
+          "mean_csa_um2": 3002.0,
+          "median_csa_um2": 2896.6,
+          "fiber_cv": 0.3681
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 666,
+          "count_valid": 666,
+          "sub250_pct": 0.15,
+          "mean_csa_um2": 2796.4,
+          "median_csa_um2": 2677.7,
+          "fiber_cv": 0.4079
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 662,
+          "count_valid": 662,
+          "sub250_pct": 0.15,
+          "mean_csa_um2": 2796.4,
+          "median_csa_um2": 2677.7,
+          "fiber_cv": 0.4083
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.185,
+        "naive_centroid_cnf": 5.647,
+        "myopath_groovy_cnf": 4.762,
+        "myopath_groovy_fatfilter_cnf": 4.762,
+        "sciefig_v130_cnf": 3.206,
+        "sf_included_fibers": 655,
+        "sf_central_nuclei": 22,
+        "sf_peripheral_nuclei": 723,
+        "sf_uncertain_nuclei": 941
+      }
+    },
+    {
+      "sample_id": "HE_M2800",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 233,
+      "pub_median_csa_um2": 3311.9,
+      "pub_mean_csa_um2": 4314.4,
+      "pub_fiber_cv": 0.7807,
+      "pub_fat_pct": 20.86,
+      "pub_fibrosis_pct": 34.46,
+      "pub_central_ratio": 0.01282051282051282,
+      "pub_nci": 0.1683973774460238,
+      "pub_nonmuscle_pct": 55.32,
+      "nuc_elapsed_s": 33.22,
+      "total_nuclei_he_refined": 3955,
+      "mp_fat_voids_excluded": 98,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2055,
+          "count_valid": 96,
+          "sub250_pct": 97.76,
+          "mean_csa_um2": 1181.5,
+          "median_csa_um2": 208.6,
+          "fiber_cv": 1.4064
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 389,
+          "count_valid": 303,
+          "sub250_pct": 30.59,
+          "mean_csa_um2": 2900.3,
+          "median_csa_um2": 2227.2,
+          "fiber_cv": 1.0172
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 294,
+          "count_valid": 249,
+          "sub250_pct": 22.45,
+          "mean_csa_um2": 3231.1,
+          "median_csa_um2": 2523.4,
+          "fiber_cv": 0.9622
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 317,
+          "count_valid": 317,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3299.5,
+          "median_csa_um2": 2538.8,
+          "fiber_cv": 0.835
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 202,
+          "count_valid": 202,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4136.8,
+          "median_csa_um2": 3209.6,
+          "fiber_cv": 0.7355
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 6.086,
+        "naive_centroid_cnf": 81.463,
+        "myopath_groovy_cnf": 42.571,
+        "myopath_groovy_fatfilter_cnf": 58.203,
+        "sciefig_v130_cnf": 73.711,
+        "sf_included_fibers": 194,
+        "sf_central_nuclei": 331,
+        "sf_peripheral_nuclei": 858,
+        "sf_uncertain_nuclei": 438
+      }
+    },
+    {
+      "sample_id": "HE_M2806",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 363,
+      "pub_median_csa_um2": 5641.5,
+      "pub_mean_csa_um2": 5571.2,
+      "pub_fiber_cv": 0.4955,
+      "pub_fat_pct": 2.04,
+      "pub_fibrosis_pct": 8.08,
+      "pub_central_ratio": 0.015280898876404495,
+      "pub_nci": 0.12057416865351749,
+      "pub_nonmuscle_pct": 10.12,
+      "nuc_elapsed_s": 25.65,
+      "total_nuclei_he_refined": 2386,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 426,
+          "count_valid": 41,
+          "sub250_pct": 90.38,
+          "mean_csa_um2": 4002.2,
+          "median_csa_um2": 3871.6,
+          "fiber_cv": 0.4453
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 310,
+          "count_valid": 309,
+          "sub250_pct": 0.97,
+          "mean_csa_um2": 5833.1,
+          "median_csa_um2": 6226.7,
+          "fiber_cv": 0.4719
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 310,
+          "count_valid": 309,
+          "sub250_pct": 0.97,
+          "mean_csa_um2": 5833.1,
+          "median_csa_um2": 6226.7,
+          "fiber_cv": 0.4719
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 305,
+          "count_valid": 305,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 5663.0,
+          "median_csa_um2": 6000.7,
+          "fiber_cv": 0.4668
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 302,
+          "count_valid": 302,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 5696.0,
+          "median_csa_um2": 6035.6,
+          "fiber_cv": 0.4624
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 17.365,
+        "naive_centroid_cnf": 60.724,
+        "myopath_groovy_cnf": 60.0,
+        "myopath_groovy_fatfilter_cnf": 60.0,
+        "sciefig_v130_cnf": 60.201,
+        "sf_included_fibers": 299,
+        "sf_central_nuclei": 295,
+        "sf_peripheral_nuclei": 866,
+        "sf_uncertain_nuclei": 775
+      }
+    },
+    {
+      "sample_id": "HE_M2822",
+      "um_per_px": 0.548651,
+      "pub_fiber_count": 461,
+      "pub_median_csa_um2": 4324.1,
+      "pub_mean_csa_um2": 4567.7,
+      "pub_fiber_cv": 0.4956,
+      "pub_fat_pct": 1.12,
+      "pub_fibrosis_pct": 5.29,
+      "pub_central_ratio": 0.014089347079037801,
+      "pub_nci": 0.16257340857243166,
+      "pub_nonmuscle_pct": 6.41,
+      "nuc_elapsed_s": 28.73,
+      "total_nuclei_he_refined": 3120,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 201,
+          "count_valid": 105,
+          "sub250_pct": 47.76,
+          "mean_csa_um2": 3752.9,
+          "median_csa_um2": 3530.6,
+          "fiber_cv": 0.4487
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 388,
+          "count_valid": 388,
+          "sub250_pct": 0.52,
+          "mean_csa_um2": 4836.5,
+          "median_csa_um2": 4543.9,
+          "fiber_cv": 0.4511
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 388,
+          "count_valid": 388,
+          "sub250_pct": 0.52,
+          "mean_csa_um2": 4836.5,
+          "median_csa_um2": 4543.9,
+          "fiber_cv": 0.4511
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 396,
+          "count_valid": 395,
+          "sub250_pct": 1.77,
+          "mean_csa_um2": 4492.0,
+          "median_csa_um2": 4253.1,
+          "fiber_cv": 0.4901
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 396,
+          "count_valid": 395,
+          "sub250_pct": 1.77,
+          "mean_csa_um2": 4492.0,
+          "median_csa_um2": 4253.1,
+          "fiber_cv": 0.4901
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 40.805,
+        "naive_centroid_cnf": 78.696,
+        "myopath_groovy_cnf": 81.316,
+        "myopath_groovy_fatfilter_cnf": 81.316,
+        "sciefig_v130_cnf": 77.692,
+        "sf_included_fibers": 390,
+        "sf_central_nuclei": 688,
+        "sf_peripheral_nuclei": 1178,
+        "sf_uncertain_nuclei": 722
+      }
+    },
+    {
+      "sample_id": "HE_M2834",
+      "um_per_px": 0.548654,
+      "pub_fiber_count": 628,
+      "pub_median_csa_um2": 3626.9,
+      "pub_mean_csa_um2": 3480.1,
+      "pub_fiber_cv": 0.2983,
+      "pub_fat_pct": 0.12,
+      "pub_fibrosis_pct": 2.75,
+      "pub_central_ratio": 0.0039447731755424065,
+      "pub_nci": 0.04799320580290511,
+      "pub_nonmuscle_pct": 2.87,
+      "nuc_elapsed_s": 16.31,
+      "total_nuclei_he_refined": 1578,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 544,
+          "count_valid": 477,
+          "sub250_pct": 12.32,
+          "mean_csa_um2": 3476.1,
+          "median_csa_um2": 3556.0,
+          "fiber_cv": 0.239
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 561,
+          "count_valid": 559,
+          "sub250_pct": 0.53,
+          "mean_csa_um2": 3617.3,
+          "median_csa_um2": 3692.0,
+          "fiber_cv": 0.2393
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 561,
+          "count_valid": 559,
+          "sub250_pct": 0.53,
+          "mean_csa_um2": 3617.3,
+          "median_csa_um2": 3692.0,
+          "fiber_cv": 0.2393
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 543,
+          "count_valid": 543,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3652.7,
+          "median_csa_um2": 3702.3,
+          "fiber_cv": 0.2137
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 543,
+          "count_valid": 543,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3652.7,
+          "median_csa_um2": 3702.3,
+          "fiber_cv": 0.2137
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.293,
+        "naive_centroid_cnf": 6.478,
+        "myopath_groovy_cnf": 6.011,
+        "myopath_groovy_fatfilter_cnf": 6.011,
+        "sciefig_v130_cnf": 6.111,
+        "sf_included_fibers": 540,
+        "sf_central_nuclei": 35,
+        "sf_peripheral_nuclei": 586,
+        "sf_uncertain_nuclei": 828
+      }
+    },
+    {
+      "sample_id": "HE_M2852",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 596,
+      "pub_median_csa_um2": 3502.0,
+      "pub_mean_csa_um2": 3483.0,
+      "pub_fiber_cv": 0.371,
+      "pub_fat_pct": 0.05,
+      "pub_fibrosis_pct": 7.69,
+      "pub_central_ratio": 0.012205044751830757,
+      "pub_nci": 0.12980232658094829,
+      "pub_nonmuscle_pct": 7.74,
+      "nuc_elapsed_s": 20.21,
+      "total_nuclei_he_refined": 1441,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 393,
+          "count_valid": 383,
+          "sub250_pct": 3.05,
+          "mean_csa_um2": 3367.3,
+          "median_csa_um2": 3368.6,
+          "fiber_cv": 0.2948
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 532,
+          "count_valid": 520,
+          "sub250_pct": 2.82,
+          "mean_csa_um2": 3619.3,
+          "median_csa_um2": 3581.9,
+          "fiber_cv": 0.3115
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 532,
+          "count_valid": 520,
+          "sub250_pct": 2.82,
+          "mean_csa_um2": 3619.3,
+          "median_csa_um2": 3581.9,
+          "fiber_cv": 0.3115
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 477,
+          "count_valid": 477,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3709.0,
+          "median_csa_um2": 3665.4,
+          "fiber_cv": 0.3135
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 477,
+          "count_valid": 477,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3709.0,
+          "median_csa_um2": 3665.4,
+          "fiber_cv": 0.3135
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 22.564,
+        "naive_centroid_cnf": 21.951,
+        "myopath_groovy_cnf": 22.612,
+        "myopath_groovy_fatfilter_cnf": 22.612,
+        "sciefig_v130_cnf": 21.73,
+        "sf_included_fibers": 474,
+        "sf_central_nuclei": 108,
+        "sf_peripheral_nuclei": 511,
+        "sf_uncertain_nuclei": 462
+      }
+    },
+    {
+      "sample_id": "HE_M2952",
+      "um_per_px": 0.548651,
+      "pub_fiber_count": 950,
+      "pub_median_csa_um2": 1959.9,
+      "pub_mean_csa_um2": 2007.9,
+      "pub_fiber_cv": 0.3611,
+      "pub_fat_pct": 4.03,
+      "pub_fibrosis_pct": 11.19,
+      "pub_central_ratio": 0.0021141649048625794,
+      "pub_nci": 0.06508463569307504,
+      "pub_nonmuscle_pct": 15.22,
+      "nuc_elapsed_s": 42.06,
+      "total_nuclei_he_refined": 3528,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 773,
+          "count_valid": 682,
+          "sub250_pct": 12.29,
+          "mean_csa_um2": 2029.5,
+          "median_csa_um2": 1958.6,
+          "fiber_cv": 0.3324
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 903,
+          "count_valid": 888,
+          "sub250_pct": 2.21,
+          "mean_csa_um2": 2034.4,
+          "median_csa_um2": 1987.9,
+          "fiber_cv": 0.3499
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 903,
+          "count_valid": 888,
+          "sub250_pct": 2.21,
+          "mean_csa_um2": 2034.4,
+          "median_csa_um2": 1987.9,
+          "fiber_cv": 0.3499
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 863,
+          "count_valid": 863,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 1930.0,
+          "median_csa_um2": 1856.7,
+          "fiber_cv": 0.3382
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 861,
+          "count_valid": 861,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 1930.1,
+          "median_csa_um2": 1856.7,
+          "fiber_cv": 0.3381
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 12.541,
+        "naive_centroid_cnf": 17.587,
+        "myopath_groovy_cnf": 14.138,
+        "myopath_groovy_fatfilter_cnf": 14.138,
+        "sciefig_v130_cnf": 13.134,
+        "sf_included_fibers": 670,
+        "sf_central_nuclei": 128,
+        "sf_peripheral_nuclei": 878,
+        "sf_uncertain_nuclei": 1593
+      }
+    },
+    {
+      "sample_id": "HE_M2968",
+      "um_per_px": 0.54865,
+      "pub_fiber_count": 465,
+      "pub_median_csa_um2": 4706.3,
+      "pub_mean_csa_um2": 4409.9,
+      "pub_fiber_cv": 0.3694,
+      "pub_fat_pct": 2.41,
+      "pub_fibrosis_pct": 6.45,
+      "pub_central_ratio": 0.0018050541516245488,
+      "pub_nci": 0.04655282279354775,
+      "pub_nonmuscle_pct": 8.86,
+      "nuc_elapsed_s": 23.28,
+      "total_nuclei_he_refined": 1702,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 226,
+          "count_valid": 218,
+          "sub250_pct": 3.98,
+          "mean_csa_um2": 4275.9,
+          "median_csa_um2": 4296.4,
+          "fiber_cv": 0.2457
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 385,
+          "count_valid": 382,
+          "sub250_pct": 1.04,
+          "mean_csa_um2": 4863.0,
+          "median_csa_um2": 4858.0,
+          "fiber_cv": 0.2319
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 385,
+          "count_valid": 382,
+          "sub250_pct": 1.04,
+          "mean_csa_um2": 4863.0,
+          "median_csa_um2": 4858.0,
+          "fiber_cv": 0.2319
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 403,
+          "count_valid": 403,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4591.3,
+          "median_csa_um2": 4675.7,
+          "fiber_cv": 0.2655
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 398,
+          "count_valid": 398,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4594.2,
+          "median_csa_um2": 4681.9,
+          "fiber_cv": 0.2576
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.804,
+        "naive_centroid_cnf": 6.393,
+        "myopath_groovy_cnf": 4.724,
+        "myopath_groovy_fatfilter_cnf": 4.724,
+        "sciefig_v130_cnf": 5.528,
+        "sf_included_fibers": 398,
+        "sf_central_nuclei": 31,
+        "sf_peripheral_nuclei": 906,
+        "sf_uncertain_nuclei": 471
+      }
+    },
+    {
+      "sample_id": "HE_M2991",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 751,
+      "pub_median_csa_um2": 2589.9,
+      "pub_mean_csa_um2": 2864.2,
+      "pub_fiber_cv": 0.5774,
+      "pub_fat_pct": 0.99,
+      "pub_fibrosis_pct": 3.41,
+      "pub_central_ratio": 0.014870931537598204,
+      "pub_nci": 0.13876771282748546,
+      "pub_nonmuscle_pct": 4.4,
+      "nuc_elapsed_s": 24.32,
+      "total_nuclei_he_refined": 2647,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 516,
+          "count_valid": 321,
+          "sub250_pct": 38.18,
+          "mean_csa_um2": 2646.7,
+          "median_csa_um2": 2307.0,
+          "fiber_cv": 0.5083
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 652,
+          "count_valid": 648,
+          "sub250_pct": 0.77,
+          "mean_csa_um2": 3045.2,
+          "median_csa_um2": 2726.9,
+          "fiber_cv": 0.4962
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 652,
+          "count_valid": 648,
+          "sub250_pct": 0.77,
+          "mean_csa_um2": 3045.2,
+          "median_csa_um2": 2726.9,
+          "fiber_cv": 0.4962
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 701,
+          "count_valid": 701,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2638.3,
+          "median_csa_um2": 2241.3,
+          "fiber_cv": 0.5246
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 698,
+          "count_valid": 698,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2640.3,
+          "median_csa_um2": 2235.9,
+          "fiber_cv": 0.5252
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 36.404,
+        "naive_centroid_cnf": 42.154,
+        "myopath_groovy_cnf": 50.96,
+        "myopath_groovy_fatfilter_cnf": 50.96,
+        "sciefig_v130_cnf": 38.507,
+        "sf_included_fibers": 670,
+        "sf_central_nuclei": 310,
+        "sf_peripheral_nuclei": 799,
+        "sf_uncertain_nuclei": 1112
+      }
+    },
+    {
+      "sample_id": "HE_M3001",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 918,
+      "pub_median_csa_um2": 2375.0,
+      "pub_mean_csa_um2": 2370.5,
+      "pub_fiber_cv": 0.3618,
+      "pub_fat_pct": 0.24,
+      "pub_fibrosis_pct": 3.04,
+      "pub_central_ratio": 0.0005228758169934641,
+      "pub_nci": 0.06455270773797803,
+      "pub_nonmuscle_pct": 3.28,
+      "nuc_elapsed_s": 34.77,
+      "total_nuclei_he_refined": 3024,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 877,
+          "count_valid": 733,
+          "sub250_pct": 16.88,
+          "mean_csa_um2": 2325.4,
+          "median_csa_um2": 2303.9,
+          "fiber_cv": 0.3298
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 811,
+          "count_valid": 810,
+          "sub250_pct": 0.12,
+          "mean_csa_um2": 2491.7,
+          "median_csa_um2": 2479.0,
+          "fiber_cv": 0.3072
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 811,
+          "count_valid": 810,
+          "sub250_pct": 0.12,
+          "mean_csa_um2": 2491.7,
+          "median_csa_um2": 2479.0,
+          "fiber_cv": 0.3072
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 829,
+          "count_valid": 829,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2415.1,
+          "median_csa_um2": 2394.5,
+          "fiber_cv": 0.3126
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 829,
+          "count_valid": 829,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2415.1,
+          "median_csa_um2": 2394.5,
+          "fiber_cv": 0.3126
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 6.645,
+        "naive_centroid_cnf": 12.955,
+        "myopath_groovy_cnf": 7.975,
+        "myopath_groovy_fatfilter_cnf": 7.975,
+        "sciefig_v130_cnf": 8.857,
+        "sf_included_fibers": 621,
+        "sf_central_nuclei": 67,
+        "sf_peripheral_nuclei": 654,
+        "sf_uncertain_nuclei": 1855
+      }
+    },
+    {
+      "sample_id": "HE_M3191",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 848,
+      "pub_median_csa_um2": 1152.3,
+      "pub_mean_csa_um2": 1717.3,
+      "pub_fiber_cv": 1.0471,
+      "pub_fat_pct": 10.53,
+      "pub_fibrosis_pct": 24.75,
+      "pub_central_ratio": 0.004897459442913988,
+      "pub_nci": 0.12149391783788994,
+      "pub_nonmuscle_pct": 35.28,
+      "nuc_elapsed_s": 34.25,
+      "total_nuclei_he_refined": 4336,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 4698,
+          "count_valid": 51,
+          "sub250_pct": 99.43,
+          "mean_csa_um2": 759.4,
+          "median_csa_um2": 304.9,
+          "fiber_cv": 1.3854
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 763,
+          "count_valid": 754,
+          "sub250_pct": 2.36,
+          "mean_csa_um2": 1732.3,
+          "median_csa_um2": 1150.3,
+          "fiber_cv": 1.0218
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 763,
+          "count_valid": 754,
+          "sub250_pct": 2.36,
+          "mean_csa_um2": 1732.3,
+          "median_csa_um2": 1150.3,
+          "fiber_cv": 1.0218
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 578,
+          "count_valid": 575,
+          "sub250_pct": 0.87,
+          "mean_csa_um2": 2072.6,
+          "median_csa_um2": 1472.9,
+          "fiber_cv": 0.9213
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 571,
+          "count_valid": 568,
+          "sub250_pct": 0.88,
+          "mean_csa_um2": 2036.5,
+          "median_csa_um2": 1461.7,
+          "fiber_cv": 0.9013
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 30.726,
+        "naive_centroid_cnf": 29.721,
+        "myopath_groovy_cnf": 21.109,
+        "myopath_groovy_fatfilter_cnf": 21.109,
+        "sciefig_v130_cnf": 19.361,
+        "sf_included_fibers": 532,
+        "sf_central_nuclei": 159,
+        "sf_peripheral_nuclei": 1319,
+        "sf_uncertain_nuclei": 1003
+      }
+    },
+    {
+      "sample_id": "HE_M3246",
+      "um_per_px": 0.54865,
+      "pub_fiber_count": 477,
+      "pub_median_csa_um2": 4004.4,
+      "pub_mean_csa_um2": 4040.5,
+      "pub_fiber_cv": 0.37,
+      "pub_fat_pct": 1.63,
+      "pub_fibrosis_pct": 12.72,
+      "pub_central_ratio": 0.0005065856129685917,
+      "pub_nci": 0.05663917014616871,
+      "pub_nonmuscle_pct": 14.34,
+      "nuc_elapsed_s": 21.77,
+      "total_nuclei_he_refined": 1573,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 624,
+          "count_valid": 50,
+          "sub250_pct": 91.99,
+          "mean_csa_um2": 3399.8,
+          "median_csa_um2": 3454.0,
+          "fiber_cv": 0.2736
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 416,
+          "count_valid": 415,
+          "sub250_pct": 0.48,
+          "mean_csa_um2": 4158.0,
+          "median_csa_um2": 4089.6,
+          "fiber_cv": 0.3232
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 416,
+          "count_valid": 415,
+          "sub250_pct": 0.48,
+          "mean_csa_um2": 4158.0,
+          "median_csa_um2": 4089.6,
+          "fiber_cv": 0.3232
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 411,
+          "count_valid": 411,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4104.9,
+          "median_csa_um2": 3995.4,
+          "fiber_cv": 0.3068
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 411,
+          "count_valid": 411,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4104.9,
+          "median_csa_um2": 3995.4,
+          "fiber_cv": 0.3068
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 1.919,
+        "naive_centroid_cnf": 6.207,
+        "myopath_groovy_cnf": 2.978,
+        "myopath_groovy_fatfilter_cnf": 2.978,
+        "sciefig_v130_cnf": 2.445,
+        "sf_included_fibers": 409,
+        "sf_central_nuclei": 10,
+        "sf_peripheral_nuclei": 683,
+        "sf_uncertain_nuclei": 600
+      }
+    },
+    {
+      "sample_id": "HE_M3250",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 347,
+      "pub_median_csa_um2": 2929.9,
+      "pub_mean_csa_um2": 3865.2,
+      "pub_fiber_cv": 0.8475,
+      "pub_fat_pct": 8.57,
+      "pub_fibrosis_pct": 31.82,
+      "pub_central_ratio": 0.011160714285714286,
+      "pub_nci": 0.11022978916707407,
+      "pub_nonmuscle_pct": 40.39,
+      "nuc_elapsed_s": 31.87,
+      "total_nuclei_he_refined": 2557,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1920,
+          "count_valid": 66,
+          "sub250_pct": 96.72,
+          "mean_csa_um2": 2501.0,
+          "median_csa_um2": 2181.3,
+          "fiber_cv": 0.7266
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 319,
+          "count_valid": 312,
+          "sub250_pct": 5.02,
+          "mean_csa_um2": 4020.3,
+          "median_csa_um2": 3094.7,
+          "fiber_cv": 0.8442
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 319,
+          "count_valid": 312,
+          "sub250_pct": 5.02,
+          "mean_csa_um2": 4020.3,
+          "median_csa_um2": 3094.7,
+          "fiber_cv": 0.8442
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 337,
+          "count_valid": 337,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3654.2,
+          "median_csa_um2": 2733.5,
+          "fiber_cv": 0.821
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 291,
+          "count_valid": 291,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4053.2,
+          "median_csa_um2": 3168.8,
+          "fiber_cv": 0.7999
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 9.611,
+        "naive_centroid_cnf": 29.841,
+        "myopath_groovy_cnf": 25.0,
+        "myopath_groovy_fatfilter_cnf": 25.0,
+        "sciefig_v130_cnf": 24.818,
+        "sf_included_fibers": 274,
+        "sf_central_nuclei": 144,
+        "sf_peripheral_nuclei": 834,
+        "sf_uncertain_nuclei": 476
+      }
+    },
+    {
+      "sample_id": "HE_M3290",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 572,
+      "pub_median_csa_um2": 2297.5,
+      "pub_mean_csa_um2": 2994.0,
+      "pub_fiber_cv": 0.734,
+      "pub_fat_pct": 0.92,
+      "pub_fibrosis_pct": 22.96,
+      "pub_central_ratio": 0.007352941176470588,
+      "pub_nci": 0.10451309492371945,
+      "pub_nonmuscle_pct": 23.88,
+      "nuc_elapsed_s": 45.78,
+      "total_nuclei_he_refined": 4256,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2155,
+          "count_valid": 102,
+          "sub250_pct": 96.19,
+          "mean_csa_um2": 1654.0,
+          "median_csa_um2": 1364.2,
+          "fiber_cv": 0.9023
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 482,
+          "count_valid": 481,
+          "sub250_pct": 1.45,
+          "mean_csa_um2": 3158.9,
+          "median_csa_um2": 2341.9,
+          "fiber_cv": 0.6933
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 482,
+          "count_valid": 481,
+          "sub250_pct": 1.45,
+          "mean_csa_um2": 3158.9,
+          "median_csa_um2": 2341.9,
+          "fiber_cv": 0.6933
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 431,
+          "count_valid": 431,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3264.9,
+          "median_csa_um2": 2583.6,
+          "fiber_cv": 0.6455
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 430,
+          "count_valid": 430,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3267.0,
+          "median_csa_um2": 2586.6,
+          "fiber_cv": 0.6457
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 3.127,
+        "naive_centroid_cnf": 67.748,
+        "myopath_groovy_cnf": 53.689,
+        "myopath_groovy_fatfilter_cnf": 53.689,
+        "sciefig_v130_cnf": 51.698,
+        "sf_included_fibers": 265,
+        "sf_central_nuclei": 376,
+        "sf_peripheral_nuclei": 758,
+        "sf_uncertain_nuclei": 1232
+      }
+    },
+    {
+      "sample_id": "HE_M3293",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 296,
+      "pub_median_csa_um2": 4134.3,
+      "pub_mean_csa_um2": 4425.5,
+      "pub_fiber_cv": 0.5332,
+      "pub_fat_pct": 22.06,
+      "pub_fibrosis_pct": 19.72,
+      "pub_central_ratio": 0.02271604938271605,
+      "pub_nci": 0.15405525650157442,
+      "pub_nonmuscle_pct": 41.78,
+      "nuc_elapsed_s": 28.58,
+      "total_nuclei_he_refined": 2822,
+      "mp_fat_voids_excluded": 5,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1749,
+          "count_valid": 18,
+          "sub250_pct": 99.77,
+          "mean_csa_um2": 467.3,
+          "median_csa_um2": 131.2,
+          "fiber_cv": 2.0062
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 266,
+          "count_valid": 254,
+          "sub250_pct": 5.26,
+          "mean_csa_um2": 4682.5,
+          "median_csa_um2": 4318.5,
+          "fiber_cv": 0.4963
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 261,
+          "count_valid": 254,
+          "sub250_pct": 3.45,
+          "mean_csa_um2": 4682.5,
+          "median_csa_um2": 4318.5,
+          "fiber_cv": 0.4963
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 275,
+          "count_valid": 275,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4264.5,
+          "median_csa_um2": 3956.5,
+          "fiber_cv": 0.5212
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 253,
+          "count_valid": 253,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4191.1,
+          "median_csa_um2": 3948.1,
+          "fiber_cv": 0.5169
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 16.501,
+        "naive_centroid_cnf": 68.217,
+        "myopath_groovy_cnf": 66.008,
+        "myopath_groovy_fatfilter_cnf": 67.339,
+        "sciefig_v130_cnf": 65.182,
+        "sf_included_fibers": 247,
+        "sf_central_nuclei": 262,
+        "sf_peripheral_nuclei": 765,
+        "sf_uncertain_nuclei": 528
+      }
+    },
+    {
+      "sample_id": "HE_M3316",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 842,
+      "pub_median_csa_um2": 1632.4,
+      "pub_mean_csa_um2": 2067.3,
+      "pub_fiber_cv": 0.7567,
+      "pub_fat_pct": 6.56,
+      "pub_fibrosis_pct": 16.08,
+      "pub_central_ratio": 0.00732484076433121,
+      "pub_nci": 0.1251650321422501,
+      "pub_nonmuscle_pct": 22.64,
+      "nuc_elapsed_s": 27.09,
+      "total_nuclei_he_refined": 3617,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2477,
+          "count_valid": 258,
+          "sub250_pct": 89.66,
+          "mean_csa_um2": 1858.1,
+          "median_csa_um2": 1519.5,
+          "fiber_cv": 0.6471
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 763,
+          "count_valid": 762,
+          "sub250_pct": 0.52,
+          "mean_csa_um2": 2151.3,
+          "median_csa_um2": 1730.5,
+          "fiber_cv": 0.7325
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 763,
+          "count_valid": 762,
+          "sub250_pct": 0.52,
+          "mean_csa_um2": 2151.3,
+          "median_csa_um2": 1730.5,
+          "fiber_cv": 0.7325
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 732,
+          "count_valid": 732,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2021.1,
+          "median_csa_um2": 1670.3,
+          "fiber_cv": 0.7257
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 729,
+          "count_valid": 729,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2019.5,
+          "median_csa_um2": 1670.3,
+          "fiber_cv": 0.7268
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 43.38,
+        "naive_centroid_cnf": 28.461,
+        "myopath_groovy_cnf": 29.148,
+        "myopath_groovy_fatfilter_cnf": 29.148,
+        "sciefig_v130_cnf": 24.504,
+        "sf_included_fibers": 706,
+        "sf_central_nuclei": 277,
+        "sf_peripheral_nuclei": 1065,
+        "sf_uncertain_nuclei": 1307
+      }
+    },
+    {
+      "sample_id": "HE_M3323",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 1069,
+      "pub_median_csa_um2": 1941.4,
+      "pub_mean_csa_um2": 1880.7,
+      "pub_fiber_cv": 0.4917,
+      "pub_fat_pct": 8.51,
+      "pub_fibrosis_pct": 2.13,
+      "pub_central_ratio": 0.0014204545454545455,
+      "pub_nci": 0.04890239457775096,
+      "pub_nonmuscle_pct": 10.64,
+      "nuc_elapsed_s": 23.4,
+      "total_nuclei_he_refined": 1817,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 886,
+          "count_valid": 880,
+          "sub250_pct": 0.68,
+          "mean_csa_um2": 1953.2,
+          "median_csa_um2": 1888.0,
+          "fiber_cv": 0.3479
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 929,
+          "count_valid": 922,
+          "sub250_pct": 0.97,
+          "mean_csa_um2": 2076.5,
+          "median_csa_um2": 2009.3,
+          "fiber_cv": 0.3473
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 929,
+          "count_valid": 922,
+          "sub250_pct": 0.97,
+          "mean_csa_um2": 2076.5,
+          "median_csa_um2": 2009.3,
+          "fiber_cv": 0.3473
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 963,
+          "count_valid": 963,
+          "sub250_pct": 0.1,
+          "mean_csa_um2": 1870.7,
+          "median_csa_um2": 1853.3,
+          "fiber_cv": 0.3503
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 962,
+          "count_valid": 962,
+          "sub250_pct": 0.1,
+          "mean_csa_um2": 1870.2,
+          "median_csa_um2": 1853.0,
+          "fiber_cv": 0.3505
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 1.578,
+        "naive_centroid_cnf": 1.733,
+        "myopath_groovy_cnf": 3.855,
+        "myopath_groovy_fatfilter_cnf": 3.855,
+        "sciefig_v130_cnf": 1.371,
+        "sf_included_fibers": 948,
+        "sf_central_nuclei": 13,
+        "sf_peripheral_nuclei": 376,
+        "sf_uncertain_nuclei": 1222
+      }
+    },
+    {
+      "sample_id": "HE_M3340",
+      "um_per_px": 0.548655,
+      "pub_fiber_count": 974,
+      "pub_median_csa_um2": 1847.9,
+      "pub_mean_csa_um2": 1876.3,
+      "pub_fiber_cv": 0.4278,
+      "pub_fat_pct": 3.19,
+      "pub_fibrosis_pct": 15.59,
+      "pub_central_ratio": 0.002997002997002997,
+      "pub_nci": 0.10789757541236544,
+      "pub_nonmuscle_pct": 18.78,
+      "nuc_elapsed_s": 38.11,
+      "total_nuclei_he_refined": 3572,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1372,
+          "count_valid": 348,
+          "sub250_pct": 74.93,
+          "mean_csa_um2": 1652.7,
+          "median_csa_um2": 1626.4,
+          "fiber_cv": 0.4336
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 953,
+          "count_valid": 887,
+          "sub250_pct": 7.97,
+          "mean_csa_um2": 1853.8,
+          "median_csa_um2": 1814.0,
+          "fiber_cv": 0.423
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 953,
+          "count_valid": 887,
+          "sub250_pct": 7.97,
+          "mean_csa_um2": 1853.8,
+          "median_csa_um2": 1814.0,
+          "fiber_cv": 0.423
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 897,
+          "count_valid": 896,
+          "sub250_pct": 0.33,
+          "mean_csa_um2": 1824.4,
+          "median_csa_um2": 1797.6,
+          "fiber_cv": 0.3856
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 896,
+          "count_valid": 895,
+          "sub250_pct": 0.33,
+          "mean_csa_um2": 1822.2,
+          "median_csa_um2": 1792.6,
+          "fiber_cv": 0.3846
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 4.366,
+        "naive_centroid_cnf": 22.032,
+        "myopath_groovy_cnf": 12.578,
+        "myopath_groovy_fatfilter_cnf": 12.578,
+        "sciefig_v130_cnf": 12.898,
+        "sf_included_fibers": 659,
+        "sf_central_nuclei": 120,
+        "sf_peripheral_nuclei": 969,
+        "sf_uncertain_nuclei": 1406
+      }
+    },
+    {
+      "sample_id": "HE_M3366",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 814,
+      "pub_median_csa_um2": 2696.6,
+      "pub_mean_csa_um2": 2696.9,
+      "pub_fiber_cv": 0.2736,
+      "pub_fat_pct": 0.23,
+      "pub_fibrosis_pct": 2.2,
+      "pub_central_ratio": 0.0,
+      "pub_nci": 0.038931337362269246,
+      "pub_nonmuscle_pct": 2.43,
+      "nuc_elapsed_s": 26.26,
+      "total_nuclei_he_refined": 1918,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 856,
+          "count_valid": 269,
+          "sub250_pct": 68.57,
+          "mean_csa_um2": 2813.7,
+          "median_csa_um2": 2773.5,
+          "fiber_cv": 0.246
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 730,
+          "count_valid": 728,
+          "sub250_pct": 0.27,
+          "mean_csa_um2": 2769.8,
+          "median_csa_um2": 2757.9,
+          "fiber_cv": 0.2502
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 730,
+          "count_valid": 728,
+          "sub250_pct": 0.27,
+          "mean_csa_um2": 2769.8,
+          "median_csa_um2": 2757.9,
+          "fiber_cv": 0.2502
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 734,
+          "count_valid": 733,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2615.1,
+          "median_csa_um2": 2585.1,
+          "fiber_cv": 0.268
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 734,
+          "count_valid": 733,
+          "sub250_pct": 0.14,
+          "mean_csa_um2": 2615.1,
+          "median_csa_um2": 2585.1,
+          "fiber_cv": 0.268
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 2.46,
+        "naive_centroid_cnf": 4.528,
+        "myopath_groovy_cnf": 1.829,
+        "myopath_groovy_fatfilter_cnf": 1.829,
+        "sciefig_v130_cnf": 2.053,
+        "sf_included_fibers": 682,
+        "sf_central_nuclei": 16,
+        "sf_peripheral_nuclei": 546,
+        "sf_uncertain_nuclei": 1199
+      }
+    },
+    {
+      "sample_id": "HE_M3396",
+      "um_per_px": 0.54865,
+      "pub_fiber_count": 713,
+      "pub_median_csa_um2": 2618.1,
+      "pub_mean_csa_um2": 2904.6,
+      "pub_fiber_cv": 0.6022,
+      "pub_fat_pct": 0.09,
+      "pub_fibrosis_pct": 7.87,
+      "pub_central_ratio": 0.0015067805123053742,
+      "pub_nci": 0.060197430207841574,
+      "pub_nonmuscle_pct": 7.96,
+      "nuc_elapsed_s": 41.19,
+      "total_nuclei_he_refined": 3885,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 588,
+          "count_valid": 398,
+          "sub250_pct": 34.52,
+          "mean_csa_um2": 2351.5,
+          "median_csa_um2": 2160.4,
+          "fiber_cv": 0.5881
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 615,
+          "count_valid": 615,
+          "sub250_pct": 0.98,
+          "mean_csa_um2": 3060.3,
+          "median_csa_um2": 2787.7,
+          "fiber_cv": 0.5663
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 615,
+          "count_valid": 615,
+          "sub250_pct": 0.98,
+          "mean_csa_um2": 3060.3,
+          "median_csa_um2": 2787.7,
+          "fiber_cv": 0.5663
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 621,
+          "count_valid": 621,
+          "sub250_pct": 0.16,
+          "mean_csa_um2": 2988.7,
+          "median_csa_um2": 2678.8,
+          "fiber_cv": 0.5757
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 621,
+          "count_valid": 621,
+          "sub250_pct": 0.16,
+          "mean_csa_um2": 2988.7,
+          "median_csa_um2": 2678.8,
+          "fiber_cv": 0.5757
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 8.235,
+        "naive_centroid_cnf": 24.098,
+        "myopath_groovy_cnf": 17.557,
+        "myopath_groovy_fatfilter_cnf": 17.557,
+        "sciefig_v130_cnf": 14.066,
+        "sf_included_fibers": 455,
+        "sf_central_nuclei": 93,
+        "sf_peripheral_nuclei": 1337,
+        "sf_uncertain_nuclei": 1594
+      }
+    },
+    {
+      "sample_id": "HE_M3405",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 522,
+      "pub_median_csa_um2": 1860.1,
+      "pub_mean_csa_um2": 2109.9,
+      "pub_fiber_cv": 0.6964,
+      "pub_fat_pct": 2.24,
+      "pub_fibrosis_pct": 48.81,
+      "pub_central_ratio": 0.0110062893081761,
+      "pub_nci": 0.11161979874980234,
+      "pub_nonmuscle_pct": 51.05,
+      "nuc_elapsed_s": 41.46,
+      "total_nuclei_he_refined": 4529,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 3276,
+          "count_valid": 111,
+          "sub250_pct": 98.84,
+          "mean_csa_um2": 815.9,
+          "median_csa_um2": 142.7,
+          "fiber_cv": 1.3759
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 520,
+          "count_valid": 489,
+          "sub250_pct": 11.73,
+          "mean_csa_um2": 2020.1,
+          "median_csa_um2": 1788.3,
+          "fiber_cv": 0.7177
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 520,
+          "count_valid": 489,
+          "sub250_pct": 11.73,
+          "mean_csa_um2": 2020.1,
+          "median_csa_um2": 1788.3,
+          "fiber_cv": 0.7177
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 437,
+          "count_valid": 436,
+          "sub250_pct": 1.14,
+          "mean_csa_um2": 2247.1,
+          "median_csa_um2": 2053.2,
+          "fiber_cv": 0.6243
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 433,
+          "count_valid": 432,
+          "sub250_pct": 1.15,
+          "mean_csa_um2": 2239.1,
+          "median_csa_um2": 2046.4,
+          "fiber_cv": 0.6196
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 1.949,
+        "naive_centroid_cnf": 31.947,
+        "myopath_groovy_cnf": 13.024,
+        "myopath_groovy_fatfilter_cnf": 13.024,
+        "sciefig_v130_cnf": 12.935,
+        "sf_included_fibers": 402,
+        "sf_central_nuclei": 74,
+        "sf_peripheral_nuclei": 1000,
+        "sf_uncertain_nuclei": 896
+      }
+    },
+    {
+      "sample_id": "HE_M3433",
+      "um_per_px": 0.548651,
+      "pub_fiber_count": 784,
+      "pub_median_csa_um2": 2314.2,
+      "pub_mean_csa_um2": 2587.9,
+      "pub_fiber_cv": 0.6499,
+      "pub_fat_pct": 2.0,
+      "pub_fibrosis_pct": 7.83,
+      "pub_central_ratio": 0.005350081414282391,
+      "pub_nci": 0.10168993981022832,
+      "pub_nonmuscle_pct": 9.83,
+      "nuc_elapsed_s": 29.02,
+      "total_nuclei_he_refined": 4291,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2801,
+          "count_valid": 3,
+          "sub250_pct": 99.96,
+          "mean_csa_um2": 183.8,
+          "median_csa_um2": 110.2,
+          "fiber_cv": 0.7398
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 667,
+          "count_valid": 660,
+          "sub250_pct": 2.1,
+          "mean_csa_um2": 2805.8,
+          "median_csa_um2": 2528.1,
+          "fiber_cv": 0.5537
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 667,
+          "count_valid": 660,
+          "sub250_pct": 2.1,
+          "mean_csa_um2": 2805.8,
+          "median_csa_um2": 2528.1,
+          "fiber_cv": 0.5537
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 630,
+          "count_valid": 630,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2754.2,
+          "median_csa_um2": 2512.6,
+          "fiber_cv": 0.5276
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 615,
+          "count_valid": 615,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2759.3,
+          "median_csa_um2": 2521.6,
+          "fiber_cv": 0.5296
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 0.641,
+        "naive_centroid_cnf": 38.381,
+        "myopath_groovy_cnf": 37.523,
+        "myopath_groovy_fatfilter_cnf": 37.523,
+        "sciefig_v130_cnf": 33.935,
+        "sf_included_fibers": 554,
+        "sf_central_nuclei": 250,
+        "sf_peripheral_nuclei": 1370,
+        "sf_uncertain_nuclei": 1669
+      }
+    },
+    {
+      "sample_id": "HE_M3658",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 1231,
+      "pub_median_csa_um2": 1669.1,
+      "pub_mean_csa_um2": 1645.6,
+      "pub_fiber_cv": 0.2826,
+      "pub_fat_pct": 0.02,
+      "pub_fibrosis_pct": 9.95,
+      "pub_central_ratio": 0.0,
+      "pub_nci": 0.04492120391324181,
+      "pub_nonmuscle_pct": 9.97,
+      "nuc_elapsed_s": 47.54,
+      "total_nuclei_he_refined": 4002,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1091,
+          "count_valid": 955,
+          "sub250_pct": 12.47,
+          "mean_csa_um2": 1882.1,
+          "median_csa_um2": 1869.6,
+          "fiber_cv": 0.2076
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 1130,
+          "count_valid": 1128,
+          "sub250_pct": 0.35,
+          "mean_csa_um2": 1727.3,
+          "median_csa_um2": 1731.1,
+          "fiber_cv": 0.239
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 1130,
+          "count_valid": 1128,
+          "sub250_pct": 0.35,
+          "mean_csa_um2": 1727.3,
+          "median_csa_um2": 1731.1,
+          "fiber_cv": 0.239
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 1146,
+          "count_valid": 1146,
+          "sub250_pct": 0.09,
+          "mean_csa_um2": 1716.4,
+          "median_csa_um2": 1710.5,
+          "fiber_cv": 0.2572
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 1146,
+          "count_valid": 1146,
+          "sub250_pct": 0.09,
+          "mean_csa_um2": 1716.4,
+          "median_csa_um2": 1710.5,
+          "fiber_cv": 0.2572
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 12.5,
+        "naive_centroid_cnf": 16.709,
+        "myopath_groovy_cnf": 12.125,
+        "myopath_groovy_fatfilter_cnf": 12.125,
+        "sciefig_v130_cnf": 11.804,
+        "sf_included_fibers": 898,
+        "sf_central_nuclei": 193,
+        "sf_peripheral_nuclei": 668,
+        "sf_uncertain_nuclei": 2642
+      }
+    },
+    {
+      "sample_id": "HE_M3668",
+      "um_per_px": 0.54865,
+      "pub_fiber_count": 972,
+      "pub_median_csa_um2": 2185.7,
+      "pub_mean_csa_um2": 2205.6,
+      "pub_fiber_cv": 0.3118,
+      "pub_fat_pct": 0.17,
+      "pub_fibrosis_pct": 4.54,
+      "pub_central_ratio": 0.0005339028296849973,
+      "pub_nci": 0.046602345762376124,
+      "pub_nonmuscle_pct": 4.72,
+      "nuc_elapsed_s": 24.33,
+      "total_nuclei_he_refined": 1754,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1065,
+          "count_valid": 695,
+          "sub250_pct": 34.74,
+          "mean_csa_um2": 2137.8,
+          "median_csa_um2": 2085.1,
+          "fiber_cv": 0.2835
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 868,
+          "count_valid": 867,
+          "sub250_pct": 0.46,
+          "mean_csa_um2": 2298.7,
+          "median_csa_um2": 2257.9,
+          "fiber_cv": 0.2784
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 868,
+          "count_valid": 867,
+          "sub250_pct": 0.46,
+          "mean_csa_um2": 2298.7,
+          "median_csa_um2": 2257.9,
+          "fiber_cv": 0.2784
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 848,
+          "count_valid": 848,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2276.0,
+          "median_csa_um2": 2229.2,
+          "fiber_cv": 0.2652
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 848,
+          "count_valid": 848,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2276.0,
+          "median_csa_um2": 2229.2,
+          "fiber_cv": 0.2652
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 4.817,
+        "naive_centroid_cnf": 2.452,
+        "myopath_groovy_cnf": 1.663,
+        "myopath_groovy_fatfilter_cnf": 1.663,
+        "sciefig_v130_cnf": 1.9,
+        "sf_included_fibers": 842,
+        "sf_central_nuclei": 17,
+        "sf_peripheral_nuclei": 396,
+        "sf_uncertain_nuclei": 1053
+      }
+    },
+    {
+      "sample_id": "HE_M3669",
+      "um_per_px": 0.548652,
+      "pub_fiber_count": 679,
+      "pub_median_csa_um2": 2696.6,
+      "pub_mean_csa_um2": 2820.2,
+      "pub_fiber_cv": 0.4367,
+      "pub_fat_pct": 0.13,
+      "pub_fibrosis_pct": 14.76,
+      "pub_central_ratio": 0.001962066710268149,
+      "pub_nci": 0.06186968294118197,
+      "pub_nonmuscle_pct": 14.89,
+      "nuc_elapsed_s": 22.45,
+      "total_nuclei_he_refined": 2226,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1023,
+          "count_valid": 522,
+          "sub250_pct": 50.83,
+          "mean_csa_um2": 2587.5,
+          "median_csa_um2": 2525.7,
+          "fiber_cv": 0.4925
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 610,
+          "count_valid": 599,
+          "sub250_pct": 1.97,
+          "mean_csa_um2": 2912.3,
+          "median_csa_um2": 2762.2,
+          "fiber_cv": 0.4141
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 610,
+          "count_valid": 599,
+          "sub250_pct": 1.97,
+          "mean_csa_um2": 2912.3,
+          "median_csa_um2": 2762.2,
+          "fiber_cv": 0.4141
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 609,
+          "count_valid": 609,
+          "sub250_pct": 0.49,
+          "mean_csa_um2": 2763.8,
+          "median_csa_um2": 2627.9,
+          "fiber_cv": 0.4327
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 609,
+          "count_valid": 609,
+          "sub250_pct": 0.49,
+          "mean_csa_um2": 2763.8,
+          "median_csa_um2": 2627.9,
+          "fiber_cv": 0.4327
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.64,
+        "naive_centroid_cnf": 6.452,
+        "myopath_groovy_cnf": 5.593,
+        "myopath_groovy_fatfilter_cnf": 5.593,
+        "sciefig_v130_cnf": 5.611,
+        "sf_included_fibers": 606,
+        "sf_central_nuclei": 36,
+        "sf_peripheral_nuclei": 730,
+        "sf_uncertain_nuclei": 735
+      }
+    },
+    {
+      "sample_id": "HE_M3677",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 1056,
+      "pub_median_csa_um2": 1561.9,
+      "pub_mean_csa_um2": 1764.7,
+      "pub_fiber_cv": 0.5492,
+      "pub_fat_pct": 4.35,
+      "pub_fibrosis_pct": 12.83,
+      "pub_central_ratio": 0.0015739769150052466,
+      "pub_nci": 0.07875985304873591,
+      "pub_nonmuscle_pct": 17.18,
+      "nuc_elapsed_s": 21.71,
+      "total_nuclei_he_refined": 2893,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 971,
+          "count_valid": 728,
+          "sub250_pct": 25.95,
+          "mean_csa_um2": 1479.4,
+          "median_csa_um2": 1274.8,
+          "fiber_cv": 0.5699
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 983,
+          "count_valid": 977,
+          "sub250_pct": 1.63,
+          "mean_csa_um2": 1713.8,
+          "median_csa_um2": 1477.7,
+          "fiber_cv": 0.549
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 983,
+          "count_valid": 977,
+          "sub250_pct": 1.63,
+          "mean_csa_um2": 1713.8,
+          "median_csa_um2": 1477.7,
+          "fiber_cv": 0.549
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 982,
+          "count_valid": 982,
+          "sub250_pct": 0.71,
+          "mean_csa_um2": 1607.0,
+          "median_csa_um2": 1384.2,
+          "fiber_cv": 0.5449
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 979,
+          "count_valid": 979,
+          "sub250_pct": 0.72,
+          "mean_csa_um2": 1604.5,
+          "median_csa_um2": 1382.2,
+          "fiber_cv": 0.5443
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 5.16,
+        "naive_centroid_cnf": 8.187,
+        "myopath_groovy_cnf": 4.297,
+        "myopath_groovy_fatfilter_cnf": 4.297,
+        "sciefig_v130_cnf": 4.009,
+        "sf_included_fibers": 898,
+        "sf_central_nuclei": 41,
+        "sf_peripheral_nuclei": 650,
+        "sf_uncertain_nuclei": 1342
+      }
+    },
+    {
+      "sample_id": "HE_M3691",
+      "um_per_px": 0.548649,
+      "pub_fiber_count": 963,
+      "pub_median_csa_um2": 2229.9,
+      "pub_mean_csa_um2": 2276.2,
+      "pub_fiber_cv": 0.3188,
+      "pub_fat_pct": 1.05,
+      "pub_fibrosis_pct": 1.53,
+      "pub_central_ratio": 0.00042498937526561835,
+      "pub_nci": 0.0575838206567475,
+      "pub_nonmuscle_pct": 2.58,
+      "nuc_elapsed_s": 25.88,
+      "total_nuclei_he_refined": 3097,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 436,
+          "count_valid": 415,
+          "sub250_pct": 5.05,
+          "mean_csa_um2": 2163.2,
+          "median_csa_um2": 2095.1,
+          "fiber_cv": 0.284
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 899,
+          "count_valid": 890,
+          "sub250_pct": 1.11,
+          "mean_csa_um2": 2264.7,
+          "median_csa_um2": 2224.5,
+          "fiber_cv": 0.3143
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 899,
+          "count_valid": 890,
+          "sub250_pct": 1.11,
+          "mean_csa_um2": 2264.7,
+          "median_csa_um2": 2224.5,
+          "fiber_cv": 0.3143
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 796,
+          "count_valid": 795,
+          "sub250_pct": 0.13,
+          "mean_csa_um2": 2225.6,
+          "median_csa_um2": 2182.1,
+          "fiber_cv": 0.3045
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 794,
+          "count_valid": 793,
+          "sub250_pct": 0.13,
+          "mean_csa_um2": 2218.4,
+          "median_csa_um2": 2179.7,
+          "fiber_cv": 0.299
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 7.5,
+        "naive_centroid_cnf": 22.235,
+        "myopath_groovy_cnf": 8.613,
+        "myopath_groovy_fatfilter_cnf": 8.613,
+        "sciefig_v130_cnf": 13.053,
+        "sf_included_fibers": 475,
+        "sf_central_nuclei": 82,
+        "sf_peripheral_nuclei": 654,
+        "sf_uncertain_nuclei": 1672
+      }
+    },
+    {
+      "sample_id": "HE_M3700",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 630,
+      "pub_median_csa_um2": 3214.1,
+      "pub_mean_csa_um2": 3182.2,
+      "pub_fiber_cv": 0.4473,
+      "pub_fat_pct": 1.16,
+      "pub_fibrosis_pct": 9.74,
+      "pub_central_ratio": 0.00044014084507042255,
+      "pub_nci": 0.06146455117121196,
+      "pub_nonmuscle_pct": 10.9,
+      "nuc_elapsed_s": 21.69,
+      "total_nuclei_he_refined": 2361,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1015,
+          "count_valid": 32,
+          "sub250_pct": 96.95,
+          "mean_csa_um2": 3535.8,
+          "median_csa_um2": 3410.9,
+          "fiber_cv": 0.2852
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 589,
+          "count_valid": 556,
+          "sub250_pct": 7.13,
+          "mean_csa_um2": 3256.1,
+          "median_csa_um2": 3250.5,
+          "fiber_cv": 0.4237
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 589,
+          "count_valid": 556,
+          "sub250_pct": 7.13,
+          "mean_csa_um2": 3256.1,
+          "median_csa_um2": 3250.5,
+          "fiber_cv": 0.4237
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 533,
+          "count_valid": 532,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3326.6,
+          "median_csa_um2": 3302.4,
+          "fiber_cv": 0.3601
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 533,
+          "count_valid": 532,
+          "sub250_pct": 0.19,
+          "mean_csa_um2": 3326.6,
+          "median_csa_um2": 3302.4,
+          "fiber_cv": 0.3601
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 1.325,
+        "naive_centroid_cnf": 11.073,
+        "myopath_groovy_cnf": 6.304,
+        "myopath_groovy_fatfilter_cnf": 6.304,
+        "sciefig_v130_cnf": 5.369,
+        "sf_included_fibers": 447,
+        "sf_central_nuclei": 29,
+        "sf_peripheral_nuclei": 561,
+        "sf_uncertain_nuclei": 1196
+      }
+    },
+    {
+      "sample_id": "HE_M3722",
+      "um_per_px": 0.548645,
+      "pub_fiber_count": 466,
+      "pub_median_csa_um2": 4554.0,
+      "pub_mean_csa_um2": 4274.7,
+      "pub_fiber_cv": 0.4993,
+      "pub_fat_pct": 5.68,
+      "pub_fibrosis_pct": 5.79,
+      "pub_central_ratio": 0.004130524576621231,
+      "pub_nci": 0.0741995182507097,
+      "pub_nonmuscle_pct": 11.47,
+      "nuc_elapsed_s": 21.17,
+      "total_nuclei_he_refined": 2497,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 526,
+          "count_valid": 209,
+          "sub250_pct": 61.41,
+          "mean_csa_um2": 3839.0,
+          "median_csa_um2": 3925.8,
+          "fiber_cv": 0.4285
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 392,
+          "count_valid": 383,
+          "sub250_pct": 3.32,
+          "mean_csa_um2": 4800.2,
+          "median_csa_um2": 4883.0,
+          "fiber_cv": 0.3866
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 392,
+          "count_valid": 383,
+          "sub250_pct": 3.32,
+          "mean_csa_um2": 4800.2,
+          "median_csa_um2": 4883.0,
+          "fiber_cv": 0.3866
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 402,
+          "count_valid": 402,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4367.5,
+          "median_csa_um2": 4481.8,
+          "fiber_cv": 0.4173
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 400,
+          "count_valid": 400,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4382.2,
+          "median_csa_um2": 4498.0,
+          "fiber_cv": 0.414
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 16.027,
+        "naive_centroid_cnf": 31.957,
+        "myopath_groovy_cnf": 33.062,
+        "myopath_groovy_fatfilter_cnf": 33.062,
+        "sciefig_v130_cnf": 29.668,
+        "sf_included_fibers": 391,
+        "sf_central_nuclei": 156,
+        "sf_peripheral_nuclei": 801,
+        "sf_uncertain_nuclei": 1113
+      }
+    },
+    {
+      "sample_id": "HE_M3725",
+      "um_per_px": 0.548646,
+      "pub_fiber_count": 548,
+      "pub_median_csa_um2": 2418.3,
+      "pub_mean_csa_um2": 2928.7,
+      "pub_fiber_cv": 0.8928,
+      "pub_fat_pct": 2.18,
+      "pub_fibrosis_pct": 26.49,
+      "pub_central_ratio": 0.0036809815950920245,
+      "pub_nci": 0.0667259311625509,
+      "pub_nonmuscle_pct": 28.67,
+      "nuc_elapsed_s": 21.6,
+      "total_nuclei_he_refined": 2557,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1573,
+          "count_valid": 139,
+          "sub250_pct": 91.48,
+          "mean_csa_um2": 2522.2,
+          "median_csa_um2": 2187.2,
+          "fiber_cv": 0.6302
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 446,
+          "count_valid": 440,
+          "sub250_pct": 4.04,
+          "mean_csa_um2": 3291.2,
+          "median_csa_um2": 2848.9,
+          "fiber_cv": 0.8067
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 446,
+          "count_valid": 440,
+          "sub250_pct": 4.04,
+          "mean_csa_um2": 3291.2,
+          "median_csa_um2": 2848.9,
+          "fiber_cv": 0.8067
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 419,
+          "count_valid": 419,
+          "sub250_pct": 1.19,
+          "mean_csa_um2": 3313.7,
+          "median_csa_um2": 2943.6,
+          "fiber_cv": 0.7454
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 403,
+          "count_valid": 403,
+          "sub250_pct": 1.24,
+          "mean_csa_um2": 3363.5,
+          "median_csa_um2": 2960.5,
+          "fiber_cv": 0.7419
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 1.457,
+        "naive_centroid_cnf": 17.647,
+        "myopath_groovy_cnf": 6.954,
+        "myopath_groovy_fatfilter_cnf": 6.954,
+        "sciefig_v130_cnf": 8.651,
+        "sf_included_fibers": 393,
+        "sf_central_nuclei": 38,
+        "sf_peripheral_nuclei": 904,
+        "sf_uncertain_nuclei": 652
+      }
+    },
+    {
+      "sample_id": "HE_M3750",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 709,
+      "pub_median_csa_um2": 3161.4,
+      "pub_mean_csa_um2": 3061.6,
+      "pub_fiber_cv": 0.2996,
+      "pub_fat_pct": 0.93,
+      "pub_fibrosis_pct": 2.6,
+      "pub_central_ratio": 0.0005073566717402334,
+      "pub_nci": 0.048726740640610965,
+      "pub_nonmuscle_pct": 3.53,
+      "nuc_elapsed_s": 17.31,
+      "total_nuclei_he_refined": 1908,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1150,
+          "count_valid": 281,
+          "sub250_pct": 75.57,
+          "mean_csa_um2": 2918.4,
+          "median_csa_um2": 2953.6,
+          "fiber_cv": 0.2412
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 622,
+          "count_valid": 622,
+          "sub250_pct": 0.32,
+          "mean_csa_um2": 3212.1,
+          "median_csa_um2": 3250.2,
+          "fiber_cv": 0.2245
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 622,
+          "count_valid": 622,
+          "sub250_pct": 0.32,
+          "mean_csa_um2": 3212.1,
+          "median_csa_um2": 3250.2,
+          "fiber_cv": 0.2245
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 623,
+          "count_valid": 623,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2902.4,
+          "median_csa_um2": 2904.2,
+          "fiber_cv": 0.2759
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 621,
+          "count_valid": 621,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2904.9,
+          "median_csa_um2": 2906.6,
+          "fiber_cv": 0.2754
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 11.461,
+        "naive_centroid_cnf": 4.62,
+        "myopath_groovy_cnf": 4.054,
+        "myopath_groovy_fatfilter_cnf": 4.054,
+        "sciefig_v130_cnf": 3.268,
+        "sf_included_fibers": 612,
+        "sf_central_nuclei": 24,
+        "sf_peripheral_nuclei": 482,
+        "sf_uncertain_nuclei": 1106
+      }
+    },
+    {
+      "sample_id": "HE_M3763",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 481,
+      "pub_median_csa_um2": 4561.4,
+      "pub_mean_csa_um2": 4537.9,
+      "pub_fiber_cv": 0.4185,
+      "pub_fat_pct": 0.71,
+      "pub_fibrosis_pct": 2.28,
+      "pub_central_ratio": 0.0002789400278940028,
+      "pub_nci": 0.033844259729253555,
+      "pub_nonmuscle_pct": 2.99,
+      "nuc_elapsed_s": 25.37,
+      "total_nuclei_he_refined": 2336,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 408,
+          "count_valid": 34,
+          "sub250_pct": 91.67,
+          "mean_csa_um2": 3644.4,
+          "median_csa_um2": 3619.8,
+          "fiber_cv": 0.2252
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 403,
+          "count_valid": 397,
+          "sub250_pct": 1.49,
+          "mean_csa_um2": 4857.8,
+          "median_csa_um2": 4725.6,
+          "fiber_cv": 0.3599
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 403,
+          "count_valid": 397,
+          "sub250_pct": 1.49,
+          "mean_csa_um2": 4857.8,
+          "median_csa_um2": 4725.6,
+          "fiber_cv": 0.3599
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 398,
+          "count_valid": 398,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4711.4,
+          "median_csa_um2": 4654.7,
+          "fiber_cv": 0.3411
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 397,
+          "count_valid": 397,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 4719.7,
+          "median_csa_um2": 4655.2,
+          "fiber_cv": 0.3391
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 0.386,
+        "naive_centroid_cnf": 9.868,
+        "myopath_groovy_cnf": 7.202,
+        "myopath_groovy_fatfilter_cnf": 7.202,
+        "sciefig_v130_cnf": 5.278,
+        "sf_included_fibers": 360,
+        "sf_central_nuclei": 32,
+        "sf_peripheral_nuclei": 637,
+        "sf_uncertain_nuclei": 1369
+      }
+    },
+    {
+      "sample_id": "HE_M3768",
+      "um_per_px": 0.548648,
+      "pub_fiber_count": 862,
+      "pub_median_csa_um2": 2234.8,
+      "pub_mean_csa_um2": 2284.0,
+      "pub_fiber_cv": 0.4506,
+      "pub_fat_pct": 0.04,
+      "pub_fibrosis_pct": 12.46,
+      "pub_central_ratio": 0.0008722197993894462,
+      "pub_nci": 0.04064613946285394,
+      "pub_nonmuscle_pct": 12.5,
+      "nuc_elapsed_s": 24.21,
+      "total_nuclei_he_refined": 2889,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 728,
+          "count_valid": 526,
+          "sub250_pct": 27.75,
+          "mean_csa_um2": 2474.0,
+          "median_csa_um2": 2351.5,
+          "fiber_cv": 0.3308
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 792,
+          "count_valid": 788,
+          "sub250_pct": 1.39,
+          "mean_csa_um2": 2353.4,
+          "median_csa_um2": 2302.6,
+          "fiber_cv": 0.4214
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 792,
+          "count_valid": 788,
+          "sub250_pct": 1.39,
+          "mean_csa_um2": 2353.4,
+          "median_csa_um2": 2302.6,
+          "fiber_cv": 0.4214
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 796,
+          "count_valid": 796,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2482.7,
+          "median_csa_um2": 2359.8,
+          "fiber_cv": 0.3587
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 796,
+          "count_valid": 796,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 2482.7,
+          "median_csa_um2": 2359.8,
+          "fiber_cv": 0.3587
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 2.333,
+        "naive_centroid_cnf": 12.591,
+        "myopath_groovy_cnf": 2.315,
+        "myopath_groovy_fatfilter_cnf": 2.315,
+        "sciefig_v130_cnf": 5.473,
+        "sf_included_fibers": 676,
+        "sf_central_nuclei": 48,
+        "sf_peripheral_nuclei": 672,
+        "sf_uncertain_nuclei": 1831
+      }
+    },
+    {
+      "sample_id": "HE_M3769",
+      "um_per_px": 0.548649,
+      "pub_fiber_count": 369,
+      "pub_median_csa_um2": 3904.7,
+      "pub_mean_csa_um2": 4937.4,
+      "pub_fiber_cv": 0.7424,
+      "pub_fat_pct": 2.94,
+      "pub_fibrosis_pct": 16.09,
+      "pub_central_ratio": 0.009436580627255066,
+      "pub_nci": 0.1277629894345879,
+      "pub_nonmuscle_pct": 19.03,
+      "nuc_elapsed_s": 27.2,
+      "total_nuclei_he_refined": 3544,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 2158,
+          "count_valid": 27,
+          "sub250_pct": 99.17,
+          "mean_csa_um2": 1808.0,
+          "median_csa_um2": 1433.1,
+          "fiber_cv": 1.0804
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 339,
+          "count_valid": 335,
+          "sub250_pct": 2.36,
+          "mean_csa_um2": 5033.6,
+          "median_csa_um2": 3952.6,
+          "fiber_cv": 0.7223
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 339,
+          "count_valid": 335,
+          "sub250_pct": 2.36,
+          "mean_csa_um2": 5033.6,
+          "median_csa_um2": 3952.6,
+          "fiber_cv": 0.7223
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 336,
+          "count_valid": 335,
+          "sub250_pct": 0.6,
+          "mean_csa_um2": 4468.7,
+          "median_csa_um2": 3674.2,
+          "fiber_cv": 0.6573
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 324,
+          "count_valid": 323,
+          "sub250_pct": 0.62,
+          "mean_csa_um2": 4490.5,
+          "median_csa_um2": 3572.8,
+          "fiber_cv": 0.6629
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 1.04,
+        "naive_centroid_cnf": 65.722,
+        "myopath_groovy_cnf": 63.968,
+        "myopath_groovy_fatfilter_cnf": 63.968,
+        "sciefig_v130_cnf": 57.551,
+        "sf_included_fibers": 245,
+        "sf_central_nuclei": 305,
+        "sf_peripheral_nuclei": 1065,
+        "sf_uncertain_nuclei": 972
+      }
+    },
+    {
+      "sample_id": "HE_M4091",
+      "um_per_px": 0.548647,
+      "pub_fiber_count": 660,
+      "pub_median_csa_um2": 2820.8,
+      "pub_mean_csa_um2": 2965.7,
+      "pub_fiber_cv": 0.5321,
+      "pub_fat_pct": 0.84,
+      "pub_fibrosis_pct": 12.17,
+      "pub_central_ratio": 0.00725063688026651,
+      "pub_nci": 0.13542696424628778,
+      "pub_nonmuscle_pct": 13.01,
+      "nuc_elapsed_s": 47.7,
+      "total_nuclei_he_refined": 5450,
+      "mp_fat_voids_excluded": 0,
+      "fiber_metrics": {
+        "cpsam_default": {
+          "count_raw_interior": 1503,
+          "count_valid": 318,
+          "sub250_pct": 79.11,
+          "mean_csa_um2": 2771.1,
+          "median_csa_um2": 2588.4,
+          "fiber_cv": 0.5351
+        },
+        "myopath_groovy": {
+          "count_raw_interior": 590,
+          "count_valid": 581,
+          "sub250_pct": 2.37,
+          "mean_csa_um2": 3112.3,
+          "median_csa_um2": 2922.8,
+          "fiber_cv": 0.4962
+        },
+        "myopath_groovy_fatfilter": {
+          "count_raw_interior": 590,
+          "count_valid": 581,
+          "sub250_pct": 2.37,
+          "mean_csa_um2": 3112.3,
+          "median_csa_um2": 2922.8,
+          "fiber_cv": 0.4962
+        },
+        "sciefig_nofilter": {
+          "count_raw_interior": 563,
+          "count_valid": 563,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3089.2,
+          "median_csa_um2": 2825.0,
+          "fiber_cv": 0.4614
+        },
+        "sciefig_v130": {
+          "count_raw_interior": 561,
+          "count_valid": 561,
+          "sub250_pct": 0.0,
+          "mean_csa_um2": 3093.0,
+          "median_csa_um2": 2838.0,
+          "fiber_cv": 0.4611
+        }
+      },
+      "cnf_metrics": {
+        "cpsam_default_cnf": 14.299,
+        "naive_centroid_cnf": 84.779,
+        "myopath_groovy_cnf": 78.467,
+        "myopath_groovy_fatfilter_cnf": 78.467,
+        "sciefig_v130_cnf": 79.276,
+        "sf_included_fibers": 304,
+        "sf_central_nuclei": 641,
+        "sf_peripheral_nuclei": 1257,
+        "sf_uncertain_nuclei": 1376
+      }
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "retrieved_utc": "2026-12-13T09:03:22.480925+00:00",
+  "source": "NCBI PubMed + PMC Full-Text E-utilities (esearch)",
+  "base_muscle_query": "(\"skeletal muscle\"[Title/Abstract] OR \"myofiber*\"[Title/Abstract] OR \"myofibre*\"[Title/Abstract] OR \"sarcopenia\"[Title/Abstract] OR \"myogenesis\"[Title/Abstract])",
+  "base_sarcopenia_atrophy_regen_query": "(\"sarcopenia\"[Title/Abstract] OR \"muscle atrophy\"[Title/Abstract] OR \"muscle wasting\"[Title/Abstract] OR \"muscle regeneration\"[Title/Abstract] OR \"cachexia\"[Title/Abstract])",
+  "totals": {
+    "muscle_2005_2025": 105012,
+    "muscle_2005_2009": 14639,
+    "muscle_2021_2025": 41100,
+    "muscle_growth_fold": 2.81,
+    "any_core_assay_2005_2025": 23885,
+    "any_core_assay_2021_2025": 8550,
+    "any_core_assay_pct_recent": 20.8
+  },
+  "annual_muscle": {
+    "2005": 3066,
+    "2006": 3051,
+    "2007": 3170,
+    "2008": 3353,
+    "2009": 3529,
+    "2010": 3647,
+    "2011": 3988,
+    "2012": 4412,
+    "2013": 4748,
+    "2014": 4883,
+    "2015": 5276,
+    "2016": 5482,
+    "2017": 5637,
+    "2018": 6198,
+    "2019": 6572,
+    "2020": 7568,
+    "2021": 8531,
+    "2022": 8561,
+    "2023": 8456,
+    "2024": 8870,
+    "2025": 10496
+  },
+  "annual_sarcopenia_atrophy_regen": {
+    "2005": 698,
+    "2006": 716,
+    "2007": 751,
+    "2008": 840,
+    "2009": 932,
+    "2010": 1047,
+    "2011": 1194,
+    "2012": 1433,
+    "2013": 1680,
+    "2014": 1769,
+    "2015": 2064,
+    "2016": 2289,
+    "2017": 2516,
+    "2018": 2939,
+    "2019": 3342,
+    "2020": 4034,
+    "2021": 4802,
+    "2022": 4886,
+    "2023": 5031,
+    "2024": 5525,
+    "2025": 6922
+  },
+  "assays": {
+    "H&E / Histology": {
+      "query": "(\"H&E\"[Title/Abstract] OR \"hematoxylin and eosin\"[Title/Abstract] OR \"haematoxylin and eosin\"[Title/Abstract] OR \"histolog*\"[Title/Abstract])",
+      "count_2005_2025": 4088,
+      "count_2005_2009": 610,
+      "count_2021_2025": 1540,
+      "growth_fold_vs_2005_2009": 2.52,
+      "pct_of_recent_muscle": 3.75
+    },
+    "Myofiber CSA": {
+      "query": "(\"cross-sectional area\"[Title/Abstract] OR \"cross sectional area\"[Title/Abstract] OR \"fiber CSA\"[Title/Abstract] OR \"myofiber area\"[Title/Abstract] OR \"Feret\"[Title/Abstract])",
+      "count_2005_2025": 3405,
+      "count_2005_2009": 276,
+      "count_2021_2025": 1662,
+      "growth_fold_vs_2005_2009": 6.02,
+      "pct_of_recent_muscle": 4.04
+    },
+    "Satellite Cell / MuSC": {
+      "query": "(\"satellite cell\"[Title/Abstract] OR \"satellite cells\"[Title/Abstract] OR \"MuSC\"[Title/Abstract] OR \"MuSCs\"[Title/Abstract] OR \"Pax7\"[Title/Abstract] OR \"MyoD\"[Title/Abstract])",
+      "count_2005_2025": 6586,
+      "count_2005_2009": 929,
+      "count_2021_2025": 2197,
+      "growth_fold_vs_2005_2009": 2.36,
+      "pct_of_recent_muscle": 5.35
+    },
+    "Muscle Regeneration": {
+      "query": "(\"muscle regeneration\"[Title/Abstract] OR \"regenerating muscle\"[Title/Abstract] OR \"cardiotoxin\"[Title/Abstract] OR \"barium chloride\"[Title/Abstract] OR \"eMyHC\"[Title/Abstract])",
+      "count_2005_2025": 4114,
+      "count_2005_2009": 407,
+      "count_2021_2025": 1588,
+      "growth_fold_vs_2005_2009": 3.9,
+      "pct_of_recent_muscle": 3.86
+    },
+    "Laminin / Dystrophin IF": {
+      "query": "(\"laminin\"[Title/Abstract] OR \"dystrophin\"[Title/Abstract] OR \"wheat germ agglutinin\"[Title/Abstract] OR \"WGA\"[Title/Abstract])",
+      "count_2005_2025": 2219,
+      "count_2005_2009": 460,
+      "count_2021_2025": 618,
+      "growth_fold_vs_2005_2009": 1.34,
+      "pct_of_recent_muscle": 1.5
+    },
+    "Myotube / Fusion Index": {
+      "query": "(\"myotube\"[Title/Abstract] OR \"myotubes\"[Title/Abstract] OR \"fusion index\"[Title/Abstract] OR \"myogenic differentiation\"[Title/Abstract] OR \"C2C12\"[Title/Abstract])",
+      "count_2005_2025": 9730,
+      "count_2005_2009": 1376,
+      "count_2021_2025": 3350,
+      "growth_fold_vs_2005_2009": 2.43,
+      "pct_of_recent_muscle": 8.15
+    },
+    "Myonuclei / DAPI IF": {
+      "query": "(\"immunofluorescence\"[Title/Abstract] OR \"DAPI\"[Title/Abstract] OR \"Hoechst\"[Title/Abstract] OR \"myonuclei\"[Title/Abstract] OR \"myonucleus\"[Title/Abstract])",
+      "count_2005_2025": 2058,
+      "count_2005_2009": 268,
+      "count_2021_2025": 845,
+      "growth_fold_vs_2005_2009": 3.15,
+      "pct_of_recent_muscle": 2.06
+    }
+  },
+  "pmc_fulltext_2021_2025": {
+    "total_pmc_2021_2025": 25136,
+    "assays": {
+      "H&E Histology": {
+        "count": 3297,
+        "pct_of_pmc": 13.1,
+        "query": "(\"H&E\"[Text Word] OR \"hematoxylin and eosin\"[Text Word] OR \"haematoxylin and eosin\"[Text Word])"
+      },
+      "Myofiber CSA / Feret": {
+        "count": 5354,
+        "pct_of_pmc": 21.3,
+        "query": "(\"cross-sectional area\"[Text Word] OR \"cross sectional area\"[Text Word] OR \"myofiber CSA\"[Text Word] OR \"Feret diameter\"[Text Word])"
+      },
+      "Laminin / Dystrophin / WGA": {
+        "count": 3005,
+        "pct_of_pmc": 12.0,
+        "query": "(\"laminin\"[Text Word] OR \"dystrophin\"[Text Word] OR \"wheat germ agglutinin\"[Text Word])"
+      },
+      "Satellite Cell / MuSC": {
+        "count": 5532,
+        "pct_of_pmc": 22.0,
+        "query": "(\"satellite cell\"[Text Word] OR \"satellite cells\"[Text Word] OR \"Pax7\"[Text Word] OR \"MyoD\"[Text Word])"
+      },
+      "Myotube / Fusion Index": {
+        "count": 5860,
+        "pct_of_pmc": 23.3,
+        "query": "(\"myotube\"[Text Word] OR \"myotubes\"[Text Word] OR \"fusion index\"[Text Word] OR \"C2C12\"[Text Word])"
+      },
+      "Immunofluorescence / DAPI": {
+        "count": 2512,
+        "pct_of_pmc": 10.0,
+        "query": "(\"immunofluorescence\"[Text Word] AND (\"DAPI\"[Text Word] OR \"Hoechst\"[Text Word]))"
+      },
+      "Muscle Regeneration": {
+        "count": 4053,
+        "pct_of_pmc": 16.1,
+        "query": "(\"muscle regeneration\"[Text Word] OR \"cardiotoxin\"[Text Word] OR \"barium chloride\"[Text Word] OR \"eMyHC\"[Text Word])"
+      },
+      "ImageJ / Fiji Software": {
+        "count": 4382,
+        "pct_of_pmc": 17.4,
+        "query": "(\"ImageJ\"[Text Word] OR \"Fiji\"[Text Word])"
+      }
+    },
+    "any_core_assay_count": 12737,
+    "any_core_assay_pct": 50.7
+  }
+}

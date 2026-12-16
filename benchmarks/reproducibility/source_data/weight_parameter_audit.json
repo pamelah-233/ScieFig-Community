@@ -1,0 +1,95 @@
+{
+  "base_backbone": "Cellpose3 cyto3 (BSD-3-Clause)",
+  "total_trainable_parameters": 6600843,
+  "batchnorm_running_stat_groups": 41,
+  "component_parameter_counts": {
+    "encoder_downsample": 2786984,
+    "decoder_upsample": 3813696,
+    "output_layer_total": 163,
+    "output_norm": 64,
+    "final_conv": 99
+  },
+  "models": {
+    "cyto3_dapi_reviewed_v1": {
+      "file_size_mb": 26.6,
+      "sha256": "3359499562fbbca649320c37c6e47d4505e6264a3e7b5fb74d80424423ce5bba",
+      "params_changed": 6600843,
+      "params_unchanged": 0,
+      "relative_l2_shift_pct": {
+        "overall": 1.1187,
+        "encoder": 1.1189,
+        "decoder": 1.1186,
+        "output_layer": 3.0816,
+        "output_norm": 5.403,
+        "final_conv": 1.931
+      },
+      "recorded_diameter_px": 33.57,
+      "reference_diameter_px": 25.0,
+      "training_provenance": "Unpublished internal laboratory DAPI images; zero overlap with BBBC039v1 or S-BIAD634. Exact historical epoch/object counts not archived in preset metadata.",
+      "routing_role": "Optional thick-muscle DAPI preset alongside default unmodified cyto3."
+    },
+    "cyto3_he_fiber_boundary_v1": {
+      "file_size_mb": 26.6,
+      "sha256": "53b6ab3cd2f4eb8daacc956d235eec349f59fe61425918ac5eaa981938bb2463",
+      "params_changed": 6600841,
+      "params_unchanged": 2,
+      "relative_l2_shift_pct": {
+        "overall": 0.1338,
+        "encoder": 0.1338,
+        "decoder": 0.1335,
+        "output_layer": 5.3904,
+        "output_norm": 9.607,
+        "final_conv": 3.245
+      },
+      "training_fibers": 15,
+      "training_epochs": 60,
+      "scale_range": 1.0,
+      "recorded_diameter_px": 46.05,
+      "recommended_diameter_px": 50.0,
+      "training_provenance": "Unpublished internal laboratory mouse H&E fibers; zero overlap with S-BIAD1435, HuashanMuscle, or MyoV.",
+      "routing_role": "Default mammalian transverse H&E myofiber model paired with deterministic void guard (tau=42) and conditional 1.5x eosin-contrast rescue."
+    },
+    "cyto3_laminin_final_v1": {
+      "file_size_mb": 26.6,
+      "sha256": "e1f4ffb719c361bcde2967e0324355bd1c6d762851ea87e4e346d3d0775d47ff",
+      "params_changed": 6600833,
+      "params_unchanged": 10,
+      "relative_l2_shift_pct": {
+        "overall": 0.0717,
+        "encoder": 0.0718,
+        "decoder": 0.0715,
+        "output_layer": 2.2179,
+        "output_norm": 4.385,
+        "final_conv": 0.853
+      },
+      "training_images": 2,
+      "training_contours": 18,
+      "training_epochs": 40,
+      "hard_boundary_weight": 8.0,
+      "recorded_diameter_px": 20.69,
+      "reference_diameter_px": 70.0,
+      "historical_patch_iou_vs_stock": {
+        "patch_A": -0.0131,
+        "patch_B": 0.095,
+        "patch_C": -0.0832
+      },
+      "training_provenance": "Unpublished internal laboratory mouse Laminin immunofluorescence; zero overlap with 23Wu or S-BIAD1497.",
+      "routing_role": "Optional Laminin boundary model alongside default unmodified cyto3."
+    },
+    "truefad_myotube_pt": {
+      "retrained": false,
+      "conversion": "Keras -> PyTorch weight conversion only",
+      "max_abs_numerical_error": 1.52e-06,
+      "routing_role": "Centerline backbone paired with deterministic Rim-Path bilateral boundary tracing."
+    }
+  },
+  "zero_weight_deterministic_components": [
+    "he_refined (0 MB CPU H&E nuclear engine)",
+    "he_round (blue-core hole-filling H&E nuclear engine)",
+    "local_contrast_watershed",
+    "filter_non_muscle (H&E bright-void guard tau=42) & conditional 1.5x eosin-contrast rescue",
+    "blind_edt_scale_routing & high_bg_guard (f_wall > 0.35 -> d=85 px)",
+    "body_edge_r10_R_nuclear_classification & QC review queue",
+    "rim_path_dynamic_programming_crossing_myotubes"
+  ]
+}

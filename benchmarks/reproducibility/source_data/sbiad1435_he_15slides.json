@@ -1,0 +1,43 @@
+{
+  "dataset": "BioImage Archive S-BIAD1435 (CC0, 15 diverse transverse mouse TA H&E slides)",
+  "n_slides": 15,
+  "methods": {
+    "fiji_otsu_ws": {
+      "total_fibers": 458,
+      "mean_count": 30.5,
+      "mean_csa_um2": 1131.8,
+      "cv_csa_pct": 63.5,
+      "mean_tiny_frag_pct": 12.06,
+      "mean_giant_merge_pct": 1.67,
+      "valid_slides_ge10": 11
+    },
+    "sciefig_classical": {
+      "total_fibers": 566,
+      "mean_count": 37.7,
+      "mean_csa_um2": 4981.7,
+      "cv_csa_pct": 174.4,
+      "mean_tiny_frag_pct": 10.59,
+      "mean_giant_merge_pct": 5.24,
+      "valid_slides_ge10": 7
+    },
+    "vanilla_cyto3": {
+      "total_fibers": 5906,
+      "mean_count": 393.7,
+      "mean_csa_um2": 1075.6,
+      "cv_csa_pct": 22.2,
+      "mean_tiny_frag_pct": 0.23,
+      "mean_giant_merge_pct": 0.0,
+      "valid_slides_ge10": 15
+    },
+    "sciefig_boundary": {
+      "total_fibers": 4931,
+      "mean_count": 328.7,
+      "mean_csa_um2": 1084.8,
+      "cv_csa_pct": 24.6,
+      "mean_tiny_frag_pct": 0.26,
+      "mean_giant_merge_pct": 0.0,
+      "valid_slides_ge10": 15
+    }
+  },
+  "count_fiji_vs_sciefig_p": 4.336086883216463e-09
+}
