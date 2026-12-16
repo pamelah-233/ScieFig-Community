@@ -22,14 +22,14 @@ Huan Liu<sup>1,2,†,*</sup>, Fengmin Zhang<sup>3,†</sup>, Qi Ren<sup>1,†</s
 
 † Equal contribution. * Corresponding authors: Huan Liu, Xiexiang Shao, and Chengle Zhuang.
 
-The manuscript evaluates ScieFig v1.3.0 (AGPL-3.0). This archive preparation branch retains the v1.3.0-dev executable version string from its source snapshot. The [reproducibility package](benchmarks/reproducibility/README_REPRODUCIBILITY.md) contains 103 locked, verified metrics and the supporting benchmark summaries and tables.
+The manuscript evaluates ScieFig v1.3.0 (AGPL-3.0). This archive preparation branch retains the v1.3.0-dev executable version string from its source snapshot. The [reproducibility package](benchmarks/reproducibility/release_repro_pack/README_REPRODUCIBILITY.md) contains 103 locked, verified metrics and the supporting benchmark summaries and tables. The [source workbook](benchmarks/reproducibility/Source_Data.xlsx) and [reproduction scripts](benchmarks/reproducibility/repro_scripts/README_SCRIPTS.md) accompany the data. Run the two verification scripts with the supplied files. Full figure generation also requires external datasets and intermediate results.
 
 ### Model weights and inference
 
 - Three task-adapted Cellpose3 `cyto3` checkpoints (26.6 MB each): `cyto3_he_fiber_boundary_v1` for H&E muscle fibers, `cyto3_laminin_final_v1` for Laminin-labeled fibers, and `cyto3_dapi_reviewed_v1` for DAPI nuclei.
 - `truefad_myotube.pt` is the PyTorch conversion of the upstream TRUEFAD checkpoint. It uses the upstream weights without retraining.
 - `he_refined` is the deterministic CPU H&E nucleus engine and uses 0 MB of learned weights.
-- See [Supplementary Table 1](benchmarks/reproducibility/tables/Supplementary_Table1.md) for method descriptions and [SHA256SUMS](SHA256SUMS) for verification of the packaged weights, inference presets, and reproducibility files.
+- See [Supplementary Table 1](benchmarks/reproducibility/release_repro_pack/tables/Supplementary_Table1.md) for method descriptions and [SHA256SUMS](SHA256SUMS) for verification of the packaged weights, inference presets, and reproducibility files.
 
 ## qPCR
 

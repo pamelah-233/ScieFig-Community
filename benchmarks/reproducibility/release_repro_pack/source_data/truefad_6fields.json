@@ -1,0 +1,71 @@
+{
+  "n_eval": 6,
+  "c3_mean_tubes": 0.0,
+  "sf_mean_tubes": 39.17,
+  "sf_total_tubes": 235,
+  "sf_mean_rim_sup": 99.0,
+  "sf_max_ov_pct": 14.2,
+  "mean_f1": 0.7243,
+  "per_image": [
+    {
+      "filename": "0301.tif",
+      "f1": 0.7201,
+      "c3_obj": 0,
+      "c3_tubes": 0,
+      "sf_tubes": 27,
+      "rim_sup": 99.8,
+      "ov_pct": 4.2,
+      "cov_pct": 15.3
+    },
+    {
+      "filename": "0302.tif",
+      "f1": 0.7892,
+      "c3_obj": 0,
+      "c3_tubes": 0,
+      "sf_tubes": 50,
+      "rim_sup": 98.8,
+      "ov_pct": 10.3,
+      "cov_pct": 30.4
+    },
+    {
+      "filename": "0303.tif",
+      "f1": 0.7177,
+      "c3_obj": 2,
+      "c3_tubes": 0,
+      "sf_tubes": 38,
+      "rim_sup": 98.9,
+      "ov_pct": 3.7,
+      "cov_pct": 17.0
+    },
+    {
+      "filename": "0304.tif",
+      "f1": 0.6666,
+      "c3_obj": 1,
+      "c3_tubes": 0,
+      "sf_tubes": 41,
+      "rim_sup": 99.2,
+      "ov_pct": 14.2,
+      "cov_pct": 21.9
+    },
+    {
+      "filename": "0305.tif",
+      "f1": 0.7759,
+      "c3_obj": 0,
+      "c3_tubes": 0,
+      "sf_tubes": 52,
+      "rim_sup": 98.8,
+      "ov_pct": 10.4,
+      "cov_pct": 29.2
+    },
+    {
+      "filename": "0306.tif",
+      "f1": 0.6761,
+      "c3_obj": 6,
+      "c3_tubes": 0,
+      "sf_tubes": 27,
+      "rim_sup": 98.7,
+      "ov_pct": 2.2,
+      "cov_pct": 18.7
+    }
+  ]
+}

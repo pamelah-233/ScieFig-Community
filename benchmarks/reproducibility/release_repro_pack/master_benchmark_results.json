@@ -381,7 +381,7 @@
       "aggregation_rule": "IoU>=0.50",
       "ci_loa_p": "Dim-Q1=80.7% (1171/1452); ScieFig DAPI v1=0.956/79.0%; Cellpose-SAM=0.960/83.1%; Otsu-WS=0.858/61.4%",
       "missing_failure_handling": "none",
-      "source_path": "source_data/bm1_summary.json",
+      "source_path": "source_data/bm1_fluorescence_nuclei.json",
       "figure_text_mapping": "Fig.3f; Supp.Fig.1a,c; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -397,7 +397,7 @@
       "aggregation_rule": "IoU>=0.50",
       "ci_loa_p": "Weak recall 0.8065",
       "missing_failure_handling": "none",
-      "source_path": "source_data/bm1_summary.json",
+      "source_path": "source_data/bm1_fluorescence_nuclei.json",
       "figure_text_mapping": "Fig.2f; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -413,7 +413,7 @@
       "aggregation_rule": "IoU>=0.50",
       "ci_loa_p": "Dim-Q1=90.4% (1779/1969); ScieFig DAPI v1=0.901/87.1%; Cellpose-SAM=0.893/87.8%; Otsu-WS=0.781/64.8%",
       "missing_failure_handling": "none",
-      "source_path": "source_data/bm1_summary.json",
+      "source_path": "source_data/bm1_fluorescence_nuclei.json",
       "figure_text_mapping": "Fig.3e-f; Supp.Fig.1b,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -429,7 +429,7 @@
       "aggregation_rule": "IoU>=0.50",
       "ci_loa_p": "Weak recall 0.9035",
       "missing_failure_handling": "none",
-      "source_path": "source_data/bm1_summary.json",
+      "source_path": "source_data/bm1_fluorescence_nuclei.json",
       "figure_text_mapping": "Fig.2f; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -509,7 +509,7 @@
       "aggregation_rule": "descriptive mouse-level CSA (0.339 um/px)",
       "ci_loa_p": "siCON=1022±210; siCON_Dex=1118±186; siDUSP22_Dex=1182±219; ANOVA p=0.564 (n=4/grp descriptive only)",
       "missing_failure_handling": "0 failures",
-      "source_path": "source_data/sbiad1435_full_summary.json",
+      "source_path": "source_data/sbiad1435_he_15slides.json",
       "figure_text_mapping": "Results 3.4 (descriptive note); reconciliation",
       "audit_status": "VERIFIED"
     },
@@ -541,7 +541,7 @@
       "aggregation_rule": "total overlapping polygons (39.2/field; unverified ends flagged)",
       "ci_loa_p": "99.0% mean rim support; up to 14.2% overlap vs Cellpose-SAM 0/6 & Orig TRUEFAD 1D centerline F1=0.724 (no width)",
       "missing_failure_handling": "no width GT; endpoints flagged for geometry review",
-      "source_path": "source_data/",
+      "source_path": "source_data/truefad_6fields.json",
       "figure_text_mapping": "Fig.5d-e; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -893,7 +893,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 9, \"mean_f1\": 0.3066, \"mean_precision\": 0.5778, \"mean_recall\": 0.2114, \"mean_fp_rate_pct\": 42.22, \"mean_merge_per_crop\": 0.11, \"mean_split_per_crop\": 0.22, \"mean_quality_1_5\": 1.11}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -909,7 +909,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 9, \"mean_f1\": 0.916, \"mean_precision\": 0.9801, \"mean_recall\": 0.8608, \"mean_fp_rate_pct\": 1.99, \"mean_merge_per_crop\": 0.11, \"mean_split_per_crop\": 0.0, \"mean_quality_1_5\": 3.67}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -925,7 +925,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 9, \"mean_f1\": 0.9239, \"mean_precision\": 0.9654, \"mean_recall\": 0.8882, \"mean_fp_rate_pct\": 3.46, \"mean_merge_per_crop\": 0.11, \"mean_split_per_crop\": 0.0, \"mean_quality_1_5\": 3.67}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -941,7 +941,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 9, \"mean_f1\": 0.5871, \"mean_precision\": 0.6435, \"mean_recall\": 0.546, \"mean_fp_rate_pct\": 2.32, \"mean_merge_per_crop\": 0.0, \"mean_split_per_crop\": 0.0, \"mean_quality_1_5\": 1.89}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -957,7 +957,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 3, \"mean_f1\": 0.8281, \"mean_precision\": 1.0, \"mean_recall\": 0.7071, \"mean_fp_rate_pct\": 0.0, \"mean_merge_per_crop\": 0.0, \"mean_split_per_crop\": 0.0, \"mean_quality_1_5\": 2.67}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -973,7 +973,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 6, \"mean_f1\": 0.4281, \"mean_precision\": 0.4266, \"mean_recall\": 0.4805, \"mean_fp_rate_pct\": 57.34, \"mean_merge_per_crop\": 0.0, \"mean_split_per_crop\": 2.5, \"mean_quality_1_5\": 1.0}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -989,7 +989,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 3, \"mean_f1\": 0.7626, \"mean_precision\": 0.7833, \"mean_recall\": 0.7514, \"mean_fp_rate_pct\": 21.67, \"mean_merge_per_crop\": 0.0, \"mean_split_per_crop\": 4.33, \"mean_quality_1_5\": 2.0}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1005,7 +1005,7 @@
       "aggregation_rule": "Mean of reader-specific count scores",
       "ci_loa_p": "{\"n_obs\": 6, \"mean_f1\": 0.8703, \"mean_precision\": 0.9688, \"mean_recall\": 0.7939, \"mean_fp_rate_pct\": 3.12, \"mean_merge_per_crop\": 0.0, \"mean_split_per_crop\": 1.5, \"mean_quality_1_5\": 2.67}",
       "missing_failure_handling": "FP capped at displayed count. No pixel masks.",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7c,d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1021,7 +1021,7 @@
       "aggregation_rule": "single reader absolute agreement",
       "ci_loa_p": "54 ratings",
       "missing_failure_handling": "F1 from counts",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7a; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1037,7 +1037,7 @@
       "aggregation_rule": "active plus waiting",
       "ci_loa_p": "two-sided. Two pairs per reader",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1053,7 +1053,7 @@
       "aggregation_rule": "active plus waiting",
       "ci_loa_p": "two-sided. Two pairs per reader",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1069,7 +1069,7 @@
       "aggregation_rule": "active plus waiting",
       "ci_loa_p": "two-sided. Two pairs per reader",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1085,7 +1085,7 @@
       "aggregation_rule": "active plus waiting",
       "ci_loa_p": "two-sided. Two pairs per reader",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1101,7 +1101,7 @@
       "aggregation_rule": "reader-level signed rank or active-time mean",
       "ci_loa_p": "paired",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Methods",
       "audit_status": "VERIFIED"
     },
@@ -1117,7 +1117,7 @@
       "aggregation_rule": "reader-level signed rank or active-time mean",
       "ci_loa_p": "paired",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Methods",
       "audit_status": "VERIFIED"
     },
@@ -1133,7 +1133,7 @@
       "aggregation_rule": "reader-level signed rank or active-time mean",
       "ci_loa_p": "paired",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Methods",
       "audit_status": "VERIFIED"
     },
@@ -1149,7 +1149,7 @@
       "aggregation_rule": "reader-level signed rank or active-time mean",
       "ci_loa_p": "paired",
       "missing_failure_handling": "No order or revision durations",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Fig.7b; Methods",
       "audit_status": "VERIFIED"
     },
@@ -1213,7 +1213,7 @@
       "aggregation_rule": "SEM across sources",
       "ci_loa_p": "{\"day\": \"7\", \"n\": \"701\", \"objects_mean\": \"1620.2276250195102\", \"animal_mean\": \"1709.55\", \"naive_sem\": \"35.156460300624275\", \"sem\": \"222.06528079223312\"}",
       "missing_failure_handling": "none",
-      "source_path": "source_data/units.csv",
+      "source_path": "source_data/units_pseudoreplication.csv",
       "figure_text_mapping": "Fig.7e",
       "audit_status": "VERIFIED"
     },
@@ -1229,7 +1229,7 @@
       "aggregation_rule": "SEM across sources",
       "ci_loa_p": "{\"day\": \"14\", \"n\": \"494\", \"objects_mean\": \"2258.66180595481\", \"animal_mean\": \"2446.5933333333332\", \"naive_sem\": \"49.090761223043074\", \"sem\": \"274.89866556808005\"}",
       "missing_failure_handling": "none",
-      "source_path": "source_data/units.csv",
+      "source_path": "source_data/units_pseudoreplication.csv",
       "figure_text_mapping": "Fig.7e",
       "audit_status": "VERIFIED"
     },
@@ -1245,7 +1245,7 @@
       "aggregation_rule": "SEM across sources",
       "ci_loa_p": "{\"day\": \"28\", \"n\": \"423\", \"objects_mean\": \"3041.1890287177944\", \"animal_mean\": \"3124.2100000000005\", \"naive_sem\": \"67.80678842206369\", \"sem\": \"262.6218041849026\"}",
       "missing_failure_handling": "none",
-      "source_path": "source_data/units.csv",
+      "source_path": "source_data/units_pseudoreplication.csv",
       "figure_text_mapping": "Fig.7e",
       "audit_status": "VERIFIED"
     },
@@ -1261,7 +1261,7 @@
       "aggregation_rule": "IoU>=0.50 pooled",
       "ci_loa_p": "S-BIAD634 F1=0.901 Dim-Q1=87.1%; BBBC039 F1=0.956 Dim-Q1=79.0%",
       "missing_failure_handling": "0 failures",
-      "source_path": "source_data/bm1_summary.json",
+      "source_path": "source_data/bm1_fluorescence_nuclei.json",
       "figure_text_mapping": "Fig.3f; Supp.Fig.1a-d; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1277,7 +1277,7 @@
       "aggregation_rule": "mean slide object yield & CSA CV",
       "ci_loa_p": "CSA=1131.8 um2; CV=63.5%; tiny_frag=12.06%; valid>=10=11/15; count vs ScieFig P=4.34e-9",
       "missing_failure_handling": "4/15 slides <10 fibers",
-      "source_path": "source_data/he_transverse_15slides_summary.json",
+      "source_path": "source_data/sbiad1435_he_15slides.json",
       "figure_text_mapping": "Fig.4c-f; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1293,7 +1293,7 @@
       "aggregation_rule": "IoU>0.50 (3px border excluded); pixel-scale",
       "ci_loa_p": "ScieFig cyto3 F1=0.848 (HE v1 F1=0.860, higher in 16/24) vs WS 0.712; count MAPE 11.6% vs 23.3%; area MAPE 9.8% (med 5.8%) vs WS 40.0% (med 9.4%); Lin CCC count=0.932 area=0.920 MinFeret=0.917",
       "missing_failure_handling": "no verified tissue um/px calibration; supplementary reference only",
-      "source_path": "source_data/HE.json",
+      "source_path": "source_data/myov_avian_he.json",
       "figure_text_mapping": "Supp.Fig.2a-f; Results 3.4; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1325,7 +1325,7 @@
       "aggregation_rule": "across-day Welch ANOVA on paired delta",
       "ci_loa_p": "D7=+181.4, D14=+629.4, D28=+1299.2 um2; Brown-Forsythe P=0.0372; Welch F(2,7.52)=2.62 P=0.1373; Ordinary P=0.1543; Blocked P=0.1013; D28-D7=+1117.8 [-449, +2685]",
       "missing_failure_handling": "cross-sectional 6 strata x 3 days",
-      "source_path": "source_data/paired.json",
+      "source_path": "source_data/regen_paired_shifts.json",
       "figure_text_mapping": "Fig.6f-g; Results 3.6; Supp.Table S2",
       "audit_status": "VERIFIED"
     },
@@ -1341,7 +1341,7 @@
       "aggregation_rule": "unified raw MyHC-I reference across 9 fields",
       "ci_loa_p": "ScieFig 203/254 vs Cellpose-SAM 439/591 vs MuscleJ2 554/1227 vs MyoSight 729/888 vs Stock c3 1108/2953",
       "missing_failure_handling": "0 failures",
-      "source_path": "source_data/typing.json",
+      "source_path": "source_data/subtyping_23wu.json",
       "figure_text_mapping": "Fig.7c-d; Results 3.7; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1357,7 +1357,7 @@
       "aggregation_rule": "absolute-agreement single-measure ICC on audit F1",
       "ci_loa_p": "H&E F1: ScieFig 0.924 (Q 3.67) vs MyoPath 0.916 (Q 3.67) vs CP-SAM Def 0.307 (Q 1.11); D28 Laminin: ScieFig 0.932 (Q 4.00) vs CP-SAM+EDT 0.828 (Q 2.67) vs CP-SAM Def 0.000 (Q 1.00); D7+D28 ScieFig 0.870 vs MuscleJ2 0.428; CROP_04 used unprotected 668um2 cache (0.763)",
       "missing_failure_handling": "CROP_01_M2 raw FP 16/13 capped at N=2 (F1=0.000 unchanged)",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Exploratory 3-reader subset (expanded to 12 readers in HUMAN12_*)",
       "audit_status": "VERIFIED"
     },
@@ -1373,7 +1373,7 @@
       "aggregation_rule": "ratio of mean total time (active + waiting)",
       "ci_loa_p": "Total: 832.6 s vs 58.4 s (14.25x); Active: 757.6 s vs 45.7 s (-94.0%); exploratory 6-pair Wilcoxon P=0.03125; 3-rater mean exact signed-rank P=0.25 (savings 687, 910, 725 s); 12/12 reader-reported QC pass",
       "missing_failure_handling": "workflow order & 3-step revision time unrecorded (disclosed in Methods/Discussion)",
-      "source_path": "source_data/human_study_10readers_summary.json",
+      "source_path": "source_data/human_study_12readers_summary.json",
       "figure_text_mapping": "Exploratory 3-reader full 4-app E2E arm; Supp.Fig.5c; Table 1",
       "audit_status": "VERIFIED"
     },
@@ -1482,7 +1482,7 @@
       "numerator_denominator": "175031 audited nuclei; unbiased T1=22 / T2=23 / T3=22",
       "value": "4.86",
       "unit": "fold_T3_vs_T1",
-      "aggregation_rule": "0 MB deterministic CPU he_refined + r10/R>0.20 (14.9s single-thread / 22.4s 6-thread)",
+      "aggregation_rule": "0 MB deterministic CPU he_refined + r10/R>0.20 (9.52s seq median across all 67; 22.45s 6-thread batch)",
       "ci_loa_p": "T1=5.47% (ONLY arm with med<5%: 4.61%) -> T2=19.04% -> T3=26.59%; KW P=4.59e-04; r_cen=0.797, highest rho=0.774, NCI r=0.843; 2D CVxCNF rho=0.589 (P=1.58e-7), r=0.472",
       "missing_failure_handling": "0 failures; published central_ratio is MyoPath output (not manual nuclear GT)",
       "source_path": "source_data/huashan67_full_cohort_summary.json",
@@ -1611,7 +1611,7 @@
       "value": "0.9275",
       "unit": "central_nucleus_F1_ScieFig",
       "aggregation_rule": "Hungarian 1-to-1 matching <=15 px (median 3.71 um); validates detection & 3-class positioning (not pixel mask IoU)",
-      "ci_loa_p": "ScieFig: Central Prec=90.3%, Rec=95.3%, F1=0.928 (E2E F1=0.768 vs all 304), 3-class Acc=87.5%, QC Border Specificity=99.8% (439/440), 68.5s full slide (9.4s 0MB CPU, 25.4x faster); Real QuPath v0.7.1 MyoPath: out-of-box Groovy th=0.40 38.9% det. (15 cen, M_F1=21.7%, E2E=8.2%); manually retuned th=0.10 86.5% det. (2823 nuc), yet rp>=0.7 calls only 34 cen (=pub CSV, M_F1=16.4%, E2E=14.8%, 0/67 cohort alerts, GT-input F1=14.5%); rewritten rp>0.3 M_F1=82.8% / E2E=68.4%",
+      "ci_loa_p": "ScieFig: Matched Central Prec=90.3%, Rec=95.3%, F1=0.928 (E2E F1=0.768 vs all 304), 3-class Acc=87.5%, QC-Flag Border PPV=99.8% (439/440), 68.5s full slide (9.4s 0MB CPU, 25.4x faster); Real QuPath v0.7.1 MyoPath: out-of-box Groovy th=0.40 38.9% det. (15 cen, M_F1=21.7%, E2E=8.2%); manually retuned th=0.10 86.5% det. (2823 nuc), yet rp>=0.7 calls only 34 cen (=pub CSV, M_F1=16.4%, E2E=14.8%, 0/67 cohort alerts, GT-input F1=14.5%); rewritten rp>0.3 M_F1=82.8% / E2E=68.4%",
       "missing_failure_handling": "0 failures; full-slide manual pass exhibited omissions under dense load; real QuPath v0.7.1 executed natively",
       "source_path": "source_data/he01_human_vs_sciefig_summary.json",
       "figure_text_mapping": "Abstract; Fig.8g-h; Supp.Fig.7a-f; Table 1",
@@ -1627,7 +1627,7 @@
       "value": "42.0",
       "unit": "seconds_median_ScieFig_GPU",
       "aggregation_rule": "median single-slide wall-clock runtime",
-      "ci_loa_p": "ScieFig v1.3.0 (26.6 MB, 46x smaller)=42.0s GPU + 0 MB CPU he_refined=14.9s (22.4s 6-thread); CP-SAM/MyoPath (1.23 GB ViT)=62.0s/pass (~1.5x slower); 23Wu Laminin GPU=16.0s",
+      "ci_loa_p": "ScieFig v1.3.0 (26.6 MB, 46x smaller)=42.0s GPU + 0 MB CPU he_refined=9.52s seq median (51.5s full pass; 22.45s 6-thread batch = 3.74s/slide throughput); CP-SAM/MyoPath (1.23 GB ViT)=62.0s/pass (~1.5x slower); 23Wu Laminin GPU=16.0s",
       "missing_failure_handling": "0 failures",
       "source_path": "source_data/huashan67_full_cohort_summary.json",
       "figure_text_mapping": "Fig.8i; Fig.9h; Results; Table 1",

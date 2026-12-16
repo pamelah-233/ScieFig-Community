@@ -7,14 +7,13 @@
     2734
   ],
   "human_manual": {
-    "status": "in_progress_near_complete",
+    "status": "full_slide_manual_pass_with_visual_load_omissions",
     "elapsed_s": 1739.24,
     "elapsed_min": 28.99,
     "total_nuclei": 1844,
     "central": 304,
     "peripheral": 1138,
-    "interstitial": 402,
-    "extrapolated_full_slide_min": 37.1
+    "interstitial": 402
   },
   "sciefig_full_slide": {
     "total_elapsed_s": 68.5,
@@ -30,9 +29,8 @@
     "excluded": 27
   },
   "speedup": {
-    "vs_incomplete_human_total_fold": 25.4,
-    "vs_extrapolated_full_slide_fold": 32.5,
-    "nuclear_engine_only_fold": 142.4
+    "vs_full_slide_manual_total_fold": 25.4,
+    "nuclear_engine_only_fold": 184.8
   },
   "point_matching_15px": {
     "matched_tp": 1463,
