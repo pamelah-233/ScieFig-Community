@@ -1,0 +1,69 @@
+{
+  "title": "ScieFig v1.3.0: Task-routed skeletal muscle microscopy analysis and reproducibility package",
+  "upload_type": "software",
+  "version": "1.3.0",
+  "license": "agpl-3.0",
+  "access_right": "open",
+  "description": "ScieFig source code and reproducibility materials for task-routed skeletal muscle microscopy analysis.",
+  "creators": [
+    {
+      "name": "Liu, Huan",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China; Tongji University School of Medicine, Shanghai, 200092, China"
+    },
+    {
+      "name": "Zhang, Fengmin",
+      "affiliation": "Department of Gastrointestinal Surgery, Renji Hospital, Shanghai Jiao Tong University School of Medicine, Shanghai, 200001, China"
+    },
+    {
+      "name": "Ren, Qi",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China"
+    },
+    {
+      "name": "Wu, Haofan",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China"
+    },
+    {
+      "name": "Jia, Minzhi",
+      "affiliation": "The Fifth Affiliated Hospital, Guangzhou Medical University, Guangzhou, China"
+    },
+    {
+      "name": "Liu, Yuanhao",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China"
+    },
+    {
+      "name": "Wu, Zhuo",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China"
+    },
+    {
+      "name": "Huang, Chi",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China"
+    },
+    {
+      "name": "Wu, Qian",
+      "affiliation": "Department of Gastrointestinal Surgery, Shanghai Tenth People's Hospital, Tongji University School of Medicine, Shanghai, 200070, China"
+    },
+    {
+      "name": "Zhang, Xin",
+      "affiliation": "Spine Center, Xin Hua Hospital Affiliated to Shanghai Jiao Tong University School of Medicine, No. 1665 Kongjiang Road, Shanghai, 200092, China"
+    },
+    {
+      "name": "Hu, Rongcheng",
+      "affiliation": "Spine Center, Xin Hua Hospital Affiliated to Shanghai Jiao Tong University School of Medicine, No. 1665 Kongjiang Road, Shanghai, 200092, China"
+    },
+    {
+      "name": "Shao, Xiexiang",
+      "affiliation": "Spine Center, Xin Hua Hospital Affiliated to Shanghai Jiao Tong University School of Medicine, No. 1665 Kongjiang Road, Shanghai, 200092, China"
+    },
+    {
+      "name": "Zhuang, Chengle",
+      "affiliation": "Department of Gastrointestinal Surgery, Renji Hospital, Shanghai Jiao Tong University School of Medicine, Shanghai, 200001, China"
+    }
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/pamelah-233/ScieFig-Community",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    }
+  ]
+}
