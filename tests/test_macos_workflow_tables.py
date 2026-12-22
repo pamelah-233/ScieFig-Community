@@ -242,9 +242,29 @@ def test_all_workbench_tables_readable_in_both_languages(window):
         QTest.qWait(50)
         for table in tables:
             assert hasattr(table, '_readable_presentation'), table.objectName()
+            # Composer grid and row controls deliberately use fixed-size preview
+            # cells and compact action buttons rather than ordinary data tables.
+            if table.objectName() in {'ComposerGridTable', 'ComposerRowList'}:
+                assert table.horizontalHeader().isHidden() and table.verticalHeader().isHidden()
+                if table.objectName() == 'ComposerGridTable':
+                    assert table.selectionMode() == QTableWidget.SelectionMode.ContiguousSelection
+                    assert table.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+                else:
+                    assert table.selectionMode() == QTableWidget.SelectionMode.NoSelection
+                    assert all(table.columnWidth(col) == 28 for col in (1, 2))
+                continue
             assert table.alternatingRowColors()
             assert table.verticalHeader().defaultSectionSize() >= 30
             assert table.horizontalScrollMode() == QAbstractItemView.ScrollMode.ScrollPerPixel
+            # The CCK-8 summary is a compact right-sidebar form, with
+            # stretchy group/time fields and deliberate numeric column widths.
+            if table is window.cck8_workspace.table:
+                assert table.property('workflowGroupTable')
+                h = table.horizontalHeader()
+                assert all(h.sectionResizeMode(c) == QHeaderView.ResizeMode.Stretch for c in (0, 1))
+                assert all(h.sectionResizeMode(c) == QHeaderView.ResizeMode.Fixed and table.columnWidth(c) == width
+                           for c, width in ((2, 32), (3, 54), (4, 54)))
+                continue
             if table.columnCount() > 3:
                 for col in range(table.columnCount()):
                     if table.isColumnHidden(col):

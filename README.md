@@ -1,8 +1,8 @@
-# ScieFig 1.3.0 · Windows
+# ScieFig 1.3.0 · macOS
 
-Windows x64 正式版本的 PyQt6 源码。此分支提供分析、绘图和排版应用的源码，不含安装包、运行库、原始科研数据或打包后的模型权重。
+Apple Silicon（arm64）正式版本的 PyQt6 源码。此分支提供分析、绘图和排版应用的源码，不含安装包、运行库、原始科研数据或打包后的模型权重。
 
-PyQt6 application source for the Windows x64 edition. Installers, runtimes, research data and packaged model weights are not stored in this branch.
+PyQt6 application source for the Apple Silicon (arm64) edition. Installers, runtimes, research data and packaged model weights are not stored in this branch.
 
 [安装包与历史发布 / Installers and releases](https://github.com/pamelah-233/ScieFig-Community/releases) · [运行源码 / Run from source](docs/GETTING_STARTED.md)
 
@@ -14,8 +14,8 @@ Select a result in qPCR, Western blot, fluorescence, IHC or Brightfield. Export 
 
 ## 开始使用 / Getting started
 
-使用 Python 3.14，安装 `requirements.txt`，再运行 `python main.py`。模型推理所需的独立 worker 和权重恢复步骤见[使用说明](docs/GETTING_STARTED.md)和 [Windows 构建说明](packaging/README.md)。
+使用 Python 3.12.14，安装 `requirements.txt`，再运行 `python main.py`。模型推理所需的独立 worker 和权重恢复步骤见[使用说明](docs/GETTING_STARTED.md)和 [macOS 构建说明](packaging/README.md)。
 
-With Python 3.14, install `requirements.txt` and run `python main.py`. Neural inference needs a separate worker and model files. See the [guide](docs/GETTING_STARTED.md) and [Windows build instructions](packaging/README.md).
+With Python 3.12.14, install `requirements.txt` and run `python main.py`. Neural inference needs a separate worker and model files. See the [guide](docs/GETTING_STARTED.md) and [macOS build instructions](packaging/README.md).
 
 [AGPL-3.0-only](LICENSE) · [第三方声明 / Third-party notices](THIRD_PARTY_NOTICES.md) · [模型授权 / Model notices](packaging/models/PUBLIC_MODEL_STATUS.json) · [反馈 / Issues](https://github.com/pamelah-233/ScieFig-Community/issues)

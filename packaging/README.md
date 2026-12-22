@@ -1,3 +1,17 @@
+# ScieFig macOS arm64 packaging
+
+The macOS 1.3.0 build uses native Apple Silicon Python 3.12.14, PyQt6 6.11.0 and PyInstaller 6.22.3. Install `requirements.txt` and use the pinned application runtime in `macos-arm64-verified-runtime.json`. Keep the separate worker environment pinned to `requirements-cellpose-macos.txt`.
+
+Restore the approved model files and matching manifest/notices into a versioned model-vault directory outside the public checkout. Restore the two Scratch `.npz` files into `resources/models/` as described in `../docs/GETTING_STARTED.md`. From the repository root, with separate application and worker environments, run:
+
+```sh
+.venv-worker/bin/python packaging/build_macos_worker.py --model-vault "$MODEL_VAULT" --output build/native-worker
+.venv-app/bin/python packaging/build_macos.py --worker-dir build/native-worker/ScieFig_Cellpose --output dist/macos
+codesign --verify --deep --strict dist/macos/ScieFig.app
+```
+
+Create the DMG from a new staging directory containing `ScieFig.app` and an `Applications` symlink. Mount it and install a copy before distributing. Test the actual app launch, normal close, model inference, project reopen and export. Native macOS Vision supplies local OCR; the Windows Tesseract runtime is not required. CPU and available Apple GPU (MPS) inference are selected by the worker. Intel builds require separate native x86_64 verification; this arm64 build is not an Intel build. Retain model notices and dependency licenses.
+
 # ScieFig Windows packaging
 
 Use PowerShell Core 7.6.4 or newer and Python 3.14. Install the application requirements, PyInstaller and Inno Setup 6. The Windows builder includes the root license, notices and dependency licenses. Keep private keys outside the source tree and all build artifacts.

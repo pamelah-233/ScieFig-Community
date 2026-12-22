@@ -2,7 +2,7 @@
 
 ## 中文
 
-1. 安装 Python 3.14，创建虚拟环境。
+1. 安装 Python 3.12.14，创建虚拟环境。
 2. 安装依赖：`python -m pip install -r requirements.txt`。
 3. 运行：`python main.py`。
 4. qPCR 可先导入 `sample_data/qpcr_phase2_sample.csv`。这是标明 Demo 的合成数据，
@@ -20,18 +20,17 @@
 
 权重使用和分发受各自的声明约束，见 [模型清单](../packaging/models/PUBLIC_MODEL_STATUS.json)。
 
-Style PDF/图像处理在本地运行。OCR 需提供 Tesseract 与相应 traineddata；开发
-环境路径为 `build/local_style_runtime/tesseract`。对应运行库和模型齐备后才可
-按 `packaging/README.md` 打包。公开完整安装包还需核验实际依赖声明与安装结果。
+Style PDF/图像处理在本地运行。macOS 通过系统 Vision 进行 OCR，见 `requirements.txt`。
+对应运行库和模型齐备后按 [macOS 构建说明](../packaging/README.md) 打包。
 
-Windows worker 使用单独的 Python 3.12.10 环境和
-`packaging/requirements-cellpose-windows.txt`；主程序继续用 Python 3.14。
-构建 worker 的入口为 `packaging/build_cellpose.ps1`，构建前应恢复上面列出的权重及元数据。原始两份权重使用固定来源：
+macOS worker 使用单独的 Python 3.12.14 环境和
+`packaging/requirements-cellpose-macos.txt`；使用 `packaging/build_macos_worker.py`
+从按版本准备的模型目录构建。两份原始权重使用固定来源：
 
 - cyto3: https://huggingface.co/spaces/mouseland/cellpose/resolve/b97a37a6237a937c862ad6b6a0ab4ca7adf0925e/cyto3
 - nuclei: https://raw.githubusercontent.com/kevinjohncutler/omnipose-models/7730bdbf94d2e92d6f73b929c35d8870015eb682/nucleitorch_0
 
-将两份文件路径分别传给 `-ModelPath` 和 `-NucleiModelPath`。模型副本应保留
+模型副本应保留
 `docs/MODEL_LICENSE_REVIEW.md` 及 `LICENSES` 中的模型声明；此处不替代上游数据权利说明。
 
 真实数据回归为显式选择：`SCIEFIG_TEST_IHC_TIFF` 和 `SCIEFIG_TEST_OVERLAY`
@@ -39,7 +38,7 @@ Windows worker 使用单独的 Python 3.12.10 环境和
 
 ## English
 
-- Create a Python 3.14 virtual environment and install `requirements.txt`.
+- Create a Python 3.12.14 virtual environment and install `requirements.txt`.
 - Run `python main.py`; use the labelled synthetic qPCR CSV for a first run.
 - Confirm calibration and review saved contours before interpreting measurements.
 - Neural inference uses a separately prepared worker and licensed model weights.
