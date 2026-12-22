@@ -22,8 +22,10 @@ def filter_panel_wheel(watched, event, panel: QWidget | None) -> bool:
     if surface is not None:
         # Use the containing form, not a table/list's own scroll area. Browser
         # thumbnails and settings remain independent sibling scrolling regions.
-        containers = [widget for widget in ancestors[:ancestors.index(surface)]
+        # A docked inspector may itself be the scroll area.
+        containers = [widget for widget in ancestors[:ancestors.index(surface)+1]
                       if isinstance(widget, QScrollArea)]
+        
         if containers:
             scroll = containers[-1]
             if watched in (scroll, scroll.viewport(), scroll.verticalScrollBar(), scroll.horizontalScrollBar()):

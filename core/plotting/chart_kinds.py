@@ -400,6 +400,11 @@ def draw_grouped_chart(
         groups = [group for group in groups if _finite_list(raw_map.get(group, []))]
         if not groups:
             raise ValueError(REASON_NO_GROUPS)
+    # Keep colors attached to group identity after filtering or reordering.
+    if style.get('layout_colors'):
+        palette=_series_colors(style)
+        style=dict(style,series_colors=[style['layout_colors'].get(g,palette[i%len(palette)]) for i,g in enumerate(groups)])
+    
     x = np.arange(len(groups), dtype=float)
     means = []
     errors = []

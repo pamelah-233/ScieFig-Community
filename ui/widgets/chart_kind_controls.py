@@ -4,7 +4,9 @@ from collections.abc import Mapping, Sequence
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QStandardItem, QStandardItemModel
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+# Studio card framing for per-module ChartKindControls
+from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+
 
 from core.chart_payload import chart_kind_label_key, translate_unavailable_reason
 from core.utils.i18n import tr
@@ -20,12 +22,37 @@ class ChartKindControls(QWidget):
         self._current_kind = ""
         self._unavailable: dict[str, str] = {}
 
+        # Warm-studio accented card framing for ChartKindControls
+        # Lightweight UI translation
+        from ui.labels import label
+        
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(8, 6, 8, 6)
+        outer.setSpacing(0)
+
+        card = QFrame()
+        card.setObjectName("ChartKindCard")
+        outer.addWidget(card)
+
+        head = QHBoxLayout()
+        head.setContentsMargins(0, 0, 0, 0)
+        head.setSpacing(6)
+        self._card_title = QLabel(label("当前统计图", "Active chart"))
+        self._card_title.setObjectName("ChartKindCardTitle")
+        self._scope_pill = QLabel(label("仅改当前图", "Current only"))
+        self._scope_pill.setObjectName("ChartKindScopePill")
+        head.addWidget(self._card_title)
+        head.addStretch(1)
+        head.addWidget(self._scope_pill)
+
         self._label = QLabel(tr("chart_kind_label"))
         self._label.setObjectName("ChartKindLabel")
         self.combo = QComboBox()
         self.combo.setObjectName("ChartKindCombo")
+        self.combo.setFixedHeight(27)
         self.combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.combo.setMinimumContentsLength(12)
+        self.combo.setMinimumContentsLength(10)
         self._model = QStandardItemModel(self.combo)
         self.combo.setModel(self._model)
         self.reason_label = QLabel()
@@ -34,20 +61,31 @@ class ChartKindControls(QWidget):
         self.reason_label.setVisible(False)
 
         row = QHBoxLayout()
-        row.setContentsMargins(8, 4, 8, 0)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
         row.addWidget(self._label)
         row.addWidget(self.combo, 1)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 4)
-        root.setSpacing(2)
+        root = QVBoxLayout(card)
+        root.setContentsMargins(10, 8, 10, 9)
+        root.setSpacing(7)
+        root.addLayout(head)
         root.addLayout(row)
         root.addWidget(self.reason_label)
+        # Result editor
+        
+        
         self.combo.currentIndexChanged.connect(self._emit_kind)
         self.hide()
 
     def retranslate(self) -> None:
+        # Keep card heading and CTA localized
+        # Lightweight UI translation
+        from ui.labels import label
+        
+        self._card_title.setText(label("当前统计图", "Active chart"))
+        self._scope_pill.setText(label("仅改当前图", "Current only"))
+        
         self._label.setText(tr("chart_kind_label"))
         kinds: list[str] = []
         for row in range(self._model.rowCount()):

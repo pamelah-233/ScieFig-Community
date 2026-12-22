@@ -27,9 +27,23 @@ class _AnalysisWorker(QRunnable):
         try:
             with cellpose_device_scope(self._model_device):
                 result = self._work()
-            self.signals.succeeded.emit(self._key, result)
         except Exception as exc:
-            self.signals.failed.emit(self._key, exc)
+            self._deliver(False, exc)
+        else:
+            self._deliver(True, result)
+
+    def _deliver(self, success: bool, value: Any) -> None:
+        # Qt may dispose the native signal object while an analysis is finishing.
+        # Do not turn a teardown-only delivery failure into another queued signal.
+        try:
+            signal = self.signals.succeeded if success else self.signals.failed
+            signal.emit(self._key, value)
+        except RuntimeError:
+            from PyQt6 import sip
+            if not sip.isdeleted(self.signals):
+                raise
+            if success:
+                AnalysisJobService._dispose_result(value)
 
 
 @dataclass(frozen=True)

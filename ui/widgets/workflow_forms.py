@@ -4,10 +4,13 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFormLayout, QLayout, QLabel, QComboBox, QAbstractSpinBox, QSizePolicy, QTableWidget, QHeaderView, QGroupBox
 
 
-def compact_sidebar_margins(root, outer_margin=10):
+def compact_sidebar_margins(root, outer_margin=12):
     """Keep one sidebar gutter instead of accumulating nested layout insets."""
     root.setProperty('compactSidebar', True)
     for layout in root.findChildren(QLayout):
+        owner = layout.parentWidget()
+        if owner is not None and owner.objectName() in {'WorkflowActionFooter', 'WorkflowTaskHeading', 'ComposerLabelInspector', 'ComposerAdvancedCard'}:
+            continue
         margins = layout.contentsMargins()
         horizontal = outer_margin if layout is root.layout() else 0
         layout.setContentsMargins(horizontal, margins.top(), horizontal, margins.bottom())
@@ -31,7 +34,7 @@ def readable_forms(root):
             item=form.itemAt(index,QFormLayout.ItemRole.LabelRole)
             if item and isinstance(item.widget(),QLabel):
                 label=item.widget();label.setWordWrap(True)
-                label.setMinimumWidth(min(120,label.fontMetrics().horizontalAdvance(label.text())+6))
+                label.setMinimumWidth(min(220,label.fontMetrics().horizontalAdvance(label.text())+20))
                 label.setMaximumWidth(16777215)
                 policy=QSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred)
                 policy.setHeightForWidth(True);label.setSizePolicy(policy)
@@ -39,7 +42,7 @@ def readable_forms(root):
     for widget in root.findChildren(QComboBox)+root.findChildren(QAbstractSpinBox):
         widget.setMinimumWidth(0)
         widget.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
-        widget.setMinimumHeight(max(30,widget.minimumSizeHint().height()))
+        widget.setMinimumHeight(max(28,widget.minimumSizeHint().height()))
     for combo in root.findChildren(QComboBox):
         combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         combo.setMinimumContentsLength(6)

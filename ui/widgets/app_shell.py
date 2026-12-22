@@ -25,8 +25,9 @@ from core.utils.i18n import tr
 DEFAULT_RAIL_WIDTH = 68 if sys.platform in {'darwin', 'win32'} else 76
 MIN_RAIL_WIDTH = DEFAULT_RAIL_WIDTH
 MAX_RAIL_WIDTH = 220
-MIN_RIGHT_WIDTH = 240
-DEFAULT_RIGHT_WIDTH = 300 if sys.platform in {'darwin', 'win32'} else 360
+# Prevent narrow-window right sidebar clipping while preserving canvas ratio
+MIN_RIGHT_WIDTH = 264
+DEFAULT_RIGHT_WIDTH = 316 if sys.platform in {'darwin', 'win32'} else 360
 MAX_RIGHT_WIDTH = 640
 
 
@@ -216,7 +217,11 @@ class V9AppShell(QWidget):
         required += layout.spacing() * (layout.count() - 1)
         compact = self.global_toolbar.width() < required + (16 if self._toolbar_compact else 0)
         self._toolbar_compact = compact
-        self.toolbar_hint.setVisible(not compact)
+        # Hide centered toolbar hint cleanly before it clips in narrow windows
+        hint_need = self.toolbar_hint.fontMetrics().horizontalAdvance(self.toolbar_hint.text()) + 24
+        other_required = required - self.toolbar_hint.sizeHint().width()
+        self.toolbar_hint.setVisible(not compact and self.global_toolbar.width() >= other_required + hint_need)
+        
         for button in self._action_buttons.values():
             label = tr(button.property('i18nKey'))
             button.setProperty('sciefigAutoButtonTooltip', False)
@@ -383,6 +388,18 @@ class V9AppShell(QWidget):
         self._workflow_controls_in_toolbar=False
         self.workflow_row.installEventFilter(self)
 
+    # Keep native step buttons visible when the result page has no canvas tools.
+    def show_result_navigation(self):
+        self.set_workflow_controls(None)
+        self.stage_tools_container.hide()
+        self.stage_title_label.hide()
+        self.workflow_row.show()
+        self.workflow_row_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+        self._workflow_navigation.setMaximumWidth(16777215)
+        if hasattr(self, 'workflow_divider'):
+            self.workflow_divider.hide()
+        self.stagebar.setFixedHeight(38)
+
     def set_workflow_controls(self,controls, *, in_global_toolbar=False):
         origin=self._workflow_control_origin
         if origin is not None and controls is not origin[0]:
@@ -406,6 +423,7 @@ class V9AppShell(QWidget):
             controls.layout().setContentsMargins(0,0,0,0)
             controls.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Fixed)
             if in_global_toolbar:
+                controls.layout().setContentsMargins(5, 2, 5, 2)
                 controls.retranslate()
                 target=self.global_toolbar.layout()
                 target.insertWidget(target.indexOf(self.preset_label),controls)
@@ -438,7 +456,19 @@ class V9AppShell(QWidget):
         required=nav_width+controls.minimumSizeHint().width()+6
         wrapped=required>available
         if hasattr(self, 'workflow_divider'):
-            self.workflow_divider.setVisible(not wrapped)
+            has_left_tools = any(
+                controls.layout().itemAt(i).widget() is not None
+                and controls.layout().itemAt(i).widget().isVisible()
+                for i in range(controls.layout().count())
+                if controls.layout().itemAt(i).spacerItem() is None
+                and controls.layout().itemAt(i).widget() not in (
+                    getattr(controls, 'fit_button', None),
+                    getattr(controls, 'zoom_out_button', None),
+                    getattr(controls, 'zoom_label', None),
+                    getattr(controls, 'zoom_in_button', None),
+                )
+            )
+            self.workflow_divider.setVisible(not wrapped and has_left_tools)
         direction=QBoxLayout.Direction.TopToBottom if wrapped else QBoxLayout.Direction.LeftToRight
         if self.workflow_row_layout.direction()!=direction:self.workflow_row_layout.setDirection(direction)
         base_height = 42 if sys.platform in {'darwin', 'win32'} else 38
@@ -559,14 +589,15 @@ class V9AppShell(QWidget):
             return sizes[0]
         return self.rail_panel.width()
 
-    def collapse_right_panel(self) -> None:
+    # Allow instant collapse/restore for isolated editors
+    def collapse_right_panel(self, *, animate: bool = True) -> None:
         if self._right_collapsed:
             return
         start = self.body_splitter.sizes()
         if not self._clamping_splitter:
             self._saved_right_width = self._clamp_right_width(self.right_panel_width() or DEFAULT_RIGHT_WIDTH)
         self._right_collapsed = True
-        self._apply_splitter_sizes(animate=True, start_sizes=start)
+        self._apply_splitter_sizes(animate=animate, start_sizes=start)
         self._sync_control_visibility()
 
     def set_right_panel_available(self, available: bool) -> None:
@@ -575,15 +606,16 @@ class V9AppShell(QWidget):
         self._apply_splitter_sizes()
         self._sync_control_visibility()
 
-    def restore_right_panel(self) -> None:
+    def restore_right_panel(self, *, animate: bool = True) -> None:
         if not self._right_panel_available:
             return
         if not self._right_collapsed:
             return
         start = self.body_splitter.sizes()
         self._right_collapsed = False
-        self._apply_splitter_sizes(animate=True, start_sizes=start)
+        self._apply_splitter_sizes(animate=animate, start_sizes=start)
         self._sync_control_visibility()
+    
 
     def is_right_panel_collapsed(self) -> bool:
         return self._right_collapsed or not self._right_panel_available

@@ -1,7 +1,9 @@
 """Application-wide constants for ScieFig."""
 
 SCHEMA_VERSION = "2.3.0"
-SOFTWARE_VERSION = "1.2.7"
+# Windows result workspace milestone
+SOFTWARE_VERSION = "1.3.0"
+
 APP_NAME = "ScieFig"
 
 WB_STEP_IMPORT = 0

@@ -494,6 +494,9 @@ def render_plot_payload_bytes(
     height_mm: float = 30.0,
     dpi: int = 180,
     svg_text_overrides: Mapping[str, Any] | None = None,
+    # Physical typography carries a font family as well as sizes.
+    physical_typography: Mapping[str, Any] | None = None,
+    
 ) -> bytes:
     from matplotlib import pyplot as plt
     from matplotlib import rc_context
@@ -503,16 +506,36 @@ def render_plot_payload_bytes(
     figure = build_plot_payload_figure(payload, chart_kind=chart_kind)
     figure.set_size_inches(max(0.1, float(width_mm) / 25.4), max(0.1, float(height_mm) / 25.4), forward=True)
     figure.set_dpi(max(72, int(dpi)))
+    if physical_typography:
+        for axes in figure.axes:
+            for title in (axes.title, axes.xaxis.label, axes.yaxis.label):
+                title.set_fontsize(physical_typography['axis_pt'])
+            axes.tick_params(axis='both', which='both', labelsize=physical_typography['tick_pt'])
+            for axis in (axes.xaxis, axes.yaxis):
+                axis.get_offset_text().set_fontsize(physical_typography['tick_pt'])
+            if legend := axes.get_legend():
+                for text in (*legend.get_texts(), legend.get_title()):
+                    text.set_fontsize(physical_typography['legend_pt'])
+        figure.set_layout_engine('tight', pad=.55)
+        # Apply the chosen family to axis, tick, legend and in-chart text.
+        if family := physical_typography.get('font_family'):
+            from matplotlib.text import Text
+            for text in figure.findobj(Text):
+                text.set_fontfamily(family)
+        
     export_format = str(fmt).lower().lstrip(".")
     if export_format in {"tif", "tiff"}:
         export_format = "tiff"
     buffer = BytesIO()
-    save_kwargs: dict[str, Any] = {"format": export_format, "bbox_inches": "tight", "facecolor": "white"}
+    save_kwargs: dict[str, Any] = {"format": export_format, "bbox_inches": None if physical_typography else "tight", "facecolor": "white"}
     if export_format in {"png", "tiff"}:
         save_kwargs["dpi"] = max(72, int(dpi))
     try:
         if export_format == "svg":
             with rc_context({"svg.fonttype": "none"}):
+                figure.savefig(buffer, **save_kwargs)
+        elif export_format == 'pdf' and physical_typography:
+            with rc_context({'pdf.fonttype': 42}):
                 figure.savefig(buffer, **save_kwargs)
         else:
             figure.savefig(buffer, **save_kwargs)
@@ -520,7 +543,7 @@ def render_plot_payload_bytes(
         plt.close(figure)
     rendered = buffer.getvalue()
     if export_format == "svg" and svg_text_overrides:
-        original = render_plot_payload_bytes(payload, fmt="svg", chart_kind=payload.get("chart_kind"), width_mm=width_mm, height_mm=height_mm, dpi=dpi)
+        original = render_plot_payload_bytes(payload, fmt="svg", chart_kind=payload.get("chart_kind"), width_mm=width_mm, height_mm=height_mm, dpi=dpi, physical_typography=physical_typography)
         filtered = filter_svg_text_overrides_for_rerender(svg_text_overrides, rendered, source_svg=original)
         rendered = apply_svg_text_overrides(rendered, filtered)
     return rendered

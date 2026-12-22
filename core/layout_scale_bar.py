@@ -256,6 +256,29 @@ def ensure_layout_scale_bar_template(
     return normalize_scale_bar_template(payload)
 
 
+def resolve_layout_scale_bar_template(
+    layout: Mapping[str, Any],
+    measurement_scale: Mapping[str, Any] | None,
+    *,
+    overrides: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Resolve an automatic length without changing saved presentation state."""
+    template = dict(layout.get("scale_bar_template") or {})
+    overrides = dict(overrides or {})
+    origin = layout.get("scale_bar_template_origin")
+    if (
+        isinstance(origin, Mapping)
+        and origin.get("kind") == "measurement"
+        and "label_length_um" not in overrides
+        and (seed_length := _positive_float(origin.get("seed_length_um"))) is not None
+        and template == normalize_scale_bar_template({"label_length_um": seed_length})
+        and measurement_scale_enters_layout(measurement_scale)
+        and (length := _positive_float(measurement_scale.get("length_um"))) is not None
+    ):
+        template["label_length_um"] = length
+    return {**template, **overrides}
+
+
 def seed_layout_scale_presentation(
     container: dict[str, Any],
     *,
@@ -263,12 +286,21 @@ def seed_layout_scale_presentation(
     target_ids: Any,
     states_key: str,
     template_key: str,
+    record_calibration_origin: bool = False,
 ) -> None:
     if not isinstance(container, dict):
         return
     if not measurement_scale_enters_layout(measurement_scale):
         return
-    container[template_key] = ensure_layout_scale_bar_template(measurement_scale, container.get(template_key))
+    previous = container.get(template_key)
+    template = ensure_layout_scale_bar_template(measurement_scale, previous)
+    container[template_key] = template
+    if record_calibration_origin and not previous:
+        # Only a template we generate now is attributable. Old or supplied
+        # templates may look identical to defaults but cannot be inferred.
+        container[f"{template_key}_origin"] = {
+            "kind": "measurement", "seed_length_um": template["label_length_um"],
+        }
     container[states_key] = ensure_layout_scale_bar_states(
         measurement_scale=measurement_scale,
         existing_states=container.get(states_key),

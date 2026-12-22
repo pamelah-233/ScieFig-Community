@@ -44,7 +44,12 @@ class LayoutToolsController(QObject):
             if self.bar is not None and not sip.isdeleted(self.bar):
                 self.bar.setParent(self.owner.window);self.bar.hide()
             return
-        from ui.widgets.layout_tools_bar import LayoutToolsBar
+        # Composer keeps its compact figure toolbar; legacy source editors retain
+        # their own controls so existing projects can still close/rebind cleanly.
+        if hasattr(self.owner, 'undo_stack'):
+            from ui.widgets.composer_tools import LayoutToolsBar
+        else:
+            from ui.widgets.layout_tools_bar import LayoutToolsBar
         if self.bar is None or sip.isdeleted(self.bar):self.bar = LayoutToolsBar(self)
         self.canvas.zoom_controls.layout().insertWidget(1,self.bar)
         self._bound_zoom=self.canvas.zoom_controls

@@ -40,6 +40,22 @@ def configure_canvas_paper(widget):
             border: 1px solid {PAPER_BORDER_COLOR};
             border-radius: {CORNER_RADIUS}px;
         }}
+        QFrame#PaperCanvas[emptyState="true"] {{
+            background: #1c1814;
+            border: 1.5px dashed #4a3e34;
+            border-radius: 10px;
+        }}
+        QFrame#PaperCanvas[emptyState="true"] QLabel#CanvasTitle {{
+            background: transparent;
+            color: #f0eae2;
+            font-size: 15px;
+            font-weight: 600;
+        }}
+        QFrame#PaperCanvas[emptyState="true"] QLabel#CanvasBody {{
+            background: transparent;
+            color: #a6998d;
+            font-size: 12px;
+        }}
     """)
 
 
@@ -64,14 +80,30 @@ def paint_canvas_surround(painter, rect):
     painter.fillRect(rect, QColor(SURROUND_COLOR))
 
 
-def paint_canvas_paper(painter, rect, zoom=1.0, color=PAPER_COLOR):
+def paint_canvas_paper(painter, rect, zoom=1.0, color=PAPER_COLOR, *, empty=False):
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    scale = max(zoom, 1e-6)
+    if empty:
+        pen = QPen(QColor("#4a3e34"), 1.5, Qt.PenStyle.DashLine)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        painter.setBrush(QColor("#1c1814"))
+        radius = 10.0 / scale
+        painter.drawRoundedRect(rect, radius, radius)
+        painter.restore()
+        return
+    # Soft studio elevation shadow strictly outside the white paper bounds
+    painter.setPen(Qt.PenStyle.NoPen)
+    radius = CORNER_RADIUS / scale
+    for spread, alpha in ((14.0, 20), (8.0, 32), (3.0, 48)):
+        s = spread / scale
+        painter.setBrush(QColor(0, 0, 0, alpha))
+        painter.drawRoundedRect(rect.adjusted(-s * 0.35, s * 0.25, s * 0.55, s * 0.85), radius + s * 0.2, radius + s * 0.2)
     pen = QPen(QColor(PAPER_BORDER_COLOR), 1)
     pen.setCosmetic(True)
     painter.setPen(pen)
     painter.setBrush(QColor(color))
-    radius = CORNER_RADIUS/max(zoom,1e-6)
-    painter.drawRoundedRect(rect,radius,radius)
+    painter.drawRoundedRect(rect, radius, radius)
     painter.restore()
 

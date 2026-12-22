@@ -1,8 +1,11 @@
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
+
+from core.composer_revision import read_crop
 
 from core.constants import SCHEMA_VERSION
 from core.models.audit_log import AuditEntry, audit_log_from_json, audit_log_to_json
@@ -19,7 +22,11 @@ def _nature_label_case() -> str:
 
 
 def default_panel_label(index: int, label_case: str | None = None) -> str:
-    base = chr(ord("A") + int(index))
+    number = max(0, int(index)) + 1
+    base = ""
+    while number:
+        number, remainder = divmod(number - 1, 26)
+        base = chr(ord("A") + remainder) + base
     if (label_case or _nature_label_case()).lower() == "lowercase":
         return base.lower()
     return base
@@ -140,6 +147,25 @@ class PanelReference:
     chart_kind: str = ""
     chart_text_overrides: dict[str, dict] = field(default_factory=dict)
     ref_uid: str = field(default_factory=lambda: str(uuid4()))
+    fit_mode: str = "contain"
+    crop_rect: tuple[float, float, float, float] | None = None
+    inset_parent_uid: str = ""
+    auto_scale_bar: bool = False
+    # Persist the isolated editor state on the placement.
+    # Stable native dimensions. Never round-trip the displayed percentage.
+    base_w_mm: float = 0.
+    base_h_mm: float = 0.
+
+    def __post_init__(self):
+        if self.base_w_mm<=0 or self.base_h_mm<=0:
+            self.base_w_mm,self.base_h_mm=self.width_mm,self.height_mm
+
+    @property
+    def panel_scale(self):
+        return self.width_mm/max(.001,self.base_w_mm)
+    
+    print_typography: dict[str, Any] | None = None
+    
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -165,10 +191,22 @@ class PanelReference:
             "visible": bool(self.visible),
             "chart_kind": str(self.chart_kind or ""),
             "chart_text_overrides": {kind: dict(values) for kind, values in self.chart_text_overrides.items()},
+            "fit_mode": self.fit_mode,
+            "crop_rect": list(self.crop_rect) if self.crop_rect else None,
+            "inset_parent_uid": self.inset_parent_uid,
+            "auto_scale_bar": self.auto_scale_bar,
+            # Optional fields keep older projects readable.
+            # Native design size
+            "base_w_mm": self.base_w_mm, "base_h_mm": self.base_h_mm,
+            
+            **({"print_typography": self.print_typography} if self.print_typography is not None else {}),
+            
         }
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "PanelReference":
+        if payload.get('internal_layout'):
+            raise UnsupportedComposite('Unsupported composite panel')
         return cls(
             ref_uid=str(payload.get("ref_uid") or uuid4()),
             panel_uid=str(payload.get("panel_uid") or payload.get("panel_uuid")),
@@ -192,6 +230,17 @@ class PanelReference:
             visible=bool(payload.get("visible", True)),
             chart_kind=str(payload.get("chart_kind", "") or ""),
             chart_text_overrides={kind: dict(values) for kind, values in payload.get("chart_text_overrides", {}).items()},
+            fit_mode="cover" if payload.get("fit_mode") == "cover" else "contain",
+            crop_rect=read_crop(payload.get("crop_rect")),
+            inset_parent_uid=str(payload.get("inset_parent_uid") or ""),
+            auto_scale_bar=bool(payload.get("auto_scale_bar", False)),
+            # Load composite and reference-specific typography.
+            # Old placements adopt their saved size.
+            base_w_mm=float(payload.get("base_w_mm") or 0),
+            base_h_mm=float(payload.get("base_h_mm") or 0),
+            
+            print_typography=payload.get("print_typography"),
+            
         )
 
 
@@ -458,3 +507,7 @@ class ComposerLayout:
             gap_mm=float(payload.get("gap_mm", 6.0)),
             cells=[ComposerCell.from_dict(item) for item in payload.get("cells", [])],
         )
+
+class UnsupportedComposite(ValueError):
+    """Reject unsupported members before the project can replace the open document."""
+

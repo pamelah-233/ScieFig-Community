@@ -1,4 +1,5 @@
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 from dataclasses import dataclass, field
 from copy import deepcopy
@@ -20,6 +21,11 @@ class WesternBlotPanel(BasePanel):
     PANEL_TYPE: ClassVar[str] = "western_blot"
     SOURCE_MODULE: ClassVar[str] = "wb"
     panel_type: str = field(default=PANEL_TYPE)
+
+    def __post_init__(self):
+        super().__post_init__()
+        from core.wb_statistics import invalidate_ambiguous_legacy_result
+        invalidate_ambiguous_legacy_result(self.data)
 
     def import_full_blot(self, path: str | Path) -> dict:
         source = Path(path)
@@ -849,3 +855,4 @@ class WesternBlotPanel(BasePanel):
             "label": "Integrity: source retained, non-destructive crop",
             "warnings": warnings,
         }
+

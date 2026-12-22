@@ -504,6 +504,7 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
 
         self.paper = QFrame()
         self.paper.setObjectName("PaperCanvas")
+        self.paper.setProperty("emptyState", True)
         configure_canvas_paper(self.paper)
         self.paper.setMinimumSize(240, 160)
         self.paper.setFixedSize(self._base_paper_size)
@@ -518,9 +519,10 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
 
         self.placeholder = QWidget()
         self.placeholder.setObjectName("PaperPlaceholder")
-        self.placeholder.setStyleSheet("background: #ffffff;")
+        self.placeholder.setStyleSheet("background: transparent;")
         placeholder_layout = QVBoxLayout(self.placeholder)
-        placeholder_layout.setContentsMargins(0, 0, 0, 0)
+        placeholder_layout.setContentsMargins(24, 16, 24, 16)
+        placeholder_layout.setSpacing(8)
         placeholder_layout.addStretch(1)
         placeholder_layout.addWidget(self.title)
         placeholder_layout.addWidget(self.body)
@@ -588,12 +590,20 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
         retranslate_bound_widgets(self)
         self.zoom_controls.retranslate()
 
+    def _set_empty_paper_state(self, empty: bool) -> None:
+        if self.paper.property("emptyState") != empty:
+            self.paper.setProperty("emptyState", empty)
+            self.paper.style().unpolish(self.paper)
+            self.paper.style().polish(self.paper)
+            self.paper.update()
+
     def set_figure(self, figure) -> None:
         from ui.widgets.figure_preview import FigurePreview as FigureCanvas
 
         had_content = self._has_content()
         self._clear_content()
         self.placeholder.hide()
+        self._set_empty_paper_state(False)
         self._base_paper_size = QSize(*REFERENCE_PAPER_SIZE)
         self.figure_canvas = FigureCanvas(figure)
         self.figure_canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -621,6 +631,7 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
         had_content = self._has_content()
         self._clear_content()
         self.placeholder.hide()
+        self._set_empty_paper_state(False)
         self._source_pixmap = QPixmap(pixmap)
         self._native_image_size = source_size
         self.image_label = self._make_image_label()
@@ -657,6 +668,7 @@ class PreviewCanvas(SceneCanvasOwnerMixin, QWidget):
     def clear_figure(self) -> None:
         self._clear_content()
         self.placeholder.show()
+        self._set_empty_paper_state(True)
         self.fit_to_canvas()
 
     def _clear_content(self) -> None:

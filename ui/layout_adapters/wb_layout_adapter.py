@@ -648,11 +648,22 @@ def layout_context_hash(panel: WesternBlotPanel) -> str:
 
 
 def _layout_context_hash(panel: WesternBlotPanel) -> str:
+    # A portable archive relocates strips. Bind verified sources by content and crop.
+    layout=deepcopy(panel.data.get("wb_layout", {}))
+    strips={s.get("strip_id"):s for s in panel.data.get("band_strips",[]) if s.get("strip_id")}
+    for band in layout.get("bands",[]):
+        strip=strips.get(band.get("strip_id"))
+        if strip and strip.get("image_hash"):
+            band.pop("image_path",None)
+            band["source_identity"]=[strip["image_hash"],strip.get("crop_roi"),strip.get("adjustments")]
+    if strips and layout.get("bands"):
+        layout["strip_order"]=panel.data.get("placed_strip_ids") or list(strips)
     return sha256_json(
         {
             "panel_uuid": panel.panel_uuid,
             "layout": panel.data.get("layout", {}),
-            "wb_layout": panel.data.get("wb_layout", {}),
+            # Portable WB binding
+            "wb_layout": layout,
             "annotations": panel.data.get("annotations", {}),
         }
     )

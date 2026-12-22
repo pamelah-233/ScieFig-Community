@@ -728,6 +728,7 @@ class BrightfieldPanel(BasePanel):
             target_ids=[str(image_record.get("uid", ""))],
             states_key="scale_bars",
             template_key="scale_bar_template",
+            record_calibration_origin=True,
         )
         self.data["brightfield_images"] = images
         self.append_audit("update_brightfield_measurement_scale_bar", f"{image_record.get('uid')}: {resolved.get('calibration_source')}")
@@ -959,7 +960,11 @@ class BrightfieldPanel(BasePanel):
         image_uid: str | None = None,
         settings: dict[str, Any] | None = None,
         roi: dict[str, Any] | None = None,
+        *, guided_mode: str = "foolproof",
     ) -> dict[str, Any]:
+        # Batch presets may repeat the fixed H&E mode; do not silently change measurement semantics.
+        if guided_mode != "foolproof":
+            raise ValueError("H&E automatic analysis supports only the foolproof guided mode.")
         plan = self._resolve_he_auto_analysis_plan(
             image_uid=image_uid,
             settings=settings,

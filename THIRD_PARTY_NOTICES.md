@@ -20,6 +20,24 @@ not a claim that every supplied artifact is covered by AGPL.
 | Lucide / Feather-derived SVG icons | Preserve `LICENSES/Lucide-LICENSE.txt`, including the upstream ISC/MIT attributions. Project branding does not replace these notices. |
 | PyTorch and NVIDIA CUDA libraries | Preserve PyTorch and bundled NVIDIA terms. NVIDIA binary components are not relicensed as AGPL or represented as open-source weights. |
 
+## Scratch assay model provenance
+
+The ScieFig maintainer confirms both Scratch models were trained in this project and may continue to be distributed with ScieFig 1.3.0.
+
+The archived Windows 1.2.7 build source contains the two Scratch pixel-classification models listed below. Restore them in `resources/models/` alongside their JSON metadata.
+
+| 文件 / File | SHA-256 |
+| --- | --- |
+| [`scratch_gap_forest_v1.npz`](https://raw.githubusercontent.com/pamelah-233/ScieFig-Community/98561e62bb4906c399f7d8cbd4b73319f1fe5bb1/resources/models/scratch_gap_forest_v1.npz) | `07bf8133e223f1671a367c9fb45d6b66674f1a47ec236273383cb9d0470967d3` |
+| [`scratch_gap_verifier_v1.npz`](https://raw.githubusercontent.com/pamelah-233/ScieFig-Community/98561e62bb4906c399f7d8cbd4b73319f1fe5bb1/resources/models/scratch_gap_verifier_v1.npz) | `7c2b25b8316d930c741be9d8254fa7e833ed108d3b36cf3ff92d1d00461d801d` |
+
+The forest metadata cites a development subset from **BBBC019v2** (TScratch, Melanoma, SN15, HEK293 and MDCK) and a selected validation subset from **Mariotto et al.** The verifier metadata specifies development images and annotations, excluding audit masks. These records document the use of images and annotations; they do not document use of Mariotto et al.'s code or pretrained weights.
+
+- **BBBC019v2, Collective cell migration.** Petros Komoutsakos (TScratch), Isaac P. Witz, Ilan Tsarfay and Assaf Zaritsky. The [Broad Bioimage Benchmark Collection record](https://bbbc.broadinstitute.org/BBBC019) lists the image set under [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/).
+- **Deep Learning Instance Segmentation for Wound Healing Assays: Annotated Image Dataset, Trained Models, and Analysis Pipeline.** Nycolas Mariotto, Geovana A. Dos Santos, Geovana R. Fioschi, Andria C. M. Higino, Luís F. P. Passeti, Thainá O. B. Pereira, Gabriela M. Zampieri, Mirian C. E. Aal, Flávia Karina Delella, Valéria C. Sandrim and Allan Felipe Fattori Alves (2026). [Zenodo 10.5281/zenodo.21779854](https://doi.org/10.5281/zenodo.21779854) applies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) to images, annotations and reference measurements. Separate terms cover the deposit's code and weights.
+
+These terms describe the datasets. They do not assign a new license to the two ScieFig model binaries.
+
 ## Primary references checked on 2026-10-27
 
 - PyQt: https://www.riverbankcomputing.com/software/pyqt/intro

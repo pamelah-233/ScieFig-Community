@@ -267,6 +267,7 @@ class IHCPanel(BasePanel):
             target_ids=[str(image_record.get("uid", ""))],
             states_key="scale_bars",
             template_key="scale_bar_template",
+            record_calibration_origin=True,
         )
         self.data["ihc_images"] = images
         self.append_audit("update_ihc_measurement_scale_bar", f"{image_record.get('uid')}: {resolved.get('calibration_source')}")

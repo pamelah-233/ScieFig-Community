@@ -489,8 +489,13 @@ def test_wb_hierarchy_renders_group_brackets_conditions_gap_and_sides(tmp_path) 
     window.data_panel.populate_wb_bands(window._active_wb_panel().data["crops"], {})
     window.data_panel.wb_band_table.item(0, 1).setText("mAb-His")
     window.data_panel.wb_band_table.item(0, 2).setText("35")
-    window.data_panel.wb_protein_side_combo.setCurrentText("left")
-    window.data_panel.wb_marker_side_combo.setCurrentText("right")
+    # Choose actual localized options through their invariant IDs.
+    for combo, side in ((window.data_panel.wb_protein_side_combo, "left"), (window.data_panel.wb_marker_side_combo, "right")):
+        index = combo.findData(side)
+        assert index >= 0
+        combo.setCurrentText(combo.itemText(index))
+        assert combo.currentData() == side
+
     window.data_panel.show_wb_group_level_editor()
     window.data_panel.wb_hierarchy_total_lanes_spin.setValue(8)
     window.data_panel.wb_group_levels_edit.setPlainText("Level 1: WT=1-4; BF.7=5-8\nLevel 2: 76E1=1-2; COV44-62=3-4; 76E1=5-6; COV44-62=7-8")
@@ -502,6 +507,8 @@ def test_wb_hierarchy_renders_group_brackets_conditions_gap_and_sides(tmp_path) 
 
     texts = {item.toPlainText(): item for item in window.wb_canvas.scene.items() if isinstance(item, QGraphicsTextItem)}
     assert {"WT", "BF.7", "76E1", "COV44-62", "ACE2", "Ab", "mAb-His", "35"}.issubset(set(texts))
+    assert window._active_wb_panel().data["wb_layout"]["protein_label_side"] == "left"
+    assert window._active_wb_panel().data["wb_layout"]["marker_label_side"] == "right"
     assert texts["mAb-His"].sceneBoundingRect().right() < 64
     assert texts["35"].sceneBoundingRect().left() > 64 + 240
     assert texts["BF.7"].sceneBoundingRect().center().x() - texts["WT"].sceneBoundingRect().center().x() > 120

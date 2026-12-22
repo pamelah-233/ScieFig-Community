@@ -188,6 +188,9 @@ class CalibrationControls(QGroupBox):
                  actions=(), library=None):
         super().__init__(parent)
         bind_i18n(self, 'calibration_shared', 'title')
+        # Escape '&' in QGroupBox title so 'Calibration & presets' renders without mnemonic underline
+        self.setTitle(tr('calibration_shared').replace('&', '&&'))
+        
         self.library = library if library is not None else CalibrationPresets()
         self._scale = {}
         self.length_spin = length_spin if length_spin is not None else QDoubleSpinBox()
@@ -227,6 +230,10 @@ class CalibrationControls(QGroupBox):
         root.setSpacing(6)
         self.native_status = QLabel()
         self.native_status.setWordWrap(True)
+        # Hide empty calibration status labels until populated
+        self.native_status.hide()
+        self.status.setVisible(bool(self.status.text()))
+        
         root.addWidget(self.native_status)
         root.addWidget(self.preset_combo)
         root.addWidget(action_grid((self.apply_preset_button, self.save_button, self.rename_button, self.delete_button)))
@@ -249,6 +256,9 @@ class CalibrationControls(QGroupBox):
     def retranslate(self):
         from core.utils.i18n import retranslate_bound_widgets
         retranslate_bound_widgets(self)
+        # Preserve escaped '&' in QGroupBox title across language switches
+        self.setTitle(tr('calibration_shared').replace('&', '&&'))
+        
         for spin in (self.x_spin, self.y_spin):
             spin.setSpecialValueText(tr('calibration_from_image'))
         self.preset_combo.setToolTip(tr('calibration_preset_hint'))
@@ -263,9 +273,15 @@ class CalibrationControls(QGroupBox):
             key = 'scale_preset_active' if self._scale.get('preset_name') else 'scale_manual_active'
             self.native_status.setText(trf(key, name=self._scale.get('preset_name', ''),
                 x=effective['um_per_px_x'], y=effective['um_per_px_y']))
+            # Reveal native_status when populated
+            self.native_status.setVisible(bool(self.native_status.text()))
+            
             return
         self.native_status.setText(trf('scale_native_present', x=native['um_per_px_x'], y=native['um_per_px_y'])
                                    if native['calibrated'] else tr('scale_native_missing'))
+        # Reveal native_status when populated
+        self.native_status.setVisible(bool(self.native_status.text()))
+        
 
     def _link_axes(self, linked):
         self.y_spin.setEnabled(not linked)
@@ -304,6 +320,9 @@ class CalibrationControls(QGroupBox):
         self._shown_axes = (self.x_spin.value(), self.y_spin.value())
         self.preset_combo.setCurrentIndex(max(0, self.preset_combo.findData(scale.get('preset_id'))))
         self.status.setText(f"X: {cal['um_per_px_x']:g} · Y: {cal['um_per_px_y']:g} µm/px" if cal['calibrated'] else tr('preset_requires_calibration'))
+        # Reveal status when populated
+        self.status.setVisible(bool(self.status.text()))
+        
 
     def updates_for(self, scale):
         axes = self.x_spin.value(), self.y_spin.value()

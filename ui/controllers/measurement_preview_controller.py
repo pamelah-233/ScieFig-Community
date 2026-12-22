@@ -85,6 +85,11 @@ class MeasurementPreviewController(QObject):
             self.schedule()
         return False
 
+    def shutdown(self):
+        self.window.removeEventFilter(self)
+        self._suspended = True
+        self._timer.stop()
+
     def _brightfield_refreshed(self, mode, has_overlay):
         if not has_overlay:
             self.schedule()

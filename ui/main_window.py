@@ -1,4 +1,5 @@
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 import sys
 
@@ -235,7 +236,7 @@ def _load_runtime_dependencies() -> None:
     global apply_ihc_export_item_metadata, ihc_export_item_for_scene_bounds
     global QPCR_LAYOUT_EXPORT_KEY, apply_qpcr_export_item_metadata, qpcr_export_item_for_scene_bounds, qpcr_plot_export_key
     global apply_wb_export_item_metadata, wb_export_item_for_scene_bounds
-    global DataInputPanel, MODULE_PLACEHOLDERS, localized_module_placeholder, BrightfieldWorkspace, FluorescenceWorkspace, IHCWorkspace, ImageBrowserWorkspace, QPCRLayoutWorkspace
+    global DataInputPanel, MODULE_PLACEHOLDERS, localized_module_placeholder, BrightfieldWorkspace, FluorescenceWorkspace, IHCWorkspace, ImageBrowserWorkspace, ResultWorkspace
     global PreviewCanvas, ComposerWorkspace, StyleLabWorkspace, WBCanvas, EditableMovableTextItem
     global BrightfieldTraditionalAnalysisController, journal_preset_names
 
@@ -277,7 +278,8 @@ def _load_runtime_dependencies() -> None:
     from ui.panels.ihc_workspace import IHCWorkspace
     from ui.panels.image_browser_workspace import ImageBrowserWorkspace
     from ui.panels.placeholder_panel import DataInputPanel, MODULE_PLACEHOLDERS, localized_module_placeholder
-    from ui.panels.qpcr_workspace import QPCRLayoutWorkspace
+    # Embedded single-result workflow
+    from ui.panels.result_workspace import ResultWorkspace
     from ui.panels.composer_workspace import ComposerWorkspace
     from ui.widgets.preview_canvas import PreviewCanvas
     from ui.widgets.style_lab_workspace import StyleLabWorkspace
@@ -358,6 +360,7 @@ class MainWindow(QMainWindow):
         self._brightfield_preview_debounce_pending = False
         self.chart_kind_controller = ChartKindController()
         self.chart_kind_controls = ChartKindControls()
+        # Shared result entry
         self.chart_kind_controls.kind_chosen.connect(self._on_chart_kind_chosen)
 
         self.setWindowTitle("ScieFig")
@@ -379,7 +382,6 @@ class MainWindow(QMainWindow):
         self._capture_clean_project_baseline()
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        self.layout_edit_controller.flush()
         self.composer_workspace.controller.flush_edits()
         if not self._confirm_destructive_action(tr("action_close_sciefig")):
             event.ignore()
@@ -390,6 +392,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "project_recovery"):
             self.project_recovery.note_session_ending()
         self._freshness_alive = False
+        self.measurement_preview.shutdown()
         self.analysis_feedback.timer.stop()
         self._analysis_job_service.shutdown()
         self._dispose_project_transient_caches(self.project)
@@ -521,11 +524,17 @@ class MainWindow(QMainWindow):
         self.composer_workspace = ComposerWorkspace()
         self.composer_canvas = self.composer_workspace.canvas
         self.composer_workspace.import_requested.connect(self.import_external_image_for_composer)
+        # Use the normal export dialog for the whole Composer document.
+        self.composer_workspace.export_all_requested.connect(self._export_all_composer_figures)
         self.composer_workspace.files_import_requested.connect(self.import_external_images_to_shelf)
         self.composer_workspace.canvas_files_import_requested.connect(
             lambda paths, position: self.import_external_images_to_shelf(paths, scene_pos=position)
         )
         self.composer_workspace.remove_asset_requested.connect(lambda _uid:self.remove_selected_composer_asset())
+        # Route a single selected placement to the isolated editor
+        from ui.controllers.result_editor import guarded,edit_panel
+        self.composer_workspace.source_edit_requested.connect(lambda uid:guarded(self,edit_panel,uid))
+        self.composer_workspace.refresh_asset_requested.connect(self.refresh_composer_source_asset)
         self.composer_workspace.focus_changed.connect(self._composer_focus_changed)
         def report_ihc_failure(title: str, context: str, exc: Exception) -> None:
             self._finish_analysis_attempt("ihc", failed=True)
@@ -630,6 +639,8 @@ class MainWindow(QMainWindow):
         self.data_panel.brightfield_he_fiber_foreground_combo.currentIndexChanged.connect(self._persist_brightfield_he_fiber_settings)
         self.data_panel.brightfield_he_fiber_method_combo.currentIndexChanged.connect(self._persist_brightfield_he_fiber_settings)
         self.data_panel.brightfield_he_fiber_cellpose_diameter_spin.valueChanged.connect(self._persist_brightfield_he_fiber_settings)
+        # Optional H&E void filter
+        self.data_panel.brightfield_he_filter.toggled.connect(self._persist_brightfield_he_fiber_settings)
         self.data_panel.brightfield_bright_round_cell_measure_button.clicked.connect(self.run_bright_round_cell_diameter)
         self.data_panel.brightfield_measure_type_combo.currentIndexChanged.connect(self.refresh_brightfield_measurement_type)
         self.data_panel.brightfield_ai_object_count_button.clicked.connect(self.run_brightfield_ai_object_count)
@@ -663,16 +674,11 @@ class MainWindow(QMainWindow):
         self.data_panel.qpcr_to_composer_button.clicked.connect(self.send_qpcr_plots_to_composer)
         self.data_panel.qpcr_preview_button.clicked.connect(self.show_qpcr_preview)
         self.data_panel.qpcr_layout_button.clicked.connect(self.show_qpcr_layout)
-        self.data_panel.qpcr_add_text_button.clicked.connect(self.add_qpcr_layout_text)
-        self.data_panel.qpcr_add_shape_button.clicked.connect(self.add_qpcr_layout_shape)
-        self.data_panel.qpcr_same_size_button.clicked.connect(lambda: self.qpcr_layout_canvas.make_selected_same_size())
-        self.data_panel.qpcr_align_row_button.clicked.connect(lambda: self.qpcr_layout_canvas.align_selected("row"))
-        self.data_panel.qpcr_align_column_button.clicked.connect(lambda: self.qpcr_layout_canvas.align_selected("column"))
-        self.data_panel.qpcr_distribute_h_button.clicked.connect(lambda: self.qpcr_layout_canvas.distribute_selected("horizontal"))
-        self.data_panel.qpcr_distribute_v_button.clicked.connect(lambda: self.qpcr_layout_canvas.distribute_selected("vertical"))
-        self.data_panel.qpcr_delete_selected_button.clicked.connect(lambda: self.qpcr_layout_canvas.delete_selected())
         self.data_panel.qpcr_step_changed.connect(self.set_qpcr_workflow_step)
         self.data_panel.journal_preset_changed.connect(self.set_active_module_journal_preset)
+        # Explicit precut import
+        from ui.controllers.result_editor import guarded,precut
+        self.data_panel.precut.clicked.connect(lambda:guarded(self,precut))
         self.data_panel.wb_import_strip_button.clicked.connect(self.import_active_module)
         self.data_panel.wb_strip_table.files_dropped.connect(self.import_wb_images)
         self.data_panel.wb_step_changed.connect(self.set_wb_workflow_step)
@@ -697,6 +703,7 @@ class MainWindow(QMainWindow):
         self.data_panel.wb_density_measure_button.clicked.connect(self.run_wb_densitometry)
         self.data_panel.wb_density_value_toggle.toggled.connect(self.refresh_wb_density_values)
         self.data_panel.wb_density_copy_button.clicked.connect(self.copy_wb_densitometry_table)
+        self.data_panel.wb_stats_target_combo.currentIndexChanged.connect(self._change_wb_statistics_target)
         self.data_panel.wb_stats_run_button.clicked.connect(self.run_wb_statistics)
         self.data_panel.wb_stats_add_to_layout_button.clicked.connect(self.add_wb_statistics_plot_to_layout)
         self.data_panel.wb_stats_apply_style_button.clicked.connect(self.apply_wb_stats_plot_style)
@@ -752,20 +759,8 @@ class MainWindow(QMainWindow):
         qpcr_preview_layout.setContentsMargins(0, 0, 0, 0)
         qpcr_preview_layout.setSpacing(0)
         qpcr_preview_layout.addWidget(self.preview_canvas, 1)
-        self.qpcr_layout_workspace = QPCRLayoutWorkspace()
-        self.qpcr_layout_canvas = self.qpcr_layout_workspace.canvas
-        self.qpcr_layout_canvas.scene.selectionChanged.connect(self._sync_chart_kind_controls)
-        self.qpcr_layout_workspace.preview_requested.connect(self.show_qpcr_preview)
-        self.qpcr_layout_workspace.add_text_requested.connect(self.add_qpcr_layout_text)
-        self.qpcr_layout_workspace.add_shape_requested.connect(self.add_qpcr_layout_shape)
-        self.qpcr_layout_workspace.same_size_requested.connect(self.qpcr_layout_canvas.make_selected_same_size)
-        self.qpcr_layout_workspace.align_row_requested.connect(lambda: self.qpcr_layout_canvas.align_selected("row"))
-        self.qpcr_layout_workspace.align_column_requested.connect(lambda: self.qpcr_layout_canvas.align_selected("column"))
-        self.qpcr_layout_workspace.distribute_h_requested.connect(lambda: self.qpcr_layout_canvas.distribute_selected("horizontal"))
-        self.qpcr_layout_workspace.distribute_v_requested.connect(lambda: self.qpcr_layout_canvas.distribute_selected("vertical"))
-        self.qpcr_layout_workspace.delete_requested.connect(self.qpcr_layout_canvas.delete_selected)
-        self.qpcr_layout_workspace.to_composer_requested.connect(self.send_qpcr_plots_to_composer)
-        self.data_panel.set_qpcr_layout_tools_panel(self.qpcr_layout_workspace.take_tools_panel())
+        # One shared workbench for module results
+        self.results = ResultWorkspace(self)
         self.qpcr_workflow_panel = self._build_qpcr_workflow_panel()
         from ui.panels.cck8_workspace import CCK8Workspace
         from ui.widgets.measurement_task_selector import MeasurementTaskSelector
@@ -780,7 +775,6 @@ class MainWindow(QMainWindow):
                          lambda font: self.apply_wb_selected_text_style({"font_family": font.family()}))
         CanvasFontAction(self.data_panel.wb_stats_font_combo.currentFontChanged, self.wb_canvas,
                          lambda _font: self.preview_wb_stats_plot_style_live())
-        self.wb_canvas.scene.selectionChanged.connect(self._sync_chart_kind_controls)
         self.wb_canvas.files_dropped.connect(self.handle_external_files_dropped)
         self.wb_canvas.roi_selected.connect(self.set_wb_roi_from_canvas)
         self.wb_canvas.lane_anchor_selected.connect(self.set_wb_lane_anchor_from_canvas)
@@ -803,7 +797,6 @@ class MainWindow(QMainWindow):
         self.wb_canvas.sync_lines_requested.connect(self.sync_wb_selected_line_level)
         self.wb_canvas.recenter_labels_requested.connect(self.recenter_wb_group_labels)
         self.wb_canvas.scene.selectionChanged.connect(self.sync_wb_text_toolbar_from_selection)
-        self.wb_canvas_toolbar_panel = self.wb_canvas.take_toolbar_widget()
         self.composer_canvas.preflight_requested.connect(self.preflight_composer_export)
         self.composer_canvas.export_requested.connect(self.export_active_figure)
         self.composer_canvas.scene.selectionChanged.connect(self._sync_chart_kind_controls)
@@ -812,8 +805,6 @@ class MainWindow(QMainWindow):
         self.fluoro_workspace = FluorescenceWorkspace()
         self.fluoro_workspace.set_analysis_runner(self._start_fluorescence_analysis)
         self.fluoro_workspace.files_dropped.connect(self.import_fluorescence_images)
-        self.fluoro_workspace.canvas.scene.selectionChanged.connect(self._sync_chart_kind_controls)
-        self.fluoro_workspace.context_stack.currentChanged.connect(lambda _index: self._sync_chart_kind_controls())
         self.fluoro_workspace.import_button.clicked.connect(self.import_active_module)
         self.fluoro_workspace.remove_button.clicked.connect(self.remove_selected_fluorescence_image)
         self.fluoro_workspace.merge_selected_requested.connect(self.merge_selected_fluorescence_images)
@@ -821,7 +812,8 @@ class MainWindow(QMainWindow):
         self.fluoro_workspace.force_split_rgb_requested.connect(self.toggle_active_fluorescence_rgb_split)
         self.fluoro_workspace.export_requested.connect(self.export_active_figure)
         self.fluoro_workspace.export_overlay_requested.connect(self.export_fluorescence_overlay_image)
-        self.fluoro_workspace.layout_to_composer_requested.connect(self.send_fluorescence_layout_to_composer)
+        # Fluorescence step navigation
+        self.fluoro_workspace.result_step.connect(self._fluoro_result_step)
         self.ihc_workspace = IHCWorkspace(self.data_panel.take_ihc_context_panel())
         from ui.controllers.scratch_assay_controller import ScratchAssayController
         self.scratch_assay = ScratchAssayController(self)
@@ -830,9 +822,6 @@ class MainWindow(QMainWindow):
         self.ihc_workspace.remove_requested.connect(self.remove_selected_ihc_image)
         self.ihc_workspace.canvas.roi_selected.connect(self.set_ihc_roi_from_canvas)
         self.ihc_workspace.point_selected.connect(self.apply_ihc_example_click)
-        self.ihc_workspace.layout_requested.connect(self.show_ihc_layout)
-        self.ihc_workspace.layout_to_composer_requested.connect(self.send_ihc_layout_to_composer)
-        self.ihc_workspace.layout_canvas.scene.selectionChanged.connect(self._sync_chart_kind_controls)
         self.brightfield_workspace = BrightfieldWorkspace(self.data_panel.take_brightfield_context_panel())
         self.data_panel.brightfield_segment_group.layout().insertWidget(0, self.brightfield_workspace.white_balance.widget)
         self.data_panel.ihc_import_group.layout().insertWidget(0, self.ihc_workspace.white_balance.widget)
@@ -846,9 +835,6 @@ class MainWindow(QMainWindow):
         self.brightfield_workspace.canvas.roi_selected.connect(self.set_brightfield_roi_from_canvas)
         self.brightfield_workspace.canvas.line_selected.connect(self.set_brightfield_measurement_scale_line)
         self.brightfield_workspace.canvas.line_dragged.connect(self.preview_brightfield_measurement_scale_line)
-        self.brightfield_workspace.layout_requested.connect(self.show_brightfield_layout)
-        self.brightfield_workspace.layout_to_composer_requested.connect(self.send_brightfield_layout_to_composer)
-        self.brightfield_workspace.layout_canvas.scene.selectionChanged.connect(self._sync_chart_kind_controls)
         self.brightfield_workspace.export_overlay_requested.connect(self.export_brightfield_overlay_image)
         self.image_browser_workspace = ImageBrowserWorkspace(self)
         self.image_browser_workspace.hide()
@@ -881,7 +867,9 @@ class MainWindow(QMainWindow):
 
         self.canvas_stack = CurrentPageStackedWidget()
         self.canvas_stack.addWidget(self.qpcr_preview_workspace)
-        self.canvas_stack.addWidget(self.qpcr_layout_workspace)
+        # Native module step, not a secondary dialog
+        self.canvas_stack.addWidget(self.results)
+        self.canvas_stack.currentChanged.connect(self._result_page_changed)
         self.canvas_stack.addWidget(self.cck8_workspace)
         self.canvas_stack.addWidget(self.wb_workspace)
         self.canvas_stack.addWidget(self.composer_workspace)
@@ -890,8 +878,6 @@ class MainWindow(QMainWindow):
         self.canvas_stack.addWidget(self.brightfield_workspace)
         self.canvas_stack.addWidget(self.image_browser_workspace.canvas)
         self.stylelab_workspace = StyleLabWorkspace(render_initial_preview=False)
-        from ui.controllers.layout_edit_controller import LayoutEditController
-        self.layout_edit_controller=LayoutEditController(self)
         self.stylelab_workspace.runtime_saved_preset_activated.connect(self.apply_style_lab_runtime_saved_preset)
         self.canvas_stack.addWidget(self.stylelab_workspace)
         center_layout.addWidget(self.canvas_stack, 1)
@@ -934,12 +920,6 @@ class MainWindow(QMainWindow):
         step_group.layout().addWidget(self.data_panel.wb_step_hint)
         content_layout.addWidget(step_group, 0)
 
-        canvas_tools_group = self._right_workbench_group("canvas_tools")
-        canvas_tools_group.layout().addWidget(self.wb_canvas_toolbar_panel)
-        canvas_tools_group.layout().addWidget(self.data_panel.wb_reset_button)
-        self.wb_canvas_tools_group = canvas_tools_group
-        content_layout.addWidget(canvas_tools_group, 0)
-
         staging_group = self._right_workbench_group("strip_staging")
         self.data_panel.wb_strip_label.setVisible(False)
         staging_group.layout().addWidget(self.data_panel.wb_staging_panel)
@@ -974,13 +954,6 @@ class MainWindow(QMainWindow):
         step_group = self._right_workbench_group("workflow_steps")
         step_group.layout().addWidget(self.data_panel.qpcr_step_nav)
         content_layout.addWidget(step_group, 0)
-
-        canvas_tools_group = self._right_workbench_group("canvas_tools")
-        if self.data_panel.qpcr_layout_tools_panel is not None:
-            canvas_tools_group.layout().addWidget(self.data_panel.qpcr_layout_tools_panel)
-        self.qpcr_canvas_tools_group = canvas_tools_group
-        canvas_tools_group.setVisible(False)
-        content_layout.addWidget(canvas_tools_group, 0)
 
         workflow_group = self._right_workbench_group("workflow")
         workflow_group.layout().addWidget(self.data_panel.qpcr_context_panel, 1)
@@ -1059,12 +1032,13 @@ class MainWindow(QMainWindow):
             QShortcut(QKeySequence.StandardKey.Redo,self,activated=lambda:self._undo_active_editor(True))]
 
     def _undo_active_editor(self,redo=False):
+        # Result-local shortcuts
+        if self.results.active():
+            if self.results.editor:self.results.editor.travel(redo)
+            return
         if self.workflow_ui.scales.positions.undo(redo):
             return
-        if self._source_layout_context(self.active_module) is not None:
-            self._sync_shared_layout_editor()
-            (self.layout_edit_controller.redo if redo else self.layout_edit_controller.undo)()
-        elif self.active_module=='wb':
+        if self.active_module=='wb':
             (self.redo_wb if redo else self.undo_wb)()
         elif self.active_module == 'fluoro':
             self.fluoro_workspace.undo_roi_clear(redo=redo)
@@ -1395,6 +1369,8 @@ class MainWindow(QMainWindow):
             data.brightfield_small_region_filter_combo,
             data.brightfield_he_fiber_method_combo, data.brightfield_he_fiber_foreground_combo,
             data.brightfield_he_fiber_cellpose_diameter_spin,
+            # Optional H&E void filter
+            data.brightfield_he_filter,
             data.brightfield_he_fiber_splitting_slider, data.brightfield_measure_type_combo,
             data.brightfield_bright_round_cell_threshold_spin, data.brightfield_bright_round_cell_elongated_contrast_threshold_spin,
             data.brightfield_bright_round_cell_min_brightness_spin, data.brightfield_bright_round_cell_min_circularity_spin,
@@ -1904,9 +1880,6 @@ class MainWindow(QMainWindow):
                 self.ihc_workspace.canvas.fit_to_canvas()
         elif self.active_module == "viewer":
             self.image_browser_workspace.canvas.schedule_fit_after_layout()
-        elif self.active_module == "qpcr" and self.canvas_stack.currentWidget() is self.qpcr_layout_workspace:
-            if self.qpcr_layout_canvas._fit_mode:
-                self.qpcr_layout_canvas.fit_to_canvas()
         else:
             self.preview_canvas.schedule_fit_after_layout()
 
@@ -1920,12 +1893,15 @@ class MainWindow(QMainWindow):
         status_uses_default_copy = self.status_label.text() == previous_default_status
         set_language(language)
         self._retranslate_menu()
+        if getattr(self, "project_welcome_dialog", None) is not None:
+            self.project_welcome_dialog.retranslate_update()
         retranslate_bound_widgets(self)
         self.data_panel.retranslate()
         self._refresh_result_freshness_status()
         self.module_selector.retranslate()
         self.wb_canvas.retranslate()
-        self.qpcr_layout_workspace.retranslate()
+        # Rebuild labels without dropping saved edits
+        if self.results.active():self.results.enter(self.results.panel)
         self.table_task.setItemText(self.table_task.findData("cck8"), tr("cck8_task"))
         self.cck8_workspace.retranslate()
         self.composer_workspace.retranslate()
@@ -1936,9 +1912,6 @@ class MainWindow(QMainWindow):
         for controller in self.nuclei_controllers.values():
             controller.retranslate()
         self.central_nuclei_controller.retranslate()
-        if hasattr(self,'layout_edit_controller'):
-            self.layout_edit_controller.controls.retranslate()
-            if self.layout_edit_controller.tools.bar is not None:self.layout_edit_controller.tools.bar.retranslate()
         for controller in self.myotube_controllers.values():
             controller.retranslate()
         if hasattr(self,'measurement_tasks'):
@@ -1966,6 +1939,14 @@ class MainWindow(QMainWindow):
             else:
                 status_text = localized_module_placeholder(self.active_module)["status"]
             self.status_label.setText(status_text)
+        # Refresh detached workflow controls before deriving tooltips.
+        if hasattr(self,'workflow_ui'):
+            for footer in self.workflow_ui.footers.values():
+                footer.retranslate()
+                for btn in (footer.previous,footer.following):
+                    btn.setToolTip(btn.text())
+            for panel in self.workflow_ui.panels.values():
+                retranslate_bound_widgets(panel)
         self._apply_button_readability_policy()
         self._set_language_button_state(language)
         if self.active_module == "ihc":
@@ -2014,35 +1995,13 @@ class MainWindow(QMainWindow):
                 ("v9_save_draft", None),
             ],
         }.get(module_id, [("v9_fit", fit)])
-        if self._source_layout_context(module_id) is not None:
-            tools.append(('layout_annotation_tools',self.show_shared_layout_editor))
         return tools
 
-    def _source_layout_context(self,module_id):
-        if module_id=='qpcr' and self.canvas_stack.currentWidget() is self.qpcr_layout_workspace:
-            return module_id,self._active_qpcr_panel(),self.qpcr_layout_canvas,None
-        if module_id=='wb' and self.wb_canvas.panel is not None and self.wb_canvas.panel.data.get('wb_layout',{}).get('enabled') and self.wb_canvas.view.mode=='move':
-            return module_id,self.wb_canvas.panel,self.wb_canvas,None
-        if module_id=='fluoro' and self.fluoro_workspace.canvas.current_step==4 and self.fluoro_workspace.canvas.panel is not None and self.fluoro_workspace.canvas.panel.active_image() is not None:
-            return module_id,self._active_fluoro_panel(),self.fluoro_workspace.canvas,self.fluoro_workspace
-        if module_id=='ihc' and self.ihc_workspace.current_step==3 and self.ihc_workspace.layout_canvas.canvas_spec is not None:
-            return module_id,self._active_ihc_panel(),self.ihc_workspace.layout_canvas,self.ihc_workspace
-        if module_id=='brightfield' and self.brightfield_workspace.current_step==4 and self.brightfield_workspace.layout_canvas.canvas_spec is not None:
-            return module_id,self._active_brightfield_panel(),self.brightfield_workspace.layout_canvas,self.brightfield_workspace
-        return None
-
-    def _sync_shared_layout_editor(self):
+    # Coordinate shortcuts without a second drawing controller.
+    def _sync_editor_shortcuts(self):
         self._update_composer_summary()
         for shortcut in getattr(self,'_edit_shortcuts',[]):
             shortcut.setEnabled(self.active_module!='composer')
-        if not hasattr(self,'layout_edit_controller'):return
-        context=self._source_layout_context(self.active_module)
-        if context is None:self.layout_edit_controller.set_target()
-        else:self.layout_edit_controller.set_target(*context)
-        state=(self.active_module,bool(context))
-        if hasattr(self,'v9_shell') and state!=getattr(self,'_layout_tools_state',None):
-            self._layout_tools_state=state
-            self.v9_shell.set_stage_tools(self._v9_stage_tools_for_module(self.active_module))
 
     def _update_composer_summary(self):
         if self.active_module!='composer' or self.composer_canvas.project is None:return
@@ -2051,10 +2010,6 @@ class MainWindow(QMainWindow):
         pages=len(self.project.composer_figures)
         self.status_label.setText(f'排版：{count} 个图像对象 | {pages} 页' if get_language()=='zh' else f'Composer: {count} panels | {pages} pages')
         self.status_label.setToolTip(self.composer_workspace.interaction_hint())
-
-    def show_shared_layout_editor(self):
-        self._sync_shared_layout_editor()
-        self.layout_edit_controller.show()
 
     def _expand_right_workflow_widget(self, widget: QWidget) -> None:
         widget.setMinimumHeight(0)
@@ -2074,32 +2029,6 @@ class MainWindow(QMainWindow):
             return
         button.setEnabled(True)
         button.setToolTip(tr('export') if sys.platform in {'darwin', 'win32'} else '')
-
-    def _chart_kind_layout_context(self) -> dict[str, Any] | None:
-        """Return the one selected chart target for the contextual selector."""
-        module = str(self.active_module or "")
-        panel = None
-        canvas = None
-        if module == "qpcr" and self.canvas_stack.currentWidget() is self.qpcr_layout_workspace:
-            panel, canvas = self._active_qpcr_panel(), self.qpcr_layout_canvas
-        elif module == "wb":
-            panel, canvas = self._active_wb_panel(), self.wb_canvas
-        elif module == "fluoro" and self.fluoro_workspace.canvas.current_step == 4:
-            panel, canvas = self._active_fluoro_panel(), self.fluoro_workspace.canvas
-        elif module == "ihc" and self.ihc_workspace.current_step == 3:
-            panel, canvas = self._active_ihc_panel(), self.ihc_workspace.layout_canvas
-        elif module == "brightfield" and self.brightfield_workspace.current_step == 4:
-            panel, canvas = self._active_brightfield_panel(), self.brightfield_workspace.layout_canvas
-        if panel is None or canvas is None:
-            return None
-        items = selected_layout_items(canvas)
-        refs = unique_layout_object_refs(items)
-        if len(refs) != 1:
-            return None
-        selection = self.chart_kind_controller.inspect_layout(panel, refs[0])
-        if not selection.visible:
-            return None
-        return {"context": "layout", "panel": panel, "canvas": canvas, "items": items, "selection": selection}
 
     def _chart_kind_composer_context(self) -> dict[str, Any] | None:
         if self.active_module != "composer":
@@ -2133,10 +2062,10 @@ class MainWindow(QMainWindow):
         return {"context": "composer", "panel": panel, "ref": ref, "item": selected[0], "selection": selection}
 
     def _chart_kind_context(self) -> dict[str, Any] | None:
-        return self._chart_kind_composer_context() or self._chart_kind_layout_context()
+        return self._chart_kind_composer_context()
 
     def _sync_chart_kind_controls(self) -> None:
-        self._sync_shared_layout_editor()
+        self._sync_editor_shortcuts()
         if not hasattr(self, "chart_kind_controls"):
             return
         context = self._chart_kind_context()
@@ -2144,6 +2073,7 @@ class MainWindow(QMainWindow):
             self.chart_kind_controls.hide()
             return
         selection = context["selection"]
+        # Source layouts only
         if not selection.enabled:
             self.chart_kind_controls.show_disabled(selection.reason or "chart_kind_reason_requires_source")
             return
@@ -2159,55 +2089,6 @@ class MainWindow(QMainWindow):
         self.fluoro_workspace.set_step(step_index)
         self._sync_chart_kind_controls()
 
-    def _restore_chart_kind_selection(self, context: dict[str, Any], object_ref: Any) -> None:
-        canvas = context["canvas"]
-        target = str(getattr(object_ref, "object_id", None) or object_ref or "")
-        selected = None
-        if context["context"] == "layout":
-            if canvas is self.qpcr_layout_canvas:
-                uid = target.rsplit(":", 1)[-1]
-                selected = next(
-                    (item for item in canvas.scene.items() if item.data(0) == "qpcr_layout_plot" and str(item.data(1) or "") == uid),
-                    None,
-                )
-            elif canvas is self.wb_canvas:
-                selected = next((item for item in canvas.scene.items() if item.data(0) == "wb_stats_plot"), None)
-            elif canvas is self.fluoro_workspace.canvas:
-                uid = target.rsplit(":", 1)[-1]
-                selected = next(
-                    (
-                        item
-                        for item in canvas.scene.items()
-                        if str(item.data(0) or "") == "fluoro_stats_plot" and str(item.data(1) or "") == uid
-                    ),
-                    None,
-                )
-            else:
-                selected = next(
-                    (
-                        item
-                        for item in canvas.scene.items()
-                        if str(getattr(getattr(item, "layout_object", None), "object_id", "")) == target
-                    ),
-                    None,
-                )
-        if selected is not None:
-            selected.setSelected(True)
-
-    def _rerender_chart_kind_layout(self, context: dict[str, Any], object_ref: Any) -> None:
-        canvas = context["canvas"]
-        if canvas is self.qpcr_layout_canvas:
-            canvas.refresh()
-        elif canvas is self.wb_canvas:
-            canvas.render()
-        elif canvas is self.fluoro_workspace.canvas:
-            canvas.refresh()
-        elif canvas is self.ihc_workspace.layout_canvas:
-            self.ihc_workspace._refresh_layout_after_scale_bar_change()
-        elif canvas is self.brightfield_workspace.layout_canvas:
-            self.brightfield_workspace._refresh_layout_after_scale_bar_change()
-        self._restore_chart_kind_selection(context, object_ref)
-
     def _on_chart_kind_chosen(self, kind: str) -> None:
         context = self._chart_kind_context()
         if context is None:
@@ -2219,10 +2100,6 @@ class MainWindow(QMainWindow):
                 self.composer_canvas.render(preserve_selection=True)
                 self._sync_chart_kind_controls()
             return
-        if self.chart_kind_controller.apply_layout_kind(selection.panel, selection.object_ref, kind):
-            self._rerender_chart_kind_layout(context, selection.object_ref)
-            self._sync_chart_kind_controls()
-
     def _configure_v9_shell_for_module(self, module_id: str) -> None:
         if not hasattr(self, "v9_shell"):
             return
@@ -2290,7 +2167,6 @@ class MainWindow(QMainWindow):
             self.workflow_ui.sync()
 
     def set_module(self, module_id: str) -> None:
-        if hasattr(self,'layout_edit_controller'):self.layout_edit_controller.flush()
         if self.active_module=='composer' and module_id!='composer':
             self.composer_workspace.controller.flush_edits()
             if self.composer_workspace._focus_mode:self.composer_workspace.toggle_focus()
@@ -2391,7 +2267,7 @@ class MainWindow(QMainWindow):
                 self.data_panel.populate_ihc_stats_results(panel.analysis["ihc_statistics"])
                 self._refresh_ihc_stats_chart(panel.analysis["ihc_statistics"])
             measurement = self._active_ihc_measurement(panel)
-            if step_index == 3 and (measurement is not None or panel.active_image() is not None):
+            if step_index == 3:
                 self.show_ihc_layout()
             elif panel.active_image() is not None:
                 self._refresh_ihc_preview(panel)
@@ -2415,7 +2291,7 @@ class MainWindow(QMainWindow):
             self.brightfield_workspace.set_step(step_index)
             self._restore_brightfield_statistics_view(panel)
             measurement = self._active_brightfield_measurement(panel)
-            if step_index == 4 and (measurement is not None or panel.active_image() is not None):
+            if step_index == 4:
                 self.show_brightfield_layout()
             elif panel.active_image() is not None:
                 self.refresh_brightfield_measurement_type()
@@ -2579,17 +2455,32 @@ class MainWindow(QMainWindow):
         panel = self._active_wb_panel()
         if int(panel.data.get("wb_active_step", WB_STEP_IMPORT)) != int(step_index):
             panel.data["wb_active_step"] = int(step_index)
+        # Density overlays belong to the measurement step, including early result-page transitions.
+        if step_index != WB_STEP_DENSITY:
+            self.wb_canvas.set_density_overlay(None)
+
+        # Use the native WB model for rendering, never expose the old layout scene.
+        if step_index == WB_STEP_LAYOUT:
+            if not panel.data.get('wb_layout',{}).get('bands') and self._wb_band_sources_for_ui(panel):
+                self.apply_wb_nature_layout(preview=True)
+            if panel.data.get('wb_statistics',{}).get('plot_data'):
+                panel.data.setdefault('wb_layout',{}).setdefault('stats_plot',{})['enabled']=True
+            self.results.enter(panel)
+            return
+        returning_from_result = self.results.active()
+        if returning_from_result:
+            self.canvas_stack.setCurrentWidget(self.wb_workspace)
+            if step_index == WB_STEP_LABELS:
+                self._refresh_wb_ui(panel,render=False)
         if step_index != WB_STEP_IMPORT or panel.data.get("image_data"):
             panel.data["wb_crop_preview"] = step_index >= WB_STEP_LABELS
         self._pending_lane_edge_x = None
         if step_index == WB_STEP_LABELS and panel.data.get("image_data"):
             panel.data.setdefault("annotations", {})["lane_labels"] = self.data_panel.wb_lane_labels_for_count()
         if step_index == WB_STEP_DENSITY:
-            self._sync_wb_labels_for_density(panel)
+            self._sync_wb_labels_for_density(panel, preserve_layout=returning_from_result)
         self.wb_canvas.set_mode(mode_by_step.get(step_index, "move"))
         self.wb_canvas.set_panel(panel)
-        if hasattr(self, "wb_canvas_tools_group"):
-            self.wb_canvas_tools_group.setVisible(step_index == WB_STEP_LAYOUT)
         if hasattr(self, "wb_staging_group"):
             self.wb_staging_group.setVisible(step_index in {WB_STEP_IMPORT, WB_STEP_CROP, WB_STEP_LABELS, WB_STEP_DENSITY})
         self.status_label.setText(self.data_panel.wb_step_hint.text())
@@ -2597,14 +2488,12 @@ class MainWindow(QMainWindow):
             self._populate_wb_density_controls(panel)
             self.refresh_wb_density_values()
         elif step_index == WB_STEP_STATS:
-            self.data_panel.populate_wb_stats_controls(list(panel.data.get("densitometry_runs", [])) or ([panel.data["densitometry"]] if panel.data.get("densitometry") else []))
+            self.data_panel.populate_wb_stats_controls(list(panel.data.get("densitometry_runs", [])) or ([panel.data["densitometry"]] if panel.data.get("densitometry") else []), panel.data.get("wb_statistics_target") or (panel.data.get("wb_statistics") or {}).get("target_strip_label"))
             result = panel.data.get("wb_statistics", {})
             self.data_panel.populate_wb_stats_results(result)
             self._refresh_wb_stats_chart(result)
         elif step_index == WB_STEP_EXPORT:
             self.data_panel.populate_wb_export_items(panel.data)
-        else:
-            self.wb_canvas.set_density_overlay(None)
         self._sync_chart_kind_controls()
 
     def set_qpcr_workflow_step(self, step_index: int) -> None:
@@ -2617,8 +2506,6 @@ class MainWindow(QMainWindow):
         self.data_panel.setVisible(False)
         self.qpcr_workflow_panel.setVisible(True)
         self.data_panel.set_qpcr_layout_mode(False)
-        if hasattr(self, "qpcr_canvas_tools_group"):
-            self.qpcr_canvas_tools_group.setVisible(False)
         if hasattr(self, "qpcr_workflow_group"):
             self.qpcr_workflow_group.setVisible(True)
         self.canvas_stack.setCurrentWidget(self.qpcr_preview_workspace)
@@ -2780,7 +2667,7 @@ class MainWindow(QMainWindow):
             if configured is not None and 0 <= int(configured) < len(strips):
                 loading_combo.setCurrentIndex(loading_combo.findData(str(strips[int(configured)]["strip_id"])))
 
-    def _sync_wb_labels_for_density(self, panel: WesternBlotPanel) -> None:
+    def _sync_wb_labels_for_density(self, panel: WesternBlotPanel, *, preserve_layout=False) -> None:
         entered_lane_labels = self.data_panel.wb_lane_labels()
         existing_lane_labels = list(panel.data.get("annotations", {}).get("lane_labels", []))
         if entered_lane_labels:
@@ -2811,6 +2698,9 @@ class MainWindow(QMainWindow):
                 strips[strip_index]["protein_name"] = protein
         if strips:
             panel.data["band_strips"] = strips
+        # A return to measurement must not overwrite publication labels.
+        if preserve_layout:
+            return
         layout = dict(panel.data.get("wb_layout", {}))
         layout["enabled"] = bool(layout.get("enabled", False))
         layout["lane_labels"] = lane_labels
@@ -2846,6 +2736,8 @@ class MainWindow(QMainWindow):
         return max(0, min(int(panel.data.get("selected_strip_index", len(strips) - 1)), len(strips) - 1))
 
     def import_active_module(self) -> None:
+        # Translate native dialog filters, keep extensions intact.
+        from ui.labels import label as L
         try:
             if self.active_module in {"fluoro", "ihc", "brightfield"} and self._analysis_job_service.is_busy(
                 f"import:{self.active_module}"
@@ -2856,7 +2748,7 @@ class MainWindow(QMainWindow):
                     self,
                     tr("import_wb_images_title"),
                     recent_directory(),
-                    image_filter("Western Blot images", WB_IMAGE_SUFFIXES),
+                    image_filter(L("WB 图像","Western Blot images"), WB_IMAGE_SUFFIXES),
                 )
                 if paths:
                     remember_file_directory(paths[0])
@@ -2867,7 +2759,7 @@ class MainWindow(QMainWindow):
                     self,
                     tr("import_fluorescence_images_title"),
                     recent_directory(),
-                    image_filter("Fluorescence images", FLUORESCENCE_IMAGE_SUFFIXES),
+                    image_filter(L("荧光图像","Fluorescence images"), FLUORESCENCE_IMAGE_SUFFIXES),
                 )
                 if paths:
                     remember_file_directory(paths[0])
@@ -2878,7 +2770,7 @@ class MainWindow(QMainWindow):
                     self,
                     tr("import_ihc_images_title"),
                     recent_directory(),
-                    image_filter("Histology / IHC images", IHC_IMAGE_SUFFIXES),
+                    image_filter(L("组织学与免疫组化图像","Histology / IHC images"), IHC_IMAGE_SUFFIXES),
                 )
                 if paths:
                     remember_file_directory(paths[0])
@@ -2889,7 +2781,7 @@ class MainWindow(QMainWindow):
                     self,
                     tr("import_brightfield_images_title"),
                     recent_directory(),
-                    image_filter("Brightfield images", BRIGHTFIELD_IMAGE_SUFFIXES),
+                    image_filter(L("明场图像","Brightfield images"), BRIGHTFIELD_IMAGE_SUFFIXES),
                 )
                 if paths:
                     remember_file_directory(paths[0])
@@ -2905,13 +2797,13 @@ class MainWindow(QMainWindow):
                 self,
                 tr("import_qpcr_data_title"),
                 recent_directory(),
-                "qPCR data (*.csv *.tsv *.txt *.xlsx *.xlsm *.xls)",
+                tr('qpcr_input_filter'),
             )
             if not path:
                 return
             remember_file_directory(path)
             panel = self._active_qpcr_panel()
-            options = panel.load_qpcr_file(path, instrument=self.data_panel.instrument_combo.currentText())
+            options = panel.load_qpcr_file(path, instrument=self.data_panel.instrument_combo.currentData())
             self.project.append_audit("import_qpcr_panel", Path(path).name)
             self.data_panel.qpcr_group_table.setRowCount(0)
             self.set_qpcr_workflow_step(0)
@@ -2922,10 +2814,27 @@ class MainWindow(QMainWindow):
             )
         except Exception as exc:
             log_path = log_exception("qPCR import failed", exc)
+            # Translate actionable parser errors while preserving original logs.
+            from ui.labels import label as L
+            detail=str(exc)
+            if detail.startswith('No per-well Ct/Cq/Cp results'):
+                detail=L('未找到逐孔 Ct、Cq 或 Cp 数据。请导入包含样本名、靶标名和每孔读数的结果表。',
+                         'No per-well Ct, Cq or Cp values found. Import a results table with sample names, targets and per-well values.')
+            elif detail.startswith('Multiple qPCR results'):
+                detail=L('检测到多个结果表。请一次只导入一块板的结果。','Multiple result tables found. Import one plate at a time.')
+            elif detail.startswith('Multiple Ct/Cq/Cp columns'):
+                detail=L('有多列 Ct、Cq 或 Cp。请只保留需要分析的一列。','Keep only the Ct, Cq or Cp column to analyze.')
+            elif detail.startswith('Missing required qPCR columns:'):
+                detail=L('缺少必要的列：','Missing required columns: ')+detail.split(':',1)[1].strip()
+            elif detail.startswith('A qPCR column header appears'):
+                detail=L('表头有重复列名，请检查后重新导入。','Duplicate column names. Check the header and import again.')
+            elif detail.startswith('Invalid Ct/Cq/Cp value in results row '):
+                row=detail.rstrip('.').rsplit(' ',1)[-1]
+                detail=L(f'第 {row} 行的 Ct、Cq 或 Cp 数值无效。',detail)
             QMessageBox.critical(
                 self,
                 tr("qpcr_import_failed_title"),
-                trf("error_with_traceback", error=exc, path=log_path),
+                trf("error_with_traceback", error=detail, path=log_path),
             )
 
     def handle_external_files_dropped(self, paths: list[str]) -> None:
@@ -4085,11 +3994,11 @@ class MainWindow(QMainWindow):
         self.data_panel.set_ihc_step(normalized, emit_signal=False)
         self.ihc_workspace.set_step(normalized)
         measurement = self._active_ihc_measurement(panel)
-        if normalized == 3:
-            if measurement is not None or panel.active_image() is not None:
-                self.show_ihc_layout()
-                return
-            self.ihc_workspace.show_preview()
+        # Keep analysis previews separate from the result workspace.
+        if normalized==3:
+            self.show_ihc_layout()
+            return
+        if self.results.active():self.canvas_stack.setCurrentWidget(self.ihc_workspace)
         self.ihc_workspace.show_preview()
         roi_selection_enabled = normalized == 1 and self.data_panel.ihc_roi_draw_button.isChecked() and not self._ihc_active_example_mode
         self.ihc_workspace.set_roi_selection_enabled(roi_selection_enabled)
@@ -4895,9 +4804,9 @@ class MainWindow(QMainWindow):
     def _clear_brightfield_statistics_view(self, source: str) -> None:
         self.data_panel.brightfield_stats_result_table.setRowCount(0)
         self.data_panel.brightfield_stats_summary_label.setText(
-            "H&E Fiber Area statistics | No statistics yet."
-            if source == "ai_object_count"
-            else "Traditional Brightfield statistics | No statistics yet."
+            # Use the selected analysis name in both languages.
+            tr('he_fiber_statistics_label' if source=='ai_object_count' else 'traditional_brightfield_statistics_label')
+            + ' · ' + tr('no_statistics_yet')
         )
         self._refresh_brightfield_stats_chart({})
 
@@ -5042,6 +4951,8 @@ class MainWindow(QMainWindow):
         chart_kind: str | None = None,
     ):
         style = resolve_statistics_plot_style(str(panel.style.get("preset", "Nature")))
+        # Preserve brightfield result style
+        style.update(self._result_visual(panel,'brightfield_layout'))
         chart_mode = str(payload.get("chart_mode", "summary"))
         if chart_mode in {"frequency_bar", "frequency_line"}:
             unit = str(payload.get("unit", "px^2") or "px^2")
@@ -5111,11 +5022,11 @@ class MainWindow(QMainWindow):
         self.data_panel.set_brightfield_step(normalized, emit_signal=False)
         self.brightfield_workspace.set_step(normalized)
         measurement = self._active_brightfield_measurement(panel)
-        if normalized == 4:
-            if measurement is not None or panel.active_image() is not None:
-                self.show_brightfield_layout()
-                return
-            self.brightfield_workspace.show_preview()
+        # Keep analysis previews separate from the result workspace.
+        if normalized==4:
+            self.show_brightfield_layout()
+            return
+        if self.results.active():self.canvas_stack.setCurrentWidget(self.brightfield_workspace)
         self.brightfield_workspace.show_preview()
         roi_selection_enabled = normalized == 2 and self.data_panel.brightfield_roi_draw_button.isChecked()
         self.brightfield_workspace.set_roi_selection_enabled(roi_selection_enabled)
@@ -5335,128 +5246,22 @@ class MainWindow(QMainWindow):
                 trf("error_with_traceback", error=exc, path=log_path),
             )
 
-    def send_fluorescence_layout_to_composer(self) -> None:
-        source_panel = self._active_fluoro_panel()
-        self.fluoro_workspace.persist_layout_edits_from_scene()
-        if self.fluoro_workspace.canvas.current_step != 4:
-            self.fluoro_workspace.canvas.set_step(4)
-        asset_dir = self._generated_asset_dir() / "fluorescence_layouts"
-        asset_dir.mkdir(parents=True, exist_ok=True)
-        asset_path = asset_dir / f"fluorescence_layout_{uuid4().hex[:8]}.png"
-        plot_items = list(self.fluoro_workspace.canvas.layout_plot_items())
-        self._export_fluorescence_figure_scene(
-            asset_path,
-            FLUORESCENCE_COMPOSER_EXPORT_DPI,
-            hidden_items=plot_items,
-        )
-        panel = ExternalImagePanel(panel_id=f"{source_panel.panel_id}_layout")
-        panel.import_image(asset_path)
-        image = QImage(str(asset_path))
-        if image.isNull():
-            bounds = self.fluoro_workspace.canvas.scene.itemsBoundingRect()
-            width_pt = max(1.0, bounds.width())
-            height_pt = max(1.0, bounds.height())
-            source_width_px = None
-            source_height_px = None
-        else:
-            width_pt = image.width() * 72.0 / FLUORESCENCE_COMPOSER_EXPORT_DPI
-            height_pt = image.height() * 72.0 / FLUORESCENCE_COMPOSER_EXPORT_DPI
-            source_width_px = image.width()
-            source_height_px = image.height()
-        export_item = fluorescence_export_item_for_scene_bounds(
-            source_panel,
-            FLUORESCENCE_LAYOUT_EXPORT_KEY,
-            width_pt,
-            height_pt,
-            dpi=FLUORESCENCE_COMPOSER_EXPORT_DPI,
-            image_path=asset_path,
-            source_format="PNG",
-            source_width_px=source_width_px,
-            source_height_px=source_height_px,
-        )
-        apply_fluorescence_export_item_metadata(panel, export_item)
-        self.project.add_panel(panel)
-        created = 1
-        for item in plot_items:
-            plot_uuid = str(item.data(1) or "")
-            plot_record = self._fluoro_live_layout_plot_record(source_panel, plot_uuid)
-            bounds = self._fluoro_scene_item_content_rect(item).adjusted(-4.0, -4.0, 4.0, 4.0)
-            if plot_record is None:
-                continue
-            plot_path = asset_dir / f"fluorescence_plot_{uuid4().hex[:8]}.svg"
-            plot_svg = self.fluoro_workspace.canvas.render_layout_plot_record_svg(
-                dict(plot_record),
-                max(1.0, bounds.width()),
-                max(1.0, bounds.height()),
-            )
-            if not plot_svg:
-                continue
-            plot_path.write_bytes(plot_svg)
-            source_format = "SVG"
-            source_width_px = max(1, int(round(bounds.width())))
-            source_height_px = max(1, int(round(bounds.height())))
-            plot_panel = ExternalImagePanel(panel_id=f"{source_panel.panel_id}_{item.data(0)}")
-            plot_panel.import_image(plot_path)
-            plot_type = {
-                "fluoro_stats_plot": str(item.data(2) or "statistics"),
-                "fluoro_profile_plot": "line_profile",
-                "fluoro_coloc_plot": "colocalization",
-            }.get(str(item.data(0)), "plot")
-            plot_type = str(plot_record.get("plot_type") or plot_type)
-            export_item = fluorescence_export_item_for_scene_bounds(
-                source_panel,
-                fluorescence_plot_export_key(plot_uuid),
-                bounds.width(),
-                bounds.height(),
-                dpi=FLUORESCENCE_COMPOSER_EXPORT_DPI,
-                image_path=plot_path,
-                source_format=source_format,
-                source_width_px=source_width_px,
-                source_height_px=source_height_px,
-                plot_uuid=plot_uuid,
-                plot_type=plot_type,
-            )
-            apply_fluorescence_export_item_metadata(plot_panel, export_item)
-            self.project.add_panel(plot_panel)
-            created += 1
-        self.project.append_audit("fluorescence_layout_to_composer", asset_path.name)
-        self.refresh_composer_panel_list()
-        self.statusBar().showMessage(
-            trf(
-                "added_layout_items_status",
-                count=created,
-                module=tr("v9_module_fluoro"),
-            ),
-            4000,
-        )
+    # Enter only for step four, without changing channel intensities.
+    def _fluoro_result_step(self,index):
+        if self.active_module!='fluoro':return
+        if index==4:
+            panel=self._active_fluoro_panel()
+            plots=panel.analysis.get('fluoro_layout_plots',[])
+            key=None
+            if plots and self.results.active():
+                newest='fluorescence_plot:'+plots[-1]['plot_uuid']
+                if newest not in self.results.results:key=newest
+            self.results.enter(panel,key)
+        elif self.results.active():
+            self.canvas_stack.setCurrentWidget(self.fluoro_workspace)
 
-    @staticmethod
-    def _fluoro_live_layout_plot_record(panel: FluorescencePanel, plot_uuid: str) -> dict[str, Any] | None:
-        token = str(plot_uuid or "").strip()
-        if not token:
-            return None
-        for record in list(panel.analysis.get("fluoro_layout_plots", []) or []):
-            if isinstance(record, dict) and str(record.get("plot_uuid", "")).strip() == token:
-                return deepcopy(record)
-        return None
-
-    def _fluoro_plot_item_qimage(self, item, dpi: int) -> QImage:
-        plot_uuid = str(item.data(1) or "") if item is not None and hasattr(item, "data") else ""
-        record = self._fluoro_live_layout_plot_record(self._active_fluoro_panel(), plot_uuid)
-        if record is None:
-            return QImage()
-        rect = item.rect() if hasattr(item, "rect") else QRectF()
-        width_pt = max(1.0, float(rect.width()))
-        height_pt = max(1.0, float(rect.height()))
-        return self.fluoro_workspace.canvas.render_layout_plot_record_qimage(
-            dict(record),
-            width_pt,
-            height_pt,
-            dpi=dpi,
-        )
-
-    def _export_fluorescence_figure_scene(self, target_path: str | Path, dpi: int, hidden_items: list | None = None) -> Path:
-        scene = self.fluoro_workspace.canvas.scene
+    def _export_fluorescence_figure_scene(self, target_path: str | Path, dpi: int, hidden_items: list | None = None, *, canvas=None) -> Path:
+        scene = (canvas if canvas is not None else self.fluoro_workspace.canvas).scene
         selected_items = list(scene.selectedItems())
         hidden_state = []
         hidden_items = list(hidden_items or [])
@@ -5475,62 +5280,6 @@ class MainWindow(QMainWindow):
                 if selected.scene() is scene:
                     selected.setSelected(True)
 
-    def _fluoro_scene_item_qimage(self, item, dpi: int) -> QImage:
-        if item is None:
-            return QImage()
-        source_rect = self._fluoro_scene_item_content_rect(item).adjusted(-4.0, -4.0, 4.0, 4.0)
-        if source_rect.isNull() or source_rect.width() <= 0 or source_rect.height() <= 0:
-            return QImage()
-        scale = max(float(dpi), 72.0) / 72.0
-        width = max(1, int(round(source_rect.width() * scale)))
-        height = max(1, int(round(source_rect.height() * scale)))
-        image = QImage(width, height, QImage.Format.Format_ARGB32)
-        dots_per_meter = int(round(dpi / 0.0254))
-        image.setDotsPerMeterX(dots_per_meter)
-        image.setDotsPerMeterY(dots_per_meter)
-        image.fill(QColor("white"))
-        hidden_items = []
-        scene = self.fluoro_workspace.canvas.scene
-        selected_items = list(scene.selectedItems())
-        scene.clearSelection()
-        for scene_item in self.fluoro_workspace.canvas.scene.items():
-            if scene_item is item or self._is_scene_descendant(scene_item, item):
-                if str(scene_item.data(0) or "") != "fluoro_resize_handle":
-                    continue
-            if str(scene_item.data(0) or "") == "fluoro_resize_handle":
-                hidden_items.append((scene_item, scene_item.isVisible()))
-                scene_item.setVisible(False)
-                continue
-            hidden_items.append((scene_item, scene_item.isVisible()))
-            scene_item.setVisible(False)
-        painter = QPainter(image)
-        try:
-            painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
-            self.fluoro_workspace.canvas.scene.render(painter, QRectF(0, 0, width, height), source_rect)
-        finally:
-            painter.end()
-            for scene_item, visible in hidden_items:
-                if scene_item.scene() is scene:
-                    scene_item.setVisible(visible)
-            for selected in selected_items:
-                if selected.scene() is scene:
-                    selected.setSelected(True)
-        return image
-
-    def _fluoro_scene_item_content_rect(self, item) -> QRectF:
-        rect_getter = getattr(item, "layout_scene_rect", None)
-        if callable(rect_getter):
-            return rect_getter()
-        return item.sceneBoundingRect()
-
-    def _is_scene_descendant(self, scene_item, parent_item) -> bool:
-        current = scene_item.parentItem()
-        while current is not None:
-            if current is parent_item:
-                return True
-            current = current.parentItem()
-        return False
-
     def _generated_asset_dir(self) -> Path:
         configured = os.environ.get("SCIEFIG_ASSET_DIR")
         if configured:
@@ -5543,6 +5292,145 @@ class MainWindow(QMainWindow):
     def refresh_composer_panel_list(self) -> None:
         self.composer_workspace.refresh_assets(self.project)
 
+    def refresh_composer_source_asset(self, ref_uid: str) -> None:
+        from core.chart_payload import attach_plot_payload, layout_export_item_from_panel, render_plot_payload_bytes
+        # Lightweight UI translation
+        from ui.labels import label
+        from ui.layout_adapters.chart_adapter import plot_payload_for_export_item
+
+        ref = self.composer_canvas.panel_reference(ref_uid)
+        if ref is None or ref.locked:
+            return
+        asset = self.project.get_panel(ref.panel_uid)
+        if not isinstance(asset, ExternalImagePanel):
+            return
+        source = self.project.get_panel(str(asset.data.get('source_panel_uuid') or ''))
+        item = layout_export_item_from_panel(asset)
+        if source is None or item is None:
+            self.statusBar().showMessage(label('当前素材缺少可刷新的来源。', 'This asset has no refreshable source.'), 4500)
+            return
+        context = self.composer_canvas._source_panel_context_hash(asset, source)
+        fresh = next((candidate for candidate in reversed(self.project.panels)
+                      if isinstance(candidate, ExternalImagePanel) and candidate is not asset
+                      # A placement's private edit is never a source export for another placement.
+                      and not candidate.data.get('layout_parent')
+                      and not candidate.data.get('layout_revision')
+                      and str(candidate.data.get('source_panel_uuid')) == item.source_panel_uuid
+                      and str(candidate.data.get('export_item_key')) == item.export_item_key
+                      and str(candidate.data.get('source_record_id', '')) == item.source_record_id
+                      and bool(context) and candidate.data.get('source_context_hash') == context
+                      and (path := self.composer_canvas._external_source_path(candidate)) is not None and path.is_file()), None)
+        if fresh is None:
+            try:
+                plot = plot_payload_for_export_item(source, item)
+                folder = self._generated_asset_dir() / 'composer_refresh'
+                folder.mkdir(parents=True, exist_ok=True)
+                stem = folder / uuid4().hex
+                if plot is None:
+                    # Regenerate a single visual with the same renderer as the result step.
+                    if asset.data.get('single_result'):
+                        from ui.widgets.source_visual import Visual
+                        from tempfile import TemporaryDirectory
+                        with TemporaryDirectory() as temp:
+                            visual=Visual(self,source,item,Path(temp),ref.width_mm)
+                            target=stem.with_suffix('.svg')
+                            target.write_bytes(visual(visual.initial()))
+                    else:
+                        target = self._render_composer_source_visual(source, item, stem)
+                    if target is None:
+                        self.statusBar().showMessage(label('此来源无法自动重建。可先从原模块重新生成，再在这里刷新。',
+                                                           'This source requires regeneration in its original module before refreshing here.'), 6500)
+                        return
+                else:
+                    target = stem.with_suffix('.svg')
+                    target.write_bytes(render_plot_payload_bytes(
+                        plot, fmt='svg', width_mm=item.preferred_width_mm, height_mm=item.preferred_height_mm, dpi=item.source_dpi))
+                fresh = ExternalImagePanel(panel_id=asset.panel_id)
+                fresh.data.update(deepcopy(asset.data))
+                # A rebuild from the module must not reopen a discarded placement draft.
+                for field in ('layout_parent', 'layout_revision', 'layout_draft', 'layout_undone',
+                              'layout_display_name', 'layout_replace_in_shelf'):
+                    fresh.data.pop(field, None)
+                fresh.import_image(target)
+                fresh.data['source_context_hash'] = context
+                if plot is not None:
+                    attach_plot_payload(fresh, plot)
+                elif target.suffix == '.png':
+                    self._populate_composer_asset_dimensions(fresh, QImage(str(target)), item.source_dpi)
+                self.project.add_panel(fresh)
+            except (OSError, RuntimeError, ValueError, TypeError) as exc:
+                QMessageBox.warning(self, label('刷新源图失败', 'Source refresh failed'), str(exc))
+                return
+        if self.composer_workspace.revision.replace_panel(ref, fresh, ref.fit_mode, refresh=True):
+            self.refresh_composer_panel_list()
+
+    # Native scene export avoids a 1200 dpi raster inside SVG.
+    def _render_composer_source_visual(self, original, item, stem, *, vector_layout=False):
+        # Build a new asset from the stored source. The source module's live
+        # canvas and any other placements of the old asset stay independent.
+        key, dpi = item.export_item_key, item.source_dpi
+        source = deepcopy(original)
+        target = stem.with_suffix('.png')
+        if isinstance(source, FluorescencePanel) and key == FLUORESCENCE_LAYOUT_EXPORT_KEY:
+            from ui.widgets.fluoro_canvas import FluorescenceCanvas
+
+            canvas = FluorescenceCanvas(self)
+            try:
+                canvas.set_step(4, refresh=False)
+                canvas.set_panel(source)
+                # Share the scene export path with the fluorescence module
+                if vector_layout:
+                    target=stem.with_suffix('.svg')
+                return self._export_fluorescence_figure_scene(target, dpi, list(canvas.layout_plot_items()), canvas=canvas)
+            finally:
+                canvas.deleteLater()
+        if isinstance(source, WesternBlotPanel) and key == 'wb_layout':
+            from ui.widgets.wb_canvas import WBCanvas
+
+            # Older measured projects may save configured bands with layout disabled.
+            # The export copy must render the strips, never the interactive drop target.
+            if source.data.get('wb_layout',{}).get('bands'):
+                source.data['wb_layout']['enabled']=True
+                source.data['wb_active_step']=WB_STEP_LAYOUT
+            canvas = WBCanvas(self)
+            try:
+                canvas.set_panel(source)
+                return self._export_wb_scene_item_svg(canvas._group, stem.with_suffix('.svg'), canvas=canvas)
+            finally:
+                canvas.deleteLater()
+        if isinstance(source, IHCPanel):
+            from ui.layout_adapters.ihc_layout_adapter import ihc_canvas_spec, ihc_layout_objects
+
+            layout_key = IHC_LAYOUT_EXPORT_KEY
+            overlay_key = IHC_OVERLAY_EXPORT_KEY
+            canvas_spec, layout_objects = ihc_canvas_spec, ihc_layout_objects
+            provider, render_overlay = self._ihc_layout_pixmap_provider, self._render_ihc_overlay_image
+        elif isinstance(source, BrightfieldPanel):
+            from ui.layout_adapters.brightfield_layout_adapter import brightfield_canvas_spec, brightfield_layout_objects
+
+            layout_key = BRIGHTFIELD_LAYOUT_EXPORT_KEY
+            overlay_key = BRIGHTFIELD_OVERLAY_EXPORT_KEY
+            canvas_spec, layout_objects = brightfield_canvas_spec, brightfield_layout_objects
+            provider, render_overlay = self._brightfield_layout_pixmap_provider, self._brightfield_overlay_qimage
+        else:
+            return None
+
+        measurement = source.measurement_by_uuid(item.source_record_id) if item.source_record_id else None
+        # Use the bound record, even when another image is active.
+        if key=='source_image':
+            image=source.display_qimage(item.source_record_id)
+        elif key == overlay_key and measurement is not None:
+            image = render_overlay(source, measurement)
+        elif key == layout_key and source.active_image() is not None:
+            # Render old whole-page assets without mounting a second canvas.
+            from ui.layout_adapters.legacy_render import render_layout
+            image=render_layout(canvas_spec(source),layout_objects(source,measurement=measurement),
+                                provider(source,measurement),dpi)
+        else:
+            return None
+        if image.isNull() or not image.save(str(target), 'PNG'):
+            raise ValueError('Could not regenerate the source image.')
+        return target
 
 
 
@@ -5596,7 +5484,7 @@ class MainWindow(QMainWindow):
             self,
             tr("import_external_image_title"),
             recent_directory(),
-            image_filter("Images and vector files", COMPOSER_IMAGE_SUFFIXES),
+            image_filter(tr("composer_image_filter"), COMPOSER_IMAGE_SUFFIXES),
         )
         if not path:
             return
@@ -5677,8 +5565,7 @@ class MainWindow(QMainWindow):
                 included_samples=included_samples,
             )
             self._refresh_qpcr_ui(panel)
-            if self.canvas_stack.currentWidget() is self.qpcr_layout_workspace:
-                self.qpcr_layout_workspace.set_panel(panel)
+            if self.results.active():self.results.enter(panel)
         except Exception as exc:
             log_path = log_exception("qPCR reanalysis failed", exc)
             QMessageBox.critical(
@@ -5693,8 +5580,6 @@ class MainWindow(QMainWindow):
         self.data_panel.setVisible(False)
         self.qpcr_workflow_panel.setVisible(True)
         self.data_panel.set_qpcr_layout_mode(False)
-        if hasattr(self, "qpcr_canvas_tools_group"):
-            self.qpcr_canvas_tools_group.setVisible(False)
         if hasattr(self, "qpcr_workflow_group"):
             self.qpcr_workflow_group.setVisible(True)
         self._expand_right_workflow_widget(self.qpcr_workflow_panel)
@@ -5704,130 +5589,26 @@ class MainWindow(QMainWindow):
         self._schedule_active_canvas_layout_refresh()
         self._sync_chart_kind_controls()
 
-    def show_qpcr_layout(self) -> None:
-        if self.active_module != "qpcr" or self.is_cck8_active():
-            return
-        panel = self._active_qpcr_panel()
-        self.qpcr_layout_workspace.set_panel(panel)
-        self.data_panel.setVisible(False)
-        self.qpcr_workflow_panel.setVisible(True)
+    # The Layout step owns a result, never a second composing canvas.
+    def _result_page_changed(self, index):
+        if not hasattr(self,'v9_shell'):return
+        if self.results.active():
+            self.v9_shell.set_right_panel_available(False)
+        elif self.results.editor:
+            self.results.clear_editor()
+            if self.active_module!='composer':
+                self.v9_shell.set_right_panel_available(True)
+
+    def show_qpcr_layout(self):
+        if self.active_module != 'qpcr' or self.is_cck8_active():return
+        self.data_panel.set_qpcr_step(2,emit_signal=False)
         self.data_panel.set_qpcr_layout_mode(True)
-        if hasattr(self, "qpcr_canvas_tools_group"):
-            self.qpcr_canvas_tools_group.setVisible(True)
-        if hasattr(self, "qpcr_workflow_group"):
-            self.qpcr_workflow_group.setVisible(False)
-        self._expand_right_workflow_widget(self.qpcr_workflow_panel)
-        self.data_panel.set_qpcr_step(2, emit_signal=False)
-        self.canvas_stack.setCurrentWidget(self.qpcr_layout_workspace)
-        self._schedule_active_canvas_layout_refresh()
-        self._sync_chart_kind_controls()
+        self.results.enter(self._active_qpcr_panel())
 
-    def add_qpcr_layout_text(self) -> None:
-        if self.active_module != "qpcr":
-            return
-        if self.canvas_stack.currentWidget() is not self.qpcr_layout_workspace:
-            self.show_qpcr_layout()
-        self.qpcr_layout_canvas.add_text("Text")
-        self.qpcr_layout_canvas.persist_layout_edits()
-
-    def add_qpcr_layout_shape(self) -> None:
-        if self.active_module != "qpcr":
-            return
-        if self.canvas_stack.currentWidget() is not self.qpcr_layout_workspace:
-            self.show_qpcr_layout()
-        self.qpcr_layout_canvas.add_shape("rectangle", stroke_color="#C0392B", fill_color="#22D7E6")
-        self.qpcr_layout_canvas.persist_layout_edits()
-
-    def send_qpcr_plots_to_composer(self) -> None:
-        if self.active_module != "qpcr":
-            return
-        panel = self._active_qpcr_panel()
-        if self.canvas_stack.currentWidget() is not self.qpcr_layout_workspace:
-            self.qpcr_layout_workspace.set_panel(panel)
-        self.qpcr_layout_canvas.persist_layout_edits()
-        records = panel.layout_plot_records()
-        if not records:
-            QMessageBox.information(
-                self,
-                tr("v9_module_qpcr"),
-                tr("qpcr_analysis_required_for_composer"),
-            )
-            return
-        asset_dir = self._generated_asset_dir() / "qpcr_plots"
-        asset_dir.mkdir(parents=True, exist_ok=True)
-        created = 0
-        layout_path = asset_dir / f"qpcr_layout_{uuid4().hex[:8]}.png"
-        plot_items = list(self.qpcr_layout_canvas.layout_plot_items())
-        hidden_plots = [(item, item.isVisible()) for item in plot_items]
-        for item, _visible in hidden_plots:
-            item.setVisible(False)
-        self.qpcr_layout_canvas.export_figure(layout_path, dpi=QPCR_COMPOSER_EXPORT_DPI)
-        for item, visible in hidden_plots:
-            item.setVisible(visible)
-        layout_panel = ExternalImagePanel(panel_id=f"{panel.panel_id}_layout")
-        layout_panel.import_image(layout_path)
-        layout_image = QImage(str(layout_path))
-        if layout_image.isNull():
-            bounds = self.qpcr_layout_canvas.scene.itemsBoundingRect()
-            width_pt = max(1.0, bounds.width())
-            height_pt = max(1.0, bounds.height())
-            source_width_px = None
-            source_height_px = None
-        else:
-            width_pt = layout_image.width() * 72.0 / QPCR_COMPOSER_EXPORT_DPI
-            height_pt = layout_image.height() * 72.0 / QPCR_COMPOSER_EXPORT_DPI
-            source_width_px = layout_image.width()
-            source_height_px = layout_image.height()
-        export_item = qpcr_export_item_for_scene_bounds(
-            panel,
-            QPCR_LAYOUT_EXPORT_KEY,
-            width_pt,
-            height_pt,
-            dpi=QPCR_COMPOSER_EXPORT_DPI,
-            image_path=layout_path,
-            source_format="PNG",
-            source_width_px=source_width_px,
-            source_height_px=source_height_px,
-        )
-        apply_qpcr_export_item_metadata(layout_panel, export_item)
-        self.project.add_panel(layout_panel)
-        created += 1
-        for record in records:
-            if not record.get("enabled", True):
-                continue
-            target_name = str(record.get("target", "target"))
-            asset_path = asset_dir / f"qpcr_{target_name}_{uuid4().hex[:8]}.svg"
-            asset_path.write_bytes(panel.render_layout_plot(record, dpi=QPCR_COMPOSER_EXPORT_DPI, format="svg"))
-            asset_panel = ExternalImagePanel(panel_id=f"{panel.panel_id}_{target_name}")
-            asset_panel.import_image(asset_path)
-            width_px = int(record.get("width_px", 520))
-            height_px = int(record.get("height_px", 360))
-            export_item = qpcr_export_item_for_scene_bounds(
-                panel,
-                qpcr_plot_export_key(str(record.get("plot_uuid", ""))),
-                float(width_px),
-                float(height_px),
-                dpi=QPCR_COMPOSER_EXPORT_DPI,
-                image_path=asset_path,
-                source_format="SVG",
-                source_width_px=width_px,
-                source_height_px=height_px,
-                plot_uuid=str(record.get("plot_uuid", "")),
-                qpcr_target=target_name,
-            )
-            apply_qpcr_export_item_metadata(asset_panel, export_item)
-            self.project.add_panel(asset_panel)
-            created += 1
-        self.project.append_audit("qpcr_layout_to_composer", f"{created} item(s)")
-        self.refresh_composer_panel_list()
-        self.statusBar().showMessage(
-            trf(
-                "added_layout_items_status",
-                count=created,
-                module=tr("v9_module_qpcr"),
-            ),
-            4000,
-        )
+    def send_qpcr_plots_to_composer(self):
+        if self.active_module!='qpcr' or self.is_cck8_active():return
+        if not self.results.active():self.show_qpcr_layout()
+        self.results.send()
 
     def apply_wb_crop(self) -> None:
         if self.active_module != "wb":
@@ -6267,9 +6048,9 @@ class MainWindow(QMainWindow):
             bands,
             lane_labels,
             loading_control_index=loading_control_index,
-            lane_label_position=self.data_panel.wb_lane_position_combo.currentText(),
-            protein_label_side=self.data_panel.wb_protein_side_combo.currentText(),
-            marker_label_side=self.data_panel.wb_marker_side_combo.currentText(),
+            lane_label_position=self.data_panel.wb_lane_position_combo.currentData(),
+            protein_label_side=self.data_panel.wb_protein_side_combo.currentData(),
+            marker_label_side=self.data_panel.wb_marker_side_combo.currentData(),
             lane_hierarchy=self.data_panel.wb_lane_hierarchy(),
             group_gaps=self.data_panel.wb_group_gaps(),
             strip_gap_px=self.data_panel.wb_strip_gap_spin.value(),
@@ -6349,8 +6130,8 @@ class MainWindow(QMainWindow):
             "Dark bands on light bg": "dark_on_light",
             "Bright bands on dark bg": "bright_on_dark",
         }
-        background_method = bg_method_map.get(self.data_panel.wb_density_bg_method_combo.currentText(), "local_edge")
-        polarity_mode = polarity_map.get(self.data_panel.wb_density_polarity_combo.currentText(), "auto")
+        background_method = bg_method_map.get(self.data_panel.wb_density_bg_method_combo.currentData(), "local_edge")
+        polarity_mode = polarity_map.get(self.data_panel.wb_density_polarity_combo.currentData(), "auto")
         if previous is not None:
             loading_ctrl_id = previous["loading_control_strip_id"]
             reference_lane_index = previous["reference_lane_index"]
@@ -6392,7 +6173,7 @@ class MainWindow(QMainWindow):
             runs.append(deepcopy(result))
         panel.data["densitometry_runs"] = runs
         panel.data.pop("wb_statistics", None)
-        self.data_panel.populate_wb_stats_controls(runs)
+        self.data_panel.populate_wb_stats_controls(runs, panel.data.get("wb_statistics_target"))
         self.data_panel.populate_wb_stats_results({})
         self.data_panel.wb_stats_summary_label.setText(tr("statistics_recalculate_required"))
         self._refresh_wb_stats_chart({})
@@ -6448,6 +6229,20 @@ class MainWindow(QMainWindow):
         QApplication.clipboard().setText("\n".join(lines))
         self.statusBar().showMessage(tr("densitometry_table_copied_status"), 2500)
 
+    def _change_wb_statistics_target(self):
+        if self.active_module != 'wb':
+            return
+        panel = self._active_wb_panel()
+        target = self.data_panel.wb_stats_target_combo.currentData()
+        before = self._capture_wb_state()
+        panel.data['wb_statistics_target'] = target
+        panel.data.pop('wb_statistics', None)
+        runs = panel.data.get('densitometry_runs') or ([panel.data['densitometry']] if panel.data.get('densitometry') else [])
+        self.data_panel.populate_wb_stats_controls(runs, target)
+        self.data_panel.populate_wb_stats_results({})
+        self._refresh_wb_stats_chart({})
+        self._record_wb_change("Select WB statistics target", before)
+
     def run_wb_statistics(self) -> None:
         if self.active_module != "wb":
             return
@@ -6463,9 +6258,13 @@ class MainWindow(QMainWindow):
             )
             return
         before = self._capture_wb_state()
-        from core.wb_statistics import collect_wb_stat_values, compute_group_statistics
+        from core.wb_statistics import wb_target_data, compute_group_statistics
 
-        rows = collect_wb_stat_values(densitometry_runs)
+        target = self.data_panel.wb_stats_target_combo.currentData()
+        if not target:
+            QMessageBox.information(self, tr('wb_statistics_title'), tr('wb_select_target'))
+            return
+        rows, exclusions = wb_target_data(densitometry_runs, target)
         assignments=self.data_panel.wb_stats_group_assignments()
         rows=[row for row in rows if row.get('lane_label') in assignments]
         from core.statistics_pairing import attach_pair_ids
@@ -6474,8 +6273,11 @@ class MainWindow(QMainWindow):
             rows,
             assignments,
             self.data_panel.wb_stats_reference_group_combo.currentText().strip() or self.data_panel.wb_stats_reference_group_combo.currentText(),
-            self.data_panel.wb_stats_test_combo.currentText(),
+            self.data_panel.wb_stats_test_combo.currentData(),
         )
+        result.update(target_strip_label=target, target_exclusions=exclusions)
+        panel.data['wb_statistics_target'] = target
+        panel.data.pop('wb_statistics_review', None)
         panel.data["wb_statistics"] = result
         panel.append_audit("run_wb_statistics", f"test={result.get('test')}; reference={result.get('reference_group')}")
         self.data_panel.populate_wb_stats_results(result)
@@ -6645,26 +6447,36 @@ class MainWindow(QMainWindow):
             scene_item.setVisible(visible)
         return image
 
-    def _wb_scene_item_bounds(self, item) -> QRectF:
+    def _wb_scene_item_bounds(self, item, *, canvas=None) -> QRectF:
         if item is None:
             return QRectF()
+        canvas = canvas if canvas is not None else self.wb_canvas
         source_rect = item.sceneBoundingRect()
-        if item in {self.wb_canvas._group, self.wb_canvas._stats_group}:
-            for attached in self.wb_canvas._group_attached_items.get(item, []):
+        if item in {canvas._group, canvas._stats_group}:
+            for attached in canvas._group_attached_items.get(item, []):
                 source_rect = source_rect.united(attached.sceneBoundingRect())
+            # Free annotations belong to the strip layout, not the separate statistics asset.
+            if item is canvas._group:
+                for note in canvas.scene.items():
+                    if note.data(0)=='wb_free_annotation' and note.isVisible():
+                        source_rect=source_rect.united(note.sceneBoundingRect())
         return source_rect.adjusted(-4.0, -4.0, 4.0, 4.0)
 
-    def _export_wb_scene_item_svg(self, item, target_path: Path) -> Path | None:
+    def _export_wb_scene_item_svg(self, item, target_path: Path, *, canvas=None) -> Path | None:
         if item is None:
             return None
-        source_rect = self._wb_scene_item_bounds(item)
+        canvas = canvas if canvas is not None else self.wb_canvas
+        source_rect = self._wb_scene_item_bounds(item, canvas=canvas)
         if source_rect.isNull() or source_rect.width() <= 0 or source_rect.height() <= 0:
             return None
         hidden_items = []
         allowed_items = set()
-        if item in {self.wb_canvas._group, self.wb_canvas._stats_group}:
-            allowed_items.update(self.wb_canvas._group_attached_items.get(item, []))
-        for scene_item in self.wb_canvas.scene.items():
+        if item in {canvas._group, canvas._stats_group}:
+            allowed_items.update(canvas._group_attached_items.get(item, []))
+            # Keep WB text and shapes in the vector asset
+            if item is canvas._group:
+                allowed_items.update(i for i in canvas.scene.items() if i.data(0)=='wb_free_annotation')
+        for scene_item in canvas.scene.items():
             if self._is_graphics_item_descendant(scene_item, item):
                 continue
             if scene_item in allowed_items:
@@ -6679,7 +6491,7 @@ class MainWindow(QMainWindow):
             generator.setViewBox(QRectF(0, 0, source_rect.width(), source_rect.height()))
             painter = QPainter(generator)
             painter.fillRect(QRectF(0, 0, source_rect.width(), source_rect.height()), QColor(255, 255, 255))
-            self.wb_canvas.scene.render(painter, QRectF(0, 0, source_rect.width(), source_rect.height()), source_rect)
+            canvas.scene.render(painter, QRectF(0, 0, source_rect.width(), source_rect.height()), source_rect)
             painter.end()
             return target_path
         finally:
@@ -7365,7 +7177,7 @@ class MainWindow(QMainWindow):
         polarity = {
             "Dark bands on light bg": "dark_on_light",
             "Bright bands on dark bg": "bright_on_dark",
-        }.get(self.data_panel.wb_density_polarity_combo.currentText(), "auto")
+        }.get(self.data_panel.wb_density_polarity_combo.currentData(), "auto")
         anchors = self.wb_canvas.detect_lane_centers(
             lane_count, self.data_panel.wb_density_loading_ctrl_combo.currentData(), polarity
         )
@@ -7648,6 +7460,8 @@ class MainWindow(QMainWindow):
                     statistics,
                     str(panel.style.get("preset", "Nature")),
                     output_overrides,
+                    # Preserve IHC result style
+                    result_style=self._result_visual(panel,'ihc_layout'),
                     chart_kind=output_kind or None,
                 )
             )
@@ -7711,6 +7525,12 @@ class MainWindow(QMainWindow):
         )
         return created
 
+    # Source-specific result styles survive both histology export paths.
+    @staticmethod
+    def _result_visual(panel, key):
+        return next((dict(row.get('style') or {}) for row in panel.data.get(key,{}).get('outputs',[])
+                     if row.get('export_item_key')=='statistics_chart'),{})
+
     def _statistics_svg(
         self,
         statistics: dict,
@@ -7718,6 +7538,8 @@ class MainWindow(QMainWindow):
         svg_text_overrides: dict[str, str] | None = None,
         *,
         chart_kind: str | None = None,
+        # Per-result appearance
+        result_style=None,
     ) -> bytes:
         if not statistics:
             return b""
@@ -7726,7 +7548,8 @@ class MainWindow(QMainWindow):
 
         figure = build_group_statistics_figure(
             statistics,
-            style=resolve_statistics_plot_style(str(preset)),
+            # Shared appearance
+            style=resolve_statistics_plot_style(str(preset),saved_style=result_style),
             y_label=str(statistics.get("metric", "Value")),
             chart_kind=chart_kind,
         )
@@ -7775,78 +7598,23 @@ class MainWindow(QMainWindow):
                     statistics,
                     str(panel.style.get("preset", "Nature")),
                     dict(layout_object.metadata).get("svg_text_overrides", {}),
+                    # Preserve IHC result style
+                    result_style=self._result_visual(panel,'ihc_layout'),
                     chart_kind=layout_output_chart_kind(panel, layout_object),
                 )
             return None
 
         return provider
 
-    def show_ihc_layout(self) -> None:
-        panel = self._active_ihc_panel()
-        measurement = self._active_ihc_measurement(panel)
-        if measurement is None and panel.active_image() is None:
-            QMessageBox.information(
-                self,
-                tr("histology_ihc"),
-                tr("import_ihc_before_layout"),
-            )
-            return
-        panel.data["active_step"] = 3
-        if hasattr(self, "data_panel"):
-            self.data_panel.set_ihc_step(3, emit_signal=False)
-        if hasattr(self.ihc_workspace, "set_step"):
-            self.ihc_workspace.set_step(3)
-        self.ihc_workspace.set_panel(panel)
-        self.ihc_workspace.prepare_layout(measurement=measurement, pixmap_provider=self._ihc_layout_pixmap_provider(panel, measurement))
-        self._sync_chart_kind_controls()
-
-    def send_ihc_layout_to_composer(self) -> list[ExternalImagePanel]:
-        panel = self._active_ihc_panel()
-        measurement = self._active_ihc_measurement(panel)
-        if panel.active_image() is None:
-            QMessageBox.information(self, tr("histology_ihc"), tr("import_ihc_before_layout"))
-            return []
-        asset_dir = self._generated_asset_dir() / "ihc_layouts"
-        asset_dir.mkdir(parents=True, exist_ok=True)
-        self.ihc_workspace.set_panel(panel)
-        self.ihc_workspace.prepare_layout(measurement=measurement, pixmap_provider=self._ihc_layout_pixmap_provider(panel, measurement))
-        self.ihc_workspace.persist_layout_edits()
-        layout_image = self.ihc_workspace.layout_canvas.render_full_layout(dpi=IHC_COMPOSER_EXPORT_DPI)
-        layout_path = asset_dir / f"ihc_layout_{uuid4().hex[:8]}.png"
-        if not layout_image.save(str(layout_path), "PNG"):
-            raise ValueError(f"Could not export IHC layout image: {layout_path}")
-        layout_panel = ExternalImagePanel(panel_id=f"{panel.panel_id}_ihc_layout")
-        layout_panel.import_image(layout_path)
-        apply_ihc_export_item_metadata(
-            layout_panel,
-            ihc_export_item_for_scene_bounds(
-                panel,
-                IHC_LAYOUT_EXPORT_KEY,
-                layout_image.width() * 72.0 / IHC_COMPOSER_EXPORT_DPI,
-                layout_image.height() * 72.0 / IHC_COMPOSER_EXPORT_DPI,
-                dpi=IHC_COMPOSER_EXPORT_DPI,
-                image_path=layout_path,
-                source_format="PNG",
-                source_width_px=layout_image.width(),
-                source_height_px=layout_image.height(),
-            ),
-        )
-        self.project.add_panel(layout_panel)
-        self._append_composer_output_tracking(panel, layout_panel)
-        created = [layout_panel]
-        if measurement is not None:
-            created.extend(self.add_ihc_outputs_to_composer())
-        self.project.append_audit("ihc_layout_to_composer", f"{len(created)} item(s)")
-        self.refresh_composer_panel_list()
-        self.statusBar().showMessage(
-            trf(
-                "added_layout_items_status",
-                count=len(created),
-                module=tr("v9_module_ihc"),
-            ),
-            4000,
-        )
-        return created
+    # One independently exportable record per image, overlay or statistic.
+    def show_ihc_layout(self):
+        if self.active_module!='ihc':return
+        panel=self._active_ihc_panel()
+        if panel.data.get('ihc_measurement_task') in ('transwell','scratch'):return
+        panel.data['active_step']=3
+        self.data_panel.set_ihc_step(3,emit_signal=False)
+        self.ihc_workspace.set_step(3)
+        self.results.enter(panel)
 
     def _edit_statistics_pairs(self, module: str) -> None:
         from ui.dialogs.statistics_pairing_dialog import StatisticsPairingDialog
@@ -7869,7 +7637,11 @@ class MainWindow(QMainWindow):
             panel = self._active_wb_panel()
             source = 'wb'
             runs = panel.data.get('densitometry_runs') or ([panel.data['densitometry']] if panel.data.get('densitometry') else [])
-            rows = collect_wb_stat_values(runs)
+            target = self.data_panel.wb_stats_target_combo.currentData()
+            if not target:
+                QMessageBox.information(self, tr('wb_statistics_title'), tr('wb_select_target'))
+                return
+            rows = collect_wb_stat_values(runs, target)
             assignments = self.data_panel.wb_stats_group_assignments()
         dialog = StatisticsPairingDialog(rows, assignments, panel.analysis.get('statistics_pair_ids', {}).get(source, {}), self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
@@ -7899,7 +7671,7 @@ class MainWindow(QMainWindow):
             group_assignments=assignments,
             reference_group=self.data_panel.ihc_stats_reference_group_combo.currentText().strip()
             or self.data_panel.ihc_stats_reference_group_combo.currentText(),
-            test_name=self.data_panel.ihc_stats_test_combo.currentText(),
+            test_name=self.data_panel.ihc_stats_test_combo.currentData(),
         )
         self.data_panel.populate_ihc_stats_results(result)
         self._refresh_ihc_stats_chart(result)
@@ -8415,72 +8187,14 @@ class MainWindow(QMainWindow):
 
         return provider
 
-    def show_brightfield_layout(self) -> None:
-        panel = self._active_brightfield_panel()
-        measurement = self._active_brightfield_measurement(panel)
-        if measurement is None and panel.active_image() is None:
-            QMessageBox.information(
-                self,
-                tr("v9_module_brightfield"),
-                tr("import_brightfield_before_layout"),
-            )
-            return
-        panel.data["active_step"] = 4
-        if hasattr(self, "data_panel"):
-            self.data_panel.set_brightfield_step(4, emit_signal=False)
-        if hasattr(self.brightfield_workspace, "set_step"):
-            self.brightfield_workspace.set_step(4)
-        self.brightfield_workspace.set_panel(panel)
-        self.brightfield_workspace.prepare_layout(measurement=measurement, pixmap_provider=self._brightfield_layout_pixmap_provider(panel, measurement))
-        self._sync_chart_kind_controls()
-
-    def send_brightfield_layout_to_composer(self) -> list[ExternalImagePanel]:
-        panel = self._active_brightfield_panel()
-        measurement = self._active_brightfield_measurement(panel)
-        if panel.active_image() is None:
-            QMessageBox.information(self, tr("v9_module_brightfield"), tr("import_brightfield_before_layout"))
-            return []
-        asset_dir = self._generated_asset_dir() / "brightfield_layouts"
-        asset_dir.mkdir(parents=True, exist_ok=True)
-        self.brightfield_workspace.set_panel(panel)
-        self.brightfield_workspace.prepare_layout(measurement=measurement, pixmap_provider=self._brightfield_layout_pixmap_provider(panel, measurement))
-        self.brightfield_workspace.persist_layout_edits()
-        layout_image = self.brightfield_workspace.layout_canvas.render_full_layout(dpi=BRIGHTFIELD_COMPOSER_EXPORT_DPI)
-        layout_path = asset_dir / f"brightfield_layout_{uuid4().hex[:8]}.png"
-        if not layout_image.save(str(layout_path), "PNG"):
-            raise ValueError(f"Could not export Brightfield layout image: {layout_path}")
-        layout_panel = ExternalImagePanel(panel_id=f"{panel.panel_id}_brightfield_layout")
-        layout_panel.import_image(layout_path)
-        apply_brightfield_export_item_metadata(
-            layout_panel,
-            brightfield_export_item_for_scene_bounds(
-                panel,
-                BRIGHTFIELD_LAYOUT_EXPORT_KEY,
-                layout_image.width() * 72.0 / BRIGHTFIELD_COMPOSER_EXPORT_DPI,
-                layout_image.height() * 72.0 / BRIGHTFIELD_COMPOSER_EXPORT_DPI,
-                dpi=BRIGHTFIELD_COMPOSER_EXPORT_DPI,
-                image_path=layout_path,
-                source_format="PNG",
-                source_width_px=layout_image.width(),
-                source_height_px=layout_image.height(),
-            ),
-        )
-        self.project.add_panel(layout_panel)
-        self._append_composer_output_tracking(panel, layout_panel)
-        created = [layout_panel]
-        if measurement is not None:
-            created.extend(self.add_brightfield_outputs_to_composer())
-        self.project.append_audit("brightfield_layout_to_composer", f"{len(created)} item(s)")
-        self.refresh_composer_panel_list()
-        self.statusBar().showMessage(
-            trf(
-                "added_layout_items_status",
-                count=len(created),
-                module=tr("v9_module_brightfield"),
-            ),
-            4000,
-        )
-        return created
+    # One independently exportable record per image, overlay or statistic.
+    def show_brightfield_layout(self):
+        if self.active_module!='brightfield':return
+        panel=self._active_brightfield_panel()
+        panel.data['active_step']=4
+        self.data_panel.set_brightfield_step(4,emit_signal=False)
+        self.brightfield_workspace.set_step(4)
+        self.results.enter(panel)
 
     def run_brightfield_statistics(self) -> None:
         if self.active_module != "brightfield":
@@ -8505,7 +8219,7 @@ class MainWindow(QMainWindow):
             panel.analysis.pop('brightfield_ai_object_count_plot_statistics' if source=='ai_object_count' else 'brightfield_statistics',None)
             self._clear_brightfield_statistics_view(source)
             return
-        test_name = self.data_panel.brightfield_stats_test_combo.currentText()
+        test_name = self.data_panel.brightfield_stats_test_combo.currentData()
         if source == "ai_object_count":
             result = compute_brightfield_ai_object_count_statistics(
                 panel,
@@ -8865,6 +8579,10 @@ class MainWindow(QMainWindow):
         remember_file_directory(path)
 
     def export_active_figure(self) -> None:
+        # Single-result export
+        if self.results.active():
+            self.results.export()
+            return
         if self.active_module == "composer":
             self._export_composer_figure()
             return
@@ -8888,15 +8606,19 @@ class MainWindow(QMainWindow):
             self._export_brightfield_layout_figure()
 
     def _export_composer_figure(self) -> None:
+        dialog = getattr(self.composer_workspace, 'preflight_dialog', None)
+        format_name = self.composer_workspace.preflight_format.currentData() if dialog is not None and dialog.isVisible() else 'pdf'
+        suffix, initial_filter = self._figure_initial_filter(format_name)
         path, selected_filter = QFileDialog.getSaveFileName(
             self,
             tr("export_composer_figure_title"),
-            suggested_export_path("figure.pdf"),
+            suggested_export_path(f'figure{suffix}'),
             FIGURE_DIALOG_FILTER,
+            initial_filter,
         )
         if not path:
             return
-        path = apply_selected_figure_suffix(path, selected_filter, ".pdf")
+        path = apply_selected_figure_suffix(path, selected_filter, suffix)
         try:
             target = self.composer_canvas.export_figure(
                 path,
@@ -8911,6 +8633,34 @@ class MainWindow(QMainWindow):
             trf("exported_composer_figure_status", name=target.name),
             4000,
         )
+
+    # Use the existing format picker for an ordered multi-Figure export.
+    def _export_all_composer_figures(self) -> None:
+        if self.active_module != 'composer' or len(self.project.composer_figures) < 2:
+            return
+        english = get_language() == 'en'
+        title = 'Export all Figure pages' if english else '导出全部 Figure 页面'
+        path, selected = QFileDialog.getSaveFileName(
+            self, title, suggested_export_path('figures.pdf'), FIGURE_DIALOG_FILTER, 'PDF (*.pdf)',
+        )
+        if not path:
+            return
+        path = apply_selected_figure_suffix(path, selected, '.pdf')
+        self.composer_workspace.controller.flush_edits()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            result = self.composer_canvas.export_figures(
+                path, self.composer_workspace.export_dpi(), self.composer_workspace.export_include_source(),
+            )
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._report_export_failure(title, exc)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        remember_file_directory(result)
+        count = len(self.project.composer_figures)
+        message = f'Exported {count} Figure pages to {result.name}' if english else f'已导出 {count} 页到 {result.name}'
+        self.statusBar().showMessage(message, 4000)
 
     def _figure_initial_filter(self, selected_format: str) -> tuple[str, str]:
         suffix = ".tiff" if selected_format == "tiff" else f".{selected_format}"
@@ -8966,9 +8716,8 @@ class MainWindow(QMainWindow):
                 tr("import_fluorescence_before_export"),
             )
             return
-        self.fluoro_workspace.persist_layout_edits_from_scene()
-        if self.fluoro_workspace.canvas.current_step != 4:
-            self.fluoro_workspace.canvas.set_step(4)
+        # Standalone export uses the selected result.
+        if not self.results.active():self.fluoro_workspace.set_step(4)
         suffix, initial_filter = self._figure_initial_filter(self.fluoro_workspace.export_format())
         path, selected_filter = QFileDialog.getSaveFileName(
             self,
@@ -8981,7 +8730,8 @@ class MainWindow(QMainWindow):
             return
         path = apply_selected_figure_suffix(path, selected_filter, suffix)
         try:
-            target = self._export_fluorescence_figure_scene(path, self.fluoro_workspace.export_dpi())
+            target=self.results.export_to(Path(path))
+            if not target:return
             if self.fluoro_workspace.include_metadata():
                 export_fluoro_metadata(panel, target)
             if self.fluoro_workspace.include_measurements():
@@ -8999,105 +8749,20 @@ class MainWindow(QMainWindow):
             4000,
         )
 
-    def _prepare_ihc_layout_for_export(self) -> bool:
-        panel = self._active_ihc_panel()
-        if panel.active_image() is None:
-            QMessageBox.information(self, tr("export_figure"), tr("import_ihc_before_layout"))
-            return False
-        measurement = self._active_ihc_measurement(panel)
-        self.ihc_workspace.set_panel(panel)
-        self.ihc_workspace.prepare_layout(
-            measurement=measurement,
-            pixmap_provider=self._ihc_layout_pixmap_provider(panel, measurement),
-        )
-        self.ihc_workspace.persist_layout_edits()
-        canvas = self.ihc_workspace.layout_canvas
-        if canvas.canvas_spec is None or not canvas.layout_items():
-            QMessageBox.information(self, tr("export_figure"), tr("export_layout_empty"))
-            return False
-        return True
-
-    def _prepare_brightfield_layout_for_export(self) -> bool:
-        panel = self._active_brightfield_panel()
-        if panel.active_image() is None:
-            QMessageBox.information(self, tr("export_figure"), tr("import_brightfield_before_layout"))
-            return False
-        measurement = self._active_brightfield_measurement(panel)
-        self.brightfield_workspace.set_panel(panel)
-        self.brightfield_workspace.prepare_layout(
-            measurement=measurement,
-            pixmap_provider=self._brightfield_layout_pixmap_provider(panel, measurement),
-        )
-        self.brightfield_workspace.persist_layout_edits()
-        canvas = self.brightfield_workspace.layout_canvas
-        if canvas.canvas_spec is None or not canvas.layout_items():
-            QMessageBox.information(self, tr("export_figure"), tr("export_layout_empty"))
-            return False
-        return True
-
-    def _save_layout_raster_image(self, image: QImage, path: str | Path, selected_filter: str) -> Path:
-        target = Path(path)
-        if not target.suffix:
-            if "TIF" in (selected_filter or "").upper():
-                target = target.with_suffix(".tif")
-            else:
-                target = target.with_suffix(".png")
-        target, image_format = self._normalize_ihc_overlay_export_target(target)
-        if image.isNull() or not image.save(str(target), image_format):
-            raise ValueError(f"Could not export layout figure: {target}")
-        return target
-
-    def export_ihc_layout_figure_to_path(self, path: str | Path) -> Path:
-        if not self._prepare_ihc_layout_for_export():
-            raise ValueError(tr("export_layout_empty"))
-        layout_image = self.ihc_workspace.layout_canvas.render_full_layout(dpi=IHC_COMPOSER_EXPORT_DPI)
-        return self._save_layout_raster_image(layout_image, path, "")
-
-    def export_brightfield_layout_figure_to_path(self, path: str | Path) -> Path:
-        if not self._prepare_brightfield_layout_for_export():
-            raise ValueError(tr("export_layout_empty"))
-        layout_image = self.brightfield_workspace.layout_canvas.render_full_layout(dpi=BRIGHTFIELD_COMPOSER_EXPORT_DPI)
-        return self._save_layout_raster_image(layout_image, path, "")
-
-    def _export_ihc_layout_figure(self) -> None:
-        if not self._prepare_ihc_layout_for_export():
+    # Export the currently selected histology result.
+    def _export_ihc_layout_figure(self):
+        if not self._active_ihc_panel().images() and not self._active_ihc_panel().analysis.get('ihc_statistics'):
+            QMessageBox.information(self,'Layout',tr('import_ihc_before_layout'))
             return
-        path, selected_filter = QFileDialog.getSaveFileName(
-            self,
-            tr("export_figure"),
-            suggested_export_path("ihc_layout.png"),
-            self._build_ihc_overlay_export_dialog_filter(),
-        )
-        if not path:
-            return
-        try:
-            layout_image = self.ihc_workspace.layout_canvas.render_full_layout(dpi=IHC_COMPOSER_EXPORT_DPI)
-            target = self._save_layout_raster_image(layout_image, path, selected_filter)
-        except (ValueError, OSError, RuntimeError) as exc:
-            self._report_export_failure(tr("export_figure"), exc)
-            return
-        remember_file_directory(target)
-        self.statusBar().showMessage(trf("exported_file_status", name=target.name), 4000)
+        self.show_ihc_layout()
+        if self.results.active():self.results.export()
 
-    def _export_brightfield_layout_figure(self) -> None:
-        if not self._prepare_brightfield_layout_for_export():
+    def _export_brightfield_layout_figure(self):
+        if not self._active_brightfield_panel().images() and not self._active_brightfield_panel().analysis.get('brightfield_statistics'):
+            QMessageBox.information(self,'Layout',tr('import_brightfield_before_layout'))
             return
-        path, selected_filter = QFileDialog.getSaveFileName(
-            self,
-            tr("export_figure"),
-            suggested_export_path("brightfield_layout.png"),
-            self._build_ihc_overlay_export_dialog_filter(),
-        )
-        if not path:
-            return
-        try:
-            layout_image = self.brightfield_workspace.layout_canvas.render_full_layout(dpi=BRIGHTFIELD_COMPOSER_EXPORT_DPI)
-            target = self._save_layout_raster_image(layout_image, path, selected_filter)
-        except (ValueError, OSError, RuntimeError) as exc:
-            self._report_export_failure(tr("export_figure"), exc)
-            return
-        remember_file_directory(target)
-        self.statusBar().showMessage(trf("exported_file_status", name=target.name), 4000)
+        self.show_brightfield_layout()
+        if self.results.active():self.results.export()
 
     def _export_qpcr_figure(self) -> None:
         panel = self._active_qpcr_panel()
@@ -9118,14 +8783,7 @@ class MainWindow(QMainWindow):
             return
         path = apply_selected_figure_suffix(path, selected_filter, ".pdf")
         try:
-            if self.canvas_stack.currentWidget() is self.qpcr_layout_workspace:
-                target = self.qpcr_layout_canvas.export_figure(
-                    path,
-                    dpi=int(panel.export.get("dpi", QPCR_COMPOSER_EXPORT_DPI)),
-                )
-                panel.append_audit("export_qpcr_layout", target.name)
-            else:
-                target = export_qpcr_panel(panel, path)
+            target = export_qpcr_panel(panel, path)
         except (ValueError, OSError) as exc:
             self._report_export_failure(tr("export_qpcr_figure_title"), exc)
             return
@@ -9137,6 +8795,10 @@ class MainWindow(QMainWindow):
         )
 
     def export_active_module(self) -> None:
+        # Keep the top export entry on the selected result
+        if self.results.active():
+            self.results.export()
+            return
         module = self.active_module
         if self.is_cck8_active():
             module = "cck8"

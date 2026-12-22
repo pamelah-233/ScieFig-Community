@@ -312,16 +312,24 @@ def _add_lightness(rgb: np.ndarray, offset: np.ndarray) -> np.ndarray:
 
 
 def _run_restormer(rgb: np.ndarray, strength: int, weights: Path) -> np.ndarray:
-    from core.image_analysis.cellpose_backend import worker_root
+    from core.image_analysis.cellpose_backend import cellpose_device_preference, worker_command, worker_root
 
-    executable = worker_root() / "ScieFig_Cellpose.exe"
-    if sys.platform != "win32" or not executable.is_file():
-        raise ColorCorrectionError("focus_worker_missing")
+    if sys.platform == "darwin":
+        try:
+            command = worker_command()
+        except FileNotFoundError as exc:
+            raise ColorCorrectionError("focus_worker_missing") from exc
+    else:
+        executable = worker_root() / "ScieFig_Cellpose.exe"
+        if sys.platform != "win32" or not executable.is_file():
+            raise ColorCorrectionError("focus_worker_missing")
+        command = [str(executable)]
+    device = ["--device", cellpose_device_preference()] if sys.platform == "darwin" else []
     with TemporaryDirectory(prefix="ScieFig-restormer-") as folder:
         source, target = Path(folder) / "source.npy", Path(folder) / "restored.npy"
         np.save(source, rgb, allow_pickle=False)
         process = subprocess.run(
-            [str(executable), str(source), str(target), "--restormer-weights", str(weights)],
+            command + [str(source), str(target), "--restormer-weights", str(weights)] + device,
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )

@@ -1,4 +1,5 @@
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 from ui.layout_adapters.annotation_records import restore_shared_fields,write_shared_fields
 
 from copy import deepcopy
@@ -199,6 +200,16 @@ def apply_fluorescence_layout_objects(
     return restored
 
 
+def merge_asset_metadata(record, mode):
+    declared=record.get('merged_from_images')
+    if mode=='merge_only' and isinstance(declared,(list,tuple)):
+        sources={str(row.get('uid','')) for row in declared if isinstance(row,dict)}
+        sources.discard('')
+        if len(sources)>1:
+            # The native single-merge layout already includes its translated source title.
+            return {'fluorescence_role':'merged','merge_title_embedded':True}
+    return {}
+
 def fluorescence_export_item_for_scene_bounds(
     panel: FluorescencePanel,
     export_item_key: str,
@@ -224,13 +235,18 @@ def fluorescence_export_item_for_scene_bounds(
     if is_layout:
         active = panel.active_image() or {}
         metadata["layout_mode"] = str(active.get("layout_mode", ""))
+        # Split + Merge is a montage, not itself a single Merge asset.
+        # A single Merge is identified only by an explicitly combined source.
+        role=merge_asset_metadata(active,metadata["layout_mode"])
+        if role:
+            metadata["composer_asset_metadata"]=role
     else:
         metadata["plot_uuid"] = str(plot_uuid)
         metadata["plot_type"] = str(plot_type or "plot")
     return export_item_with_plot_payload(
         panel,
         LayoutExportItem(
-            export_item_id=f"{panel.panel_uuid}:{export_item_key}",
+            export_item_id=f"{panel.panel_uuid}:{export_item_key}" + (f":{active.get('uid','')}" if is_layout else ""),
             export_item_type=EXPORT_ITEM_FULL_LAYOUT if is_layout else EXPORT_ITEM_INDIVIDUAL_PLOT,
             source_module=source_module,
             source_panel_uuid=panel.panel_uuid,
@@ -238,7 +254,7 @@ def fluorescence_export_item_for_scene_bounds(
             source_dpi=dpi,
             preferred_width_mm=width_pt / _POINTS_PER_INCH * _MM_PER_INCH,
             preferred_height_mm=height_pt / _POINTS_PER_INCH * _MM_PER_INCH,
-            source_record_id=FLUORESCENCE_LAYOUT_EXPORT_KEY if is_layout else str(plot_uuid),
+            source_record_id=str(active.get("uid","")) if is_layout else str(plot_uuid),
             source_record_namespace=FLUORESCENCE_LAYOUT_EXPORT_KEY if is_layout else "fluorescence_layout_plot",
             source_context_hash=_layout_context_hash(panel),
             image_path=str(image_path) if image_path else "",
@@ -645,17 +661,18 @@ def _layout_plot_payload(panel: FluorescencePanel) -> list[dict[str, Any]]:
     return [deepcopy(dict(plot)) for plot in panel.analysis.get("fluoro_layout_plots", []) if isinstance(plot, Mapping)]
 
 
-def layout_context_hash(panel: FluorescencePanel) -> str:
-    return _layout_context_hash(panel)
+def layout_context_hash(panel: FluorescencePanel, *, image_uid=None, include_plots=True) -> str:
+    return _layout_context_hash(panel,image_uid=image_uid,include_plots=include_plots)
 
 
-def _layout_context_hash(panel: FluorescencePanel) -> str:
+def _layout_context_hash(panel: FluorescencePanel, *, image_uid=None, include_plots=True) -> str:
     return sha256_json(
         {
             "panel_uuid": panel.panel_uuid,
-            "active_image_uid": panel.data.get("active_image_uid", ""),
-            "images_layout": _images_layout_payload(panel),
-            "fluoro_layout_plots": _layout_plot_payload(panel),
+            "active_image_uid": panel.data.get("active_image_uid", "") if image_uid is None else image_uid,
+            "images_layout": {uid: layout for uid, layout in _images_layout_payload(panel).items()
+                              if image_uid is None or uid == image_uid},
+            "fluoro_layout_plots": _layout_plot_payload(panel) if include_plots else [],
         }
     )
 
@@ -751,3 +768,4 @@ def _template_from_scale_bar_object(obj: LayoutObject) -> dict[str, Any]:
         else:
             template["offset_y_fraction"] = max(0.0, (float(obj.y) - target_y) / target_height)
     return template
+

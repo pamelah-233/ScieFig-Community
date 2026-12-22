@@ -101,9 +101,11 @@ def test_build_script_excludes_frozen_internal_icuuc_before_iscc() -> None:
     assert "icuuc.dll" not in script[iscc_block:]
 
 
+# Check the shortcut target and packaging prerequisites.
 def test_getting_started_and_build_instructions() -> None:
     root = Path(__file__).resolve().parents[1]
     assert (root / "resources/Getting_Started.txt").read_text(encoding="utf-8").strip()
     readme = (root / "packaging/README.md").read_text(encoding="utf-8")
     for item in ("PyInstaller", "Inno Setup", "build_r10.ps1", "sciefig_app_icon.ico", "czifile", "openpyxl"):
         assert item in readme
+

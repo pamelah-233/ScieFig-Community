@@ -395,7 +395,7 @@ def test_composer_preflight_does_not_report_stale_when_source_context_hash_match
     assert not any(message["severity"] == "warning" and "generated asset may be stale" in message["message"] for message in messages)
 
 
-def test_composer_preflight_reports_stale_generated_export_item(tmp_path: Path) -> None:
+def test_composer_preflight_does_not_report_deferred_stale_generated_export_item(tmp_path: Path, monkeypatch) -> None:
     _app()
     source_path = _write_png(tmp_path / "source_panel.png", 0xFF808080)
     source_panel = ExternalImagePanel(panel_id="Source WB")
@@ -414,7 +414,13 @@ def test_composer_preflight_reports_stale_generated_export_item(tmp_path: Path) 
 
     messages = canvas.preflight_export(dpi=300)
 
-    assert any(message["severity"] == "warning" and "generated asset may be stale" in message["message"] for message in messages)
+    # 1.3.0 retains basic export preflight; source-staleness notices are deferred.
+    def unexpected_staleness_check(*args, **kwargs):
+        raise AssertionError("1.3.0 preflight must not check for stale generated sources")
+    monkeypatch.setattr(canvas, "_external_panel_is_stale", unexpected_staleness_check)
+    messages = canvas.preflight_export(dpi=300)
+    assert not any("generated asset may be stale" in message["message"] for message in messages)
+    
 
 
 def test_composer_refresh_keeps_generated_external_asset_without_thumbnail(tmp_path: Path) -> None:

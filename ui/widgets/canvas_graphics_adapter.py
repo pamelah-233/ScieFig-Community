@@ -17,11 +17,11 @@ class CanvasHintItem(QGraphicsObject):
         self._text = text
         self._title = title
         self._font = QFont()
-        self._font.setPixelSize(11)
+        self._font.setPixelSize(12)
         self._title_font = QFont(self._font)
-        self._title_font.setPixelSize(14)
-        self._title_font.setBold(True)
-        self._color = QColor("#888888")
+        self._title_font.setPixelSize(15)
+        self._title_font.setWeight(QFont.Weight.DemiBold)
+        self._color = QColor("#a6998d")
         self._width = 480
         self._height = 40
         self.setFlag(self.GraphicsItemFlag.ItemIgnoresTransformations)
@@ -56,7 +56,7 @@ class CanvasHintItem(QGraphicsObject):
         rect = self.boundingRect()
         if self._title:
             painter.setFont(self._title_font)
-            painter.setPen(QColor('#333333'))
+            painter.setPen(QColor('#f0eae2'))
             painter.drawText(QRectF(rect.x(),rect.y(),rect.width(),self._title_height-8),
                              Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, self._title)
             rect.setTop(rect.top()+self._title_height)
@@ -142,7 +142,8 @@ class CanvasGraphicsView(QGraphicsView):
         owner = canvas_owner_of(self)
         spec = getattr(owner,"canvas_spec",None)
         color = getattr(spec,"background_color","#ffffff")
-        paint_canvas_paper(painter,frame,abs(self.transform().m11()),color)
+        empty = self.scene() is not None and canvas_hint_frame(self.scene()) is not None
+        paint_canvas_paper(painter,frame,abs(self.transform().m11()),color,empty=empty)
 
 
 def as_viewport_point(anchor) -> QPoint:

@@ -9,15 +9,15 @@ from PyQt6.QtWidgets import QApplication, QAbstractItemView, QAbstractScrollArea
 
 
 MACOS_COLORS = {
-    '#16130f': '#1e1e1f', '#221d17': '#262525', '#221e18': '#262525',
-    '#211c17': '#171717', '#1c1712': '#262525', '#2c2620': '#2e2c2a',
-    '#342d25': '#37322e', '#38302a': '#3a3734', '#38322a': '#3a3734',
-    '#4a3f36': '#45403b', '#44372c': '#45403b', '#4a3a2d': '#45403b',
-    '#39291f': '#3d322b', '#39281f': '#3d322b', '#30271f': '#312c27',
-    '#f0eae2': '#e9e5df', '#e9dbce': '#e9e5df', '#a39689': '#b4ada5',
-    '#6e6258': '#aaa39b', '#ac9e8e': '#b4ada5', '#b8a899': '#bcb3a8',
-    '#d97757': '#c58d6c', '#e08a6e': '#d39a79', '#f5b092': '#efd1b9',
-    '#ffc19e': '#efd1b9', '#85553e': '#8d6951', '#5a4b40': '#65584d',
+    '#16130f': '#161412', '#221d17': '#1f1b17', '#221e18': '#201c18',
+    '#211c17': '#171411', '#1c1712': '#1b1714', '#2c2620': '#29241f',
+    '#342d25': '#322b24', '#38302a': '#38302a', '#38322a': '#38302a',
+    '#4a3f36': '#463c33', '#44372c': '#463c33', '#4a3a2d': '#463c33',
+    '#39291f': '#3a2920', '#39281f': '#3a2920', '#30271f': '#2f2721',
+    '#f0eae2': '#f0eae2', '#e9dbce': '#f0eae2', '#a39689': '#b4a89c',
+    '#6e6258': '#9e9185', '#ac9e8e': '#b4a89c', '#b8a899': '#bfb3a6',
+    '#d97757': '#d97757', '#e08a6e': '#e2886a', '#f5b092': '#f0cab3',
+    '#ffc19e': '#ffe0cc', '#85553e': '#8f5d44', '#5a4b40': '#5d4d41',
 }
 
 
@@ -89,17 +89,17 @@ def configure_application(app):
     app.setFont(font)
     palette = QPalette()
     for role, color in (
-        (QPalette.ColorRole.Window, "#1e1e1f"),
-        (QPalette.ColorRole.WindowText, "#e9e5df"),
-        (QPalette.ColorRole.Base, "#262525"),
-        (QPalette.ColorRole.AlternateBase, "#2e2c2a"),
-        (QPalette.ColorRole.Text, "#e9e5df"),
-        (QPalette.ColorRole.Button, "#2e2c2a"),
-        (QPalette.ColorRole.ButtonText, "#e9e5df"),
-        (QPalette.ColorRole.Highlight, "#8d6951"),
-        (QPalette.ColorRole.HighlightedText, "#ffffff"),
-        (QPalette.ColorRole.ToolTipBase, "#342d25"),
-        (QPalette.ColorRole.ToolTipText, "#f0eae2"),
+        (QPalette.ColorRole.Window, "#181512"),
+        (QPalette.ColorRole.WindowText, "#f0eae2"),
+        (QPalette.ColorRole.Base, "#1f1b17"),
+        (QPalette.ColorRole.AlternateBase, "#26211c"),
+        (QPalette.ColorRole.Text, "#f0eae2"),
+        (QPalette.ColorRole.Button, "#2a241f"),
+        (QPalette.ColorRole.ButtonText, "#f0eae2"),
+        (QPalette.ColorRole.Highlight, "#d97757"),
+        (QPalette.ColorRole.HighlightedText, "#1f130d"),
+        (QPalette.ColorRole.ToolTipBase, "#2b241f"),
+        (QPalette.ColorRole.ToolTipText, "#f3ede6"),
     ):
         palette.setColor(role, QColor(color))
     app.setPalette(palette)

@@ -217,10 +217,19 @@ class SharedLayoutControls(QWidget):
 
     @staticmethod
     def _show_color(button,colors):
+        # Crisp live color swatch indicator on SharedLayoutControls color buttons
         value=next(iter(colors)) if len(colors)==1 else None
         button.setText(value or '—')
         button.setProperty('current_color',value)
         button.setToolTip(value or '混合 / Mixed')
+        if value and value != 'transparent' and QColor(value).isValid():
+            button.setStyleSheet(
+                f'text-align:left; padding:3px 8px; border:1px solid #453a31;'
+                f' border-left:18px solid {value}; border-radius:5px;'
+            )
+        else:
+            button.setStyleSheet('')
+        
 
     def retranslate(self):
         zh=get_language()=='zh'

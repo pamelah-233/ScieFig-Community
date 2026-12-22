@@ -352,13 +352,30 @@ def test_native_annotation_lock_survives_rebuild(tmp_path,module):
             panel.import_image(path)
             workspace=window.fluoro_workspace;workspace.set_panel(panel);workspace.set_step(4)
             canvas=workspace.canvas
-        controller=window.layout_edit_controller
+            # The same offscreen legacy scene used for native IF export.
+            canvas.set_step(4)
+        controller=LayoutEditController(window)
         controller.set_target(module,panel,canvas,workspace)
         controller.add('rectangle',QRectF(20,20,80,60),{})
         assert controller.tools.toggle_lock()
         controller._refresh()
         shape=next(i for i in canvas.scene.items() if i.data(0) in {'wb_free_annotation','fluoro_layout_shape'})
         assert shape.layout_object.locked
+        controller.set_target()
+        def annotation_layout(source):
+            if module == 'fluoro':
+                return source.active_image()['layout_shapes']
+            return source.data['wb_layout']
+        previous=deepcopy(annotation_layout(panel))
+        window.results.enter(panel)
+        assert annotation_layout(panel)==previous
+        file=tmp_path/'legacy-lock.sfig'
+        window.project.save_sfig(file)
+        reopened=Project.load_sfig(file)
+        try:
+            assert annotation_layout(reopened.get_panel(panel.panel_uuid))==previous
+        finally:
+            reopened.dispose()
     finally:
         window._capture_clean_project_baseline();window.close();APP.processEvents()
 
@@ -376,8 +393,28 @@ def test_histology_groups_are_not_overwritten_by_cached_layout_root(tmp_path,mod
         panel=getattr(window,f'_active_{module}_panel')()
         image=QImage(80,60,QImage.Format.Format_RGB32);image.fill(Qt.GlobalColor.darkGreen)
         path=tmp_path/'image.png';assert image.save(str(path));panel.import_image(path)
-        getattr(window,f'show_{module}_layout')();APP.processEvents();window._sync_shared_layout_editor()
-        controller=window.layout_edit_controller
+        # Recreate the original annotation canvas with the same production
+        # adapters. The current result list must not rewrite legacy groups.
+        from importlib import import_module
+        from types import SimpleNamespace
+        from ui.widgets.layout_editor_canvas import LayoutEditorCanvas
+        from ui.panels.result_workspace import result_item
+        adapter=import_module(f'ui.layout_adapters.{module}_layout_adapter')
+        spec=getattr(adapter,f'{module}_canvas_spec')
+        objects=getattr(adapter,f'{module}_layout_objects')
+        apply=getattr(adapter,f'apply_{module}_layout_objects')
+        canvas=LayoutEditorCanvas(window)
+        pixmap=getattr(window,f'_{module}_layout_pixmap_provider')(panel,None)
+        def persist():
+            apply(panel,canvas.layout_objects(),append_audit=False)
+        def refresh():
+            canvas.set_layout_objects(spec(panel),objects(panel),pixmap,svg_text_changed_callback=persist)
+        refresh()
+        workspace=SimpleNamespace(_layout_pixmap_provider=pixmap,
+                                  persist_layout_edits=persist,
+                                  _refresh_layout_after_scale_bar_change=refresh)
+        controller=LayoutEditController(window)
+        controller.set_target(module,panel,canvas,workspace)
         controller.add('rectangle',QRectF(20,20,80,60),{})
         controller.add('arrow',QRectF(140,20,80,60),{})
         for item in controller.tools.canvas.view.object_interaction.items():
@@ -387,6 +424,22 @@ def test_histology_groups_are_not_overwritten_by_cached_layout_root(tmp_path,mod
         assert len(groups)==1
         controller._refresh()
         assert controller.tools.groups()==groups
+        controller.set_target()
+        previous=deepcopy(panel.data[f'{module}_layout'])
+        getattr(window,f'show_{module}_layout')()
+        assert window.results.active() and window.results.editor is not None
+        assert panel.data[f'{module}_layout']==previous
+        file=tmp_path/'legacy-group.sfig'
+        window.project.save_sfig(file)
+        reopened=Project.load_sfig(file)
+        try:
+            saved=reopened.get_panel(panel.panel_uuid)
+            assert saved.data[f'{module}_layout']==previous
+            item=result_item(saved,f'{module}_layout',85,55)
+            painted=window._render_composer_source_visual(saved,item,tmp_path/'layout')
+            assert painted.is_file() and painted.stat().st_size>100
+        finally:
+            reopened.dispose()
     finally:
         window._capture_clean_project_baseline();window.close();APP.processEvents()
 

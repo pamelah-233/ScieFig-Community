@@ -6,6 +6,7 @@ the only unit owned here is the persisted font size, which is always points.
 """
 
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
@@ -437,8 +438,9 @@ class SharedTextItem(QGraphicsTextItem):
         self.setVisible(not layout_object.hidden)
         self.set_flags_for_locked(layout_object.locked)
         self._load_document()
-        from ui.widgets.shared_layout_shapes import SharedResizeHandle
+        from ui.widgets.shared_layout_shapes import SharedResizeHandle, SharedRotateHandle
         self.handles={role:SharedResizeHandle(self,role) for role in ('nw','ne','se','sw')}
+        self.rotate_handle = SharedRotateHandle(self)
         self.resize_handles_enabled=True
         self.update_handles()
         self._edits.enabled = True
@@ -447,9 +449,13 @@ class SharedTextItem(QGraphicsTextItem):
         if not hasattr(self,'handles'):return
         width=max(1.0,self.textWidth())
         height=max(self.boundingRect().height(),self.layout_object.height)
+        show = self.resize_handles_enabled and self.isSelected() and not self.is_editing and not self.is_read_only
         for role,point in {'nw':QPointF(0,0),'ne':QPointF(width,0),'se':QPointF(width,height),'sw':QPointF(0,height)}.items():
             self.handles[role].setPos(point)
-            self.handles[role].setVisible(self.resize_handles_enabled and self.isSelected() and not self.is_editing and not self.is_read_only)
+            self.handles[role].setVisible(show)
+        if hasattr(self, 'rotate_handle'):
+            self.rotate_handle.setPos(QPointF(width * 0.5, 0.0))
+            self.rotate_handle.setVisible(show)
 
     @property
     def is_editing(self) -> bool:
@@ -665,17 +671,26 @@ class SharedTextItem(QGraphicsTextItem):
         width: float,
         height: float | None = None,
         *,
+        rotation_deg: float | None = None,
         modifiers: Qt.KeyboardModifier = Qt.KeyboardModifier.NoModifier,
     ) -> None:
         del modifiers
         with self._edits.transaction():
             self.prepareGeometryChange()
-            self.setPos(float(x), float(y))
-            self.setTextWidth(max(1.0, float(width)))
+            self._suspend_callbacks = True
+            try:
+                self.setPos(float(x), float(y))
+                self.setTextWidth(max(1.0, float(width)))
+                if rotation_deg is not None:
+                    self.setRotation(float(rotation_deg))
+            finally:
+                self._suspend_callbacks = False
             payload = self.layout_object.to_dict()
             payload['width'] = max(1.0,float(width))
             if height is not None:
                 payload["height"] = max(0.0, float(height))
+            if rotation_deg is not None:
+                payload["rotation_deg"] = float(rotation_deg)
             self.layout_object = LayoutObject.from_dict(payload)
             self._notify_geometry_changed()
             self.update_handles()
@@ -858,3 +873,4 @@ def apply_text_style(layout_object: LayoutObject, style: Mapping[str, Any]) -> L
 
 
 update_text_style = apply_text_style
+

@@ -1,4 +1,5 @@
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 from collections import Counter
 from copy import deepcopy
@@ -22,6 +23,7 @@ from core.io.migrations.ihc_hscore_v611 import migrate_ihc_hscore_v611
 from core.models.composer import ComposerFigure
 from core.models.external_image_panel import ExternalImagePanel
 from core.models.panel import panel_from_dict
+from core.models.composer import UnsupportedComposite
 from core.models.project import Project
 from core.schema_migration import migrate_project_payload
 from core.utils.hashing import sha256_bytes, sha256_file, sha256_json
@@ -639,6 +641,8 @@ def _remap_extracted_paths(project: Project, extract_root: Path) -> None:
     for panel in project.panels:
         previous_image_path = panel.data.get("image_path")
         raw_copy_path = str(panel.data.get("raw_copy_path", "")).strip()
+        if not raw_copy_path and panel.panel_type == "western_blot" and previous_image_path:
+            raw_copy_path = f"data/wb/{Path(previous_image_path).name}"
         if raw_copy_path:
             extracted_raw = extract_root / Path(raw_copy_path)
             if extracted_raw.exists():
@@ -693,6 +697,36 @@ def _remap_extracted_paths(project: Project, extract_root: Path) -> None:
                 if extracted_image.is_file():
                     image["source_path"] = str(extracted_image)
         if str(panel.panel_type) == "western_blot":
+            # Only carry forward links that matched before archive paths were relocated.
+            from core.chart_payload import layout_export_item_from_panel
+            from ui.layout_adapters.chart_adapter import result_context_hash
+            from ui.layout_adapters.wb_layout_adapter import layout_context_hash
+            # Older re-saved full blots may still be bound to the original source path.
+            strips = panel.data.get("band_strips", [])
+            original_view = None
+            if len(strips) == 1 and previous_image_path and strips[0].get("embedded_image_path"):
+                from copy import copy
+                original_view = copy(panel)
+                layout = deepcopy(panel.data.get("wb_layout", {}))
+                for band in layout.get("bands", []):
+                    if not band.get("strip_id") and band.get("image_path") == strips[0].get("image_path"):
+                        band["image_path"] = previous_image_path
+                original_view.data = dict(panel.data, wb_layout=layout)
+            links = []
+            for asset in project.panels:
+                data = asset.data
+                if data.get("source_panel_uuid") != panel.panel_uuid or data.get("export_item_key") != "wb_layout":
+                    continue
+                item = layout_export_item_from_panel(asset)
+                if item is None:
+                    continue
+                for view in (panel, original_view):
+                    if view is None:
+                        continue
+                    signature = result_context_hash(view, item) if data.get("single_result") else layout_context_hash(view)
+                    if signature and signature == data.get("source_context_hash"):
+                        links.append((data, item))
+                        break
             path_map = {previous_image_path: panel.data.get("image_path")}
             extracted_by_strip = {}
             for strip in panel.data.get("band_strips", []):
@@ -717,6 +751,9 @@ def _remap_extracted_paths(project: Project, extract_root: Path) -> None:
                     new_path = path_map.get(old_path) if old_path else None
                 if new_path:
                     record["image_path"] = new_path
+            for data, item in links:
+                data["source_context_hash"] = (result_context_hash(panel, item) if data.get("single_result")
+                                               else layout_context_hash(panel))
 
 
 def load_project(path: str | Path) -> Project:
@@ -755,6 +792,8 @@ def load_project(path: str | Path) -> Project:
                         raise ValueError(f"Invalid composer member: {_member_display_name(composer_path)}")
                     try:
                         composer_figures.append(ComposerFigure.from_dict(composer_payload))
+                    except UnsupportedComposite:
+                        raise
                     except (KeyError, TypeError, ValueError) as exc:
                         raise ValueError(f"Invalid composer member: {_member_display_name(composer_path)}") from exc
 
@@ -778,3 +817,4 @@ def load_project(path: str | Path) -> Project:
         elif extract_root is not None:
             shutil.rmtree(extract_root, ignore_errors=True)
         raise
+

@@ -1,4 +1,5 @@
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 from copy import deepcopy
 from dataclasses import asdict
@@ -226,6 +227,7 @@ class ImageBrowserWorkspace(QWidget):
         self.thumbnail_list.setSpacing(8)
         self.thumbnail_list.setUniformItemSizes(True)
         self.thumbnail_list.setMinimumHeight(100)
+        self.thumbnail_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.thumbnail_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.thumbnail_list.currentItemChanged.connect(self._on_current_item_changed)
         self.thumbnail_list.itemSelectionChanged.connect(self._update_candidate_button)
@@ -301,6 +303,10 @@ class ImageBrowserWorkspace(QWidget):
         self.calibration_label.setWordWrap(True)
         layout.addWidget(self.metadata_label)
         layout.addWidget(self.calibration_label)
+        # Hide empty metadata/calibration labels to avoid blank vertical gap above scale bar
+        self.metadata_label.hide()
+        self.calibration_label.hide()
+        
 
         self.scale_bar_checkbox = bind_i18n(QCheckBox(), "viewer_show_calibrated_scale_bar")
         bind_i18n(self.scale_bar_checkbox, 'viewer_show_calibrated_scale_bar_tip', 'toolTip')
@@ -579,9 +585,15 @@ class ImageBrowserWorkspace(QWidget):
         self.canvas.clear_figure()
         self.canvas._bind_empty_copy()
         self.folder_path_label.setText(str(self._folder))
-        self.thumbnail_list.clear()
+        from PyQt6.QtCore import QSignalBlocker
+        with QSignalBlocker(self.thumbnail_list):
+            self.thumbnail_list.clear()
         self.metadata_label.clear()
         self.calibration_label.clear()
+        # Keep empty metadata/calibration labels collapsed
+        self.metadata_label.hide()
+        self.calibration_label.hide()
+        
         self._set_error("")
         self._update_candidate_button()
         self._sync_navigation()
@@ -638,6 +650,7 @@ class ImageBrowserWorkspace(QWidget):
             self._cached_image = None
             self.canvas.clear_figure()
             self._show_slide_mode(True)
+            self._sync_navigation()
             self._set_error('')
             self.status_changed.emit(tr('viewer_slide_opening'))
             self._start_job(self._generation, 'slide', resolved, lambda: self._open_slide(resolved))
@@ -1155,9 +1168,15 @@ class ImageBrowserWorkspace(QWidget):
             self.canvas.clear_figure()
             self.canvas._bind_empty_copy()
             self.folder_path_label.clear()
-            self.thumbnail_list.clear()
+            from PyQt6.QtCore import QSignalBlocker
+            with QSignalBlocker(self.thumbnail_list):
+                self.thumbnail_list.clear()
             self.metadata_label.clear()
             self.calibration_label.clear()
+            # Keep empty metadata/calibration labels collapsed on reset
+            self.metadata_label.hide()
+            self.calibration_label.hide()
+            
             self._set_error("")
             self._update_candidate_button()
             self._sync_navigation()
@@ -1392,6 +1411,10 @@ class ImageBrowserWorkspace(QWidget):
             self.calibration_label.setText(f'{x:g} µm/px' if x == y else f'X: {x:g} · Y: {y:g} µm/px')
         else:
             self.calibration_label.setText(tr('viewer_scale_bar_no_calibration'))
+        # Reveal metadata/calibration labels once populated
+        self.metadata_label.setVisible(bool(self.metadata_label.text()))
+        self.calibration_label.setVisible(bool(self.calibration_label.text()))
+        
 
     def _item_for_path(self, path: Path) -> QListWidgetItem | None:
         target = str(path)
@@ -1424,3 +1447,4 @@ class ImageBrowserWorkspace(QWidget):
         pixmap = QPixmap(176, 132)
         pixmap.fill(QColor("#3a342f"))
         return QIcon(pixmap)
+

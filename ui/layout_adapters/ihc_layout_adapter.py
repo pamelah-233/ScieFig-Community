@@ -10,6 +10,7 @@ from ui.layout_adapters.chart_adapter import export_item_with_plot_payload
 from core.layout_scale_bar import (
     ensure_layout_scale_bar_states,
     ensure_layout_scale_bar_template,
+    resolve_layout_scale_bar_template,
     normalize_scale_bar_template,
     presentation_layout_scale_state,
     scale_bar_layout_object,
@@ -212,10 +213,13 @@ def _scale_bar_objects(panel: IHCPanel, layout: Mapping[str, Any], context_hash:
         return []
     target_rect = _output_rect(output)
     target_output_key = IHC_OVERLAY_EXPORT_KEY if overlay else IHC_SOURCE_IMAGE_KEY
-    template = ensure_layout_scale_bar_template(image.get("measurement_scale_bar"), layout.get("scale_bar_template"))
+    measurement_scale = image.get("measurement_scale_bar")
+    template = ensure_layout_scale_bar_template(
+        measurement_scale, resolve_layout_scale_bar_template(layout, measurement_scale),
+    )
     objects: list[LayoutObject] = []
     for state in ensure_layout_scale_bar_states(
-        measurement_scale=image.get("measurement_scale_bar"),
+        measurement_scale=measurement_scale,
         existing_states=layout.get("scale_bars"),
         target_ids=[image_uid],
     ):
@@ -231,7 +235,7 @@ def _scale_bar_objects(panel: IHCPanel, layout: Mapping[str, Any], context_hash:
             source_metadata=dict(image.get("metadata", {})),
             template=template,
             state=dict(state),
-            measurement_scale=image.get("measurement_scale_bar"),
+            measurement_scale=measurement_scale,
             z_order=320,
         )
         payload = obj.to_dict()

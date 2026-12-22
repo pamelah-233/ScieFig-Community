@@ -407,4 +407,3 @@ class LayoutEditController(QObject):
             if isinstance(item,SharedTextItem) and item.is_editing:
                 item.finish_edit(commit=True);break
         self._persist()
-

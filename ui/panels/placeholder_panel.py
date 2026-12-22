@@ -1,4 +1,5 @@
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 from pathlib import Path
 import re
@@ -275,7 +276,6 @@ class DataInputPanel(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self.setFixedHeight(112)
         self._qpcr_layout_mode = False
-        self.qpcr_layout_tools_panel: QWidget | None = None
         self.current_module = ""
         self.analysis: dict[str, dict] = {}
 
@@ -315,14 +315,6 @@ class DataInputPanel(QFrame):
         self.qpcr_to_composer_button = QPushButton("Add qPCR Plots")
         self.qpcr_preview_button = QPushButton("Preview")
         self.qpcr_layout_button = QPushButton("Layout")
-        self.qpcr_add_text_button = QPushButton("Add Text")
-        self.qpcr_add_shape_button = QPushButton("Add Shape")
-        self.qpcr_same_size_button = QPushButton("Same Size")
-        self.qpcr_align_row_button = QPushButton("Align Row")
-        self.qpcr_align_column_button = QPushButton("Align Column")
-        self.qpcr_distribute_h_button = QPushButton("Dist H")
-        self.qpcr_distribute_v_button = QPushButton("Dist V")
-        self.qpcr_delete_selected_button = QPushButton("Delete")
         self.qpcr_step_buttons: list[QPushButton] = []
         self.qpcr_step_nav = QWidget()
         self.qpcr_step_nav.setObjectName("QPCRWorkflowStepNav")
@@ -478,6 +470,7 @@ class DataInputPanel(QFrame):
         self.wb_density_chart_container = QWidget()
         self.wb_density_chart_layout = QVBoxLayout(self.wb_density_chart_container)
         self.wb_density_chart_layout.setContentsMargins(0, 0, 0, 0)
+        self.wb_stats_target_combo = QComboBox()
         self.wb_stats_group_table = QTableWidget(0, 3)
         self.wb_stats_group_table.setHorizontalHeaderLabels(["Lane", "Group", "Include"])
         self.wb_stats_group_table.setMaximumHeight(170)
@@ -1012,6 +1005,9 @@ class DataInputPanel(QFrame):
         self.brightfield_he_fiber_cellpose_diameter_spin.setValue(90.)
         self.brightfield_he_fiber_cellpose_diameter_spin.setSuffix(' px')
         bind_i18n(self.brightfield_he_fiber_cellpose_diameter_spin, 'cellpose_diameter_hint', 'toolTip')
+        # Optional H&E void filter
+        self.brightfield_he_filter = bind_i18n(QCheckBox(), 'he_filter_non_muscle')
+        bind_i18n(self.brightfield_he_filter, 'he_filter_non_muscle_tip', 'toolTip')
         self.brightfield_he_fiber_method_combo.setCurrentIndex(0)
         bind_i18n(self.brightfield_he_fiber_method_combo, "he_fiber_method_tooltip", "toolTip")
         self.brightfield_he_fiber_foreground_combo = QComboBox()
@@ -1375,6 +1371,8 @@ class DataInputPanel(QFrame):
         he_fiber_tuning_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         he_fiber_tuning_form.addRow(self._i18n_form_label("he_fiber_segmentation_method"), self.brightfield_he_fiber_method_combo)
         he_fiber_tuning_form.addRow(self._i18n_form_label('cellpose_object_diameter'), self.brightfield_he_fiber_cellpose_diameter_spin)
+        # Optional H&E void filter
+        he_fiber_tuning_form.addRow(self.brightfield_he_filter)
         he_fiber_tuning_form.addRow(self.brightfield_he_fiber_model_hint)
         he_fiber_tuning_form.addRow(self._i18n_form_label("he_fiber_foreground_sensitivity"), self.brightfield_he_fiber_foreground_combo)
         splitting_row = QWidget()
@@ -1526,7 +1524,8 @@ class DataInputPanel(QFrame):
         brightfield_stats_layout.addLayout(brightfield_stats_actions)
         brightfield_stats_layout.addWidget(self.brightfield_stats_result_table)
         brightfield_stats_layout.addWidget(self.brightfield_stats_summary_label)
-        brightfield_stats_layout.addWidget(QLabel("H&E Fiber Area statistics"))
+        self.bf_statistics_title=QLabel(tr('he_fiber_statistics_label'))
+        brightfield_stats_layout.addWidget(self.bf_statistics_title)
         brightfield_stats_layout.addWidget(self.brightfield_ai_stats_result_table)
         brightfield_stats_layout.addWidget(self.brightfield_ai_stats_summary_label)
         brightfield_stats_layout.addWidget(self.brightfield_export_chart_png_button)
@@ -1567,14 +1566,6 @@ class DataInputPanel(QFrame):
         for widget in [
             self.qpcr_preview_button,
             self.qpcr_layout_button,
-            self.qpcr_add_text_button,
-            self.qpcr_add_shape_button,
-            self.qpcr_same_size_button,
-            self.qpcr_align_row_button,
-            self.qpcr_align_column_button,
-            self.qpcr_distribute_h_button,
-            self.qpcr_distribute_v_button,
-            self.qpcr_delete_selected_button,
         ]:
             qpcr_layout_tools_row.addWidget(widget)
         qpcr_layout_tools_row.addStretch(1)
@@ -1700,6 +1691,11 @@ class DataInputPanel(QFrame):
         wb_staging_buttons.addWidget(self.wb_strip_delete_button)
         wb_staging_layout.addLayout(wb_staging_buttons)
         wb_staging_layout.addWidget(self.wb_import_strip_button)
+        # Non-quantitative layout
+        # Lightweight UI translation
+        from ui.labels import label as layout_label
+        self.precut=QPushButton(layout_label('已裁条带直接排版…','Precut strips to Layout…'))
+        wb_staging_layout.addWidget(self.precut)
 
         self.wb_context_panel = QFrame()
         self.wb_context_panel.setObjectName("DataPanel")
@@ -1816,6 +1812,7 @@ class DataInputPanel(QFrame):
         stats_layout.addWidget(stats_hint)
         stats_layout.addWidget(self.wb_stats_group_table)
         stats_form = QFormLayout()
+        stats_form.addRow(self._i18n_form_label("wb_target_protein"), self.wb_stats_target_combo)
         stats_form.addRow(self._i18n_form_label("reference_group"), self.wb_stats_reference_group_combo)
         stats_form.addRow(self._i18n_form_label("test"), self.wb_stats_test_combo)
         stats_layout.addLayout(stats_form)
@@ -1946,14 +1943,6 @@ class DataInputPanel(QFrame):
         self.qpcr_layout_tool_widgets = [
             self.qpcr_preview_button,
             self.qpcr_layout_button,
-            self.qpcr_add_text_button,
-            self.qpcr_add_shape_button,
-            self.qpcr_same_size_button,
-            self.qpcr_align_row_button,
-            self.qpcr_align_column_button,
-            self.qpcr_distribute_h_button,
-            self.qpcr_distribute_v_button,
-            self.qpcr_delete_selected_button,
         ]
         self._bind_static_i18n()
         self.retranslate()
@@ -1970,14 +1959,6 @@ class DataInputPanel(QFrame):
             ("qpcr_to_composer_button", "add_qpcr_plots", "text"),
             ("qpcr_preview_button", "v9_preview", "text"),
             ("qpcr_layout_button", "layout", "text"),
-            ("qpcr_add_text_button", "add_text", "text"),
-            ("qpcr_add_shape_button", "add_shape", "text"),
-            ("qpcr_same_size_button", "same_size", "text"),
-            ("qpcr_align_row_button", "align_row", "text"),
-            ("qpcr_align_column_button", "align_column", "text"),
-            ("qpcr_distribute_h_button", "distribute_h", "text"),
-            ("qpcr_distribute_v_button", "distribute_v", "text"),
-            ("qpcr_delete_selected_button", "delete", "text"),
             ("wb_apply_crop_button", "apply_crop", "text"),
             ("wb_roi_mode_button", "select_roi", "text"),
             ("wb_full_blot_button", "full_length_blot", "text"),
@@ -2410,6 +2391,19 @@ class DataInputPanel(QFrame):
     def retranslate(self) -> None:
         retranslate_bound_widgets(self)
         retranslate_bound_widgets(self.wb_context_stack)
+        # Keep instrument, statistical method and WB geometry IDs stable.
+        from core.utils.i18n import translate_result_options
+        from ui.labels import label as L
+        self.precut.setText(L('已裁条带直接排版…','Arrange precut strips…'))
+        for combo in (self.instrument_combo,self.wb_lane_position_combo,self.wb_protein_side_combo,
+                      self.wb_marker_side_combo,self.wb_density_bg_method_combo,self.wb_density_polarity_combo,
+                      self.wb_stats_test_combo,self.ihc_stats_test_combo,self.brightfield_stats_test_combo):
+            translate_result_options(combo)
+        if self.ihc_threshold_status_label.text() in ('Measurement Status: awaiting analysis.','等待分析','Awaiting analysis'):
+            self.ihc_threshold_status_label.setText(L('等待分析','Awaiting analysis'))
+        self.bf_statistics_title.setText(tr('he_fiber_statistics_label'))
+        if self.wb_loading_control_combo.count():
+            self.wb_loading_control_combo.setItemText(0,L('无','None'))
         retranslate_bound_widgets(self.ihc_context_stack)
         for index, task in enumerate(("ihc", "transwell", "scratch")):
             self.ihc_measure_task.setItemText(index, tr(f"ihc_task_{task}"))
@@ -2418,6 +2412,7 @@ class DataInputPanel(QFrame):
         retranslate_bound_widgets(self.brightfield_context_stack)
         for label,key,defaults in (
             (self.wb_density_qc_label,'no_measurements_yet',('No measurements yet.','尚无测量结果。')),
+            (self.ihc_stats_summary_label,'no_statistics_yet',('No statistics yet.','尚无统计结果。')),
             (self.wb_stats_summary_label,'no_statistics_yet',('No statistics yet.','尚无统计结果。')),
             (self.wb_integrity_label,'wb_integrity_unavailable',('Integrity badge unavailable','完整性状态暂不可用')),
         ):
@@ -2480,14 +2475,6 @@ class DataInputPanel(QFrame):
         self.qpcr_to_composer_button.setText(tr("add_qpcr_plots"))
         self.qpcr_preview_button.setText(tr("v9_preview"))
         self.qpcr_layout_button.setText(tr("layout"))
-        self.qpcr_add_text_button.setText(tr("add_text"))
-        self.qpcr_add_shape_button.setText(tr("add_shape"))
-        self.qpcr_same_size_button.setText(tr("same_size"))
-        self.qpcr_align_row_button.setText(tr("align_row"))
-        self.qpcr_align_column_button.setText(tr("align_column"))
-        self.qpcr_distribute_h_button.setText(tr("distribute_h"))
-        self.qpcr_distribute_v_button.setText(tr("distribute_v"))
-        self.qpcr_delete_selected_button.setText(tr("delete"))
         if hasattr(self, "qpcr_instrument_label"):
             self.qpcr_instrument_label.setText(tr("instrument"))
             self.qpcr_import_group.setTitle(tr("import"))
@@ -2768,29 +2755,11 @@ class DataInputPanel(QFrame):
         return self.brightfield_context_panel
 
 
-    def set_qpcr_layout_tools_panel(self, panel: QWidget) -> None:
-        layout = self.layout()
-        if layout is None:
-            return
-        if self.qpcr_layout_tools_panel is not None:
-            layout.removeWidget(self.qpcr_layout_tools_panel)
-            self.qpcr_layout_tools_panel.setParent(None)
-        self.qpcr_layout_tools_panel = panel
-        panel.setParent(self)
-        panel.setMinimumWidth(0)
-        panel.setMaximumWidth(16777215)
-        panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        context_index = layout.indexOf(self.qpcr_context_panel)
-        layout.insertWidget(context_index + 1 if context_index >= 0 else 0, panel, 1)
-        panel.setVisible(False)
-
     def set_qpcr_layout_mode(self, enabled: bool) -> None:
         if self.current_module != "qpcr":
             return
         self._qpcr_layout_mode = bool(enabled)
         self.qpcr_context_panel.setVisible(not enabled)
-        if self.qpcr_layout_tools_panel is not None:
-            self.qpcr_layout_tools_panel.setVisible(enabled)
         compact_hidden_widgets = [
             self.title,
             self.detail,
@@ -2807,14 +2776,6 @@ class DataInputPanel(QFrame):
             self.qpcr_to_composer_button,
             self.qpcr_preview_button,
             self.qpcr_layout_button,
-            self.qpcr_add_text_button,
-            self.qpcr_add_shape_button,
-            self.qpcr_same_size_button,
-            self.qpcr_align_row_button,
-            self.qpcr_align_column_button,
-            self.qpcr_distribute_h_button,
-            self.qpcr_distribute_v_button,
-            self.qpcr_delete_selected_button,
             self.preview_table,
             self.qpcr_group_table,
             self.summary,
@@ -2840,14 +2801,6 @@ class DataInputPanel(QFrame):
         self._sync_qpcr_export_action_visibility()
         self.qpcr_preview_button.setVisible(False)
         self.qpcr_layout_button.setVisible(False)
-        self.qpcr_add_text_button.setVisible(False)
-        self.qpcr_add_shape_button.setVisible(False)
-        self.qpcr_same_size_button.setVisible(False)
-        self.qpcr_align_row_button.setVisible(False)
-        self.qpcr_align_column_button.setVisible(False)
-        self.qpcr_distribute_h_button.setVisible(False)
-        self.qpcr_distribute_v_button.setVisible(False)
-        self.qpcr_delete_selected_button.setVisible(False)
         self.preview_table.setVisible(True)
         self.qpcr_group_table.setVisible(True)
         self.summary.setVisible(True)
@@ -2944,6 +2897,8 @@ class DataInputPanel(QFrame):
             "he_fiber_splitting_sensitivity": int(self.brightfield_he_fiber_splitting_slider.value()),
             "he_fiber_segmentation_method": str(self.brightfield_he_fiber_method_combo.currentData() or HE_FIBER_METHOD_CELLPOSE),
             "he_fiber_cellpose_diameter_px": self.brightfield_he_fiber_cellpose_diameter_spin.value(),
+            # Optional H&E void filter
+            "he_filter_non_muscle": self.brightfield_he_filter.isChecked(),
         }
 
     def _update_he_fiber_splitting_label(self, value: int) -> None:
@@ -2958,6 +2913,10 @@ class DataInputPanel(QFrame):
         self.brightfield_he_fiber_cellpose_diameter_spin.blockSignals(True)
         self.brightfield_he_fiber_cellpose_diameter_spin.setValue(float(payload.get('he_fiber_cellpose_diameter_px', 90.)))
         self.brightfield_he_fiber_cellpose_diameter_spin.blockSignals(False)
+        # Optional H&E void filter
+        blocked = self.brightfield_he_filter.blockSignals(True)
+        self.brightfield_he_filter.setChecked(bool(payload.get('he_filter_non_muscle', False)))
+        self.brightfield_he_filter.blockSignals(blocked)
         foreground_raw = payload.get("he_fiber_foreground_sensitivity", 50)
         foreground = 50 if foreground_raw is None else int(foreground_raw)
         nearest = min((35, 50, 65), key=lambda item: abs(item - foreground))
@@ -2981,6 +2940,8 @@ class DataInputPanel(QFrame):
         cellpose = self.brightfield_he_fiber_method_combo.currentData() in HE_FIBER_CELLPOSE_MODELS
         self.he_fiber_tuning_form.setRowVisible(self.brightfield_he_fiber_cellpose_diameter_spin, cellpose)
         self.brightfield_he_fiber_cellpose_diameter_spin.setEnabled(cellpose)
+        # Optional H&E void filter
+        self.he_fiber_tuning_form.setRowVisible(self.brightfield_he_filter, cellpose)
         self.brightfield_he_fiber_method_combo.setEnabled(True)
         self.brightfield_he_fiber_foreground_combo.setEnabled(anti)
         self.brightfield_he_fiber_splitting_slider.setEnabled(anti)
@@ -3876,16 +3837,17 @@ class DataInputPanel(QFrame):
         self.wb_band_table.blockSignals(False)
         self.wb_loading_control_combo.blockSignals(True)
         self.wb_loading_control_combo.clear()
-        self.wb_loading_control_combo.addItem("None", None)
+        from ui.labels import label as L
+        self.wb_loading_control_combo.addItem(L("无","None"), None)
         for row in range(self.wb_band_table.rowCount()):
             label = self.wb_band_table.item(row, 1).text()
-            self.wb_loading_control_combo.addItem(f"Band {row + 1}" + (f" - {label}" if label else ""), row)
+            self.wb_loading_control_combo.addItem(L(f"条带 {row + 1}",f"Band {row + 1}") + (f" - {label}" if label else ""), row)
         if loading_row is not None:
             self.wb_loading_control_combo.setCurrentIndex(self.wb_loading_control_combo.findData(loading_row))
         self.wb_loading_control_combo.blockSignals(False)
-        self._set_combo_text(self.wb_lane_position_combo, str(layout.get("lane_label_position", "top")))
-        self._set_combo_text(self.wb_protein_side_combo, str(layout.get("protein_label_side", "right")))
-        self._set_combo_text(self.wb_marker_side_combo, str(layout.get("marker_label_side", "left")))
+        self._set_combo_data(self.wb_lane_position_combo, str(layout.get("lane_label_position", "top")))
+        self._set_combo_data(self.wb_protein_side_combo, str(layout.get("protein_label_side", "right")))
+        self._set_combo_data(self.wb_marker_side_combo, str(layout.get("marker_label_side", "left")))
 
     def populate_wb_strips(self, strips: list[dict], selected_index: int | None = None) -> None:
         self.wb_strip_table.blockSignals(True)
@@ -3928,7 +3890,8 @@ class DataInputPanel(QFrame):
             self.wb_density_loading_ctrl_combo.addItem(f"{label}  ({strip_id})", strip_id)
         self.wb_density_reference_lane_combo.clear()
         for index, lane_label in enumerate(lane_labels):
-            self.wb_density_reference_lane_combo.addItem(f"{lane_label}  (Lane {index + 1})", index)
+            from ui.labels import label as L
+            self.wb_density_reference_lane_combo.addItem(L(f"{lane_label}（泳道 {index + 1}）",f"{lane_label}  (Lane {index + 1})"), index)
         ctrl_index = self.wb_density_loading_ctrl_combo.findData(current_ctrl)
         if ctrl_index >= 0:
             self.wb_density_loading_ctrl_combo.setCurrentIndex(ctrl_index)
@@ -3976,7 +3939,21 @@ class DataInputPanel(QFrame):
             self.wb_density_qc_label.setStyleSheet("color: #80C080;")
             self.wb_density_qc_label.setText(tr("no_qc_issues"))
 
-    def populate_wb_stats_controls(self, densitometry_runs: list[dict]) -> None:
+    def populate_wb_stats_controls(self, densitometry_runs: list[dict], selected=None) -> None:
+        from core.wb_statistics import wb_target_names
+        names = wb_target_names(densitometry_runs)
+        combo = self.wb_stats_target_combo
+        prev_block = combo.blockSignals(True)
+        try:
+            combo.clear()
+            if len(names) != 1:
+                combo.addItem(tr('wb_select_target'), None)
+            for name in names:
+                combo.addItem(name, name)
+            combo.setCurrentIndex(max(0, combo.findData(selected)))
+        finally:
+            combo.blockSignals(prev_block)
+        target = combo.currentData()
         existing_groups: dict[str, str] = {}
         existing_includes: dict[str, bool] = {}
         for row in range(self.wb_stats_group_table.rowCount()):
@@ -3992,7 +3969,7 @@ class DataInputPanel(QFrame):
                 existing_includes[lane] = include_widget.isChecked()
         lane_labels: list[str] = []
         from core.wb_statistics import collect_wb_stat_values
-        for lane in collect_wb_stat_values(densitometry_runs):
+        for lane in collect_wb_stat_values(densitometry_runs, target):
             label=str(lane.get('lane_label',''))
             if label and label not in lane_labels:lane_labels.append(label)
         self.wb_stats_group_table.setRowCount(len(lane_labels))
@@ -4088,6 +4065,9 @@ class DataInputPanel(QFrame):
                 export_table.setItem(row, col, item)
         self.wb_stats_export_excel_button.setEnabled(bool(groups or comparisons))
         labels = [f"{item.get('group1')} vs {item.get('group2')}: {item.get('label')}" for item in comparisons]
+        if result.get('target_strip_label'):
+            labels.insert(0, f"{tr('wb_target_protein')}: {result['target_strip_label']}")
+        labels.extend(trf('wb_run_excluded', number=i, reason=tr(reason)) for i, reason in result.get('target_exclusions', []))
         labels.extend(tr(message) for message in result.get('warnings',[]))
         self.wb_stats_summary_label.setText("; ".join(labels) if labels else tr("no_comparison_available"))
 

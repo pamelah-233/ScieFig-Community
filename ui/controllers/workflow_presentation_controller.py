@@ -14,7 +14,6 @@ class WorkflowPresentationController(QObject):
         self.bars, self.footers, self.disclosures, self.headings = {}, {}, [], {}
         self._footer_sources = set()
         self._last_steps = {}
-        self._layout_sections = {}
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.sync)
@@ -224,11 +223,6 @@ class WorkflowPresentationController(QObject):
         self._wrap(window.analysis_state.bars['brightfield'], 'workflow_presets_batch')
         # The current task precedes staging; the original full list remains one click away.
         self.staging_section = self._wrap(window.wb_staging_group, 'strip_staging')
-        self.canvas_sections = dict(
-            wb=self._wrap(window.wb_canvas_tools_group, 'canvas_tools', expanded=True),
-            qpcr=self._wrap(window.qpcr_canvas_tools_group, 'canvas_tools', expanded=True),
-        )
-
     def _flatten_workbenches(self):
         from ui.widgets.workflow_forms import readable_forms
         data=self.window.data_panel
@@ -341,7 +335,7 @@ class WorkflowPresentationController(QObject):
         if step==2 and module in w.measurement_tasks:return w.measurement_tasks[module].primary_action(),None
         if module == 'fluoro':
             return {0: f.import_button, 1: self.buttons[module][2], 3: f.run_fluoro_stats_button,
-                    4: f.send_layout_to_composer_button, 5: f.export_button}.get(step), None
+                    5: f.export_button}.get(step), None
         if module == 'qpcr':
             return {0: d.import_button, 1: d.run_analysis_button, 2: d.qpcr_to_composer_button,
                     3: self.window.v9_shell._action_buttons['export']}.get(step), None
@@ -354,9 +348,9 @@ class WorkflowPresentationController(QObject):
                 d.ihc_measure_task.currentData(), d.ihc_run_analysis_button
             )
             return {0: w.ihc_workspace.import_button, 1: measure,
-                    2: d.ihc_stats_run_button, 3: w.ihc_workspace.send_layout_to_composer_button}.get(step), None
+                    2: d.ihc_stats_run_button, }.get(step), None
         return {0: w.brightfield_workspace.import_button, 1: d.brightfield_preview_mask_button,
-                3: d.brightfield_stats_run_button, 4: w.brightfield_workspace.send_layout_to_composer_button}.get(step), None
+                3: d.brightfield_stats_run_button, }.get(step), None
 
     def sync(self):
         module = self.window.active_module
@@ -378,7 +372,7 @@ class WorkflowPresentationController(QObject):
             self.window.v9_shell.set_workflow_controls(None)
             self.window.v9_shell.stage_tools_container.hide()
             self.window.v9_shell.stage_title_label.setText(tr('cck8_task'))
-            self.window._sync_shared_layout_editor()
+            self.window._sync_editor_shortcuts()
             return
         self.navigation.setVisible(module in self.bars)
         if module not in self.bars:
@@ -394,11 +388,16 @@ class WorkflowPresentationController(QObject):
                 if button.text() != label:
                     button.setText(label)
         w=self.window
-        canvas=(w.qpcr_layout_canvas if w.canvas_stack.currentWidget() is w.qpcr_layout_workspace else w.preview_canvas) if module=='qpcr' else (
+        # Keep step navigation, release the obsolete zoom/selection bar.
+        if w.results.active():
+            w.v9_shell.set_right_panel_available(False)
+            w.v9_shell.show_result_navigation()
+            return
+        canvas=w.preview_canvas if module=='qpcr' else (
             w.wb_canvas if module=='wb' else w.fluoro_workspace.canvas if module=='fluoro' else
             getattr(w,f'{module}_workspace').canvas_stack.currentWidget())
         if module=='wb':
-            canvas.zoom_controls.object_controls.setVisible(w._source_layout_context(module) is not None)
+            canvas.zoom_controls.object_controls.hide()
         self.window.v9_shell.set_workflow_controls(canvas.zoom_controls)
         self.window.v9_shell.stage_title_label.setText('qPCR' if module == 'qpcr' else tr(f'v9_module_{module}'))
         footer = self.footers[module]
@@ -410,9 +409,7 @@ class WorkflowPresentationController(QObject):
         for name, (source_row, group) in self.preview_groups.items():
             group.setVisible(name == module and source_row.isVisibleTo(self.panels[name]))
         self.scales.sync(module, step)
-        self.window._sync_shared_layout_editor()
-        for name, section in self.canvas_sections.items():
-            section.setVisible(module == name and step == (5 if name == 'wb' else 2))
+        self.window._sync_editor_shortcuts()
         source, label = self._action(module, step)
         if source is not None and source not in self._watched_actions:
             source.installEventFilter(self)
@@ -456,17 +453,6 @@ class WorkflowPresentationController(QObject):
         for action, key in self._settings_actions:
             action.setText(tr(key))
         footer.set_action(source, label=label)
-        layout_step={'qpcr':2,'wb':5,'fluoro':4,'ihc':3,'brightfield':4}[module]
-        states=self._layout_sections.setdefault(module,{})
-        if step==layout_step:
-            for section in self.panels[module].findChildren(WorkflowDisclosure):
-                if section.isVisibleTo(self.panels[module]):
-                    states.setdefault(section,(section.expanded,section.toggle.isHidden()))
-                    section.setExpanded(True);section.toggle.hide()
-        elif states:
-            for section,(expanded,hidden) in states.items():
-                section.setExpanded(expanded);section.toggle.setVisible(not hidden)
-            states.clear()
         footer.previous.setEnabled(step > 0)
         footer.following.setEnabled(step + 1 < len(self.buttons[module]) and self.buttons[module][step + 1].isEnabled())
         footer.retranslate()

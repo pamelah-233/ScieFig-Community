@@ -121,6 +121,12 @@ def build_group_statistics_figure(
             float(summary_by_group[group].get("error", summary_by_group[group].get("sem", 0.0)) or 0.0)
             for group in groups
         ]
+    # Explicit descriptive error choice only for raw observations.
+    if rows and style.get("layout_error") == "SD":
+        sems = [float(np.std(values_by_group[g], ddof=1)) if len(values_by_group[g])>1 else 0.0 for g in groups]
+    elif style.get("layout_error") == "none":
+        sems = [0.0]*len(groups)
+    
     summaries = {group: {"mean": means[index], "error": sems[index]} for index, group in enumerate(groups)}
     drawn = draw_grouped_chart(
         ax,
@@ -132,7 +138,10 @@ def build_group_statistics_figure(
     )
     x = np.asarray([drawn["positions"][group] for group in groups], dtype=float)
     comparisons = []
-    for comparison in statistics_result.get("comparisons", []):
+    # Display format cannot create tests
+    from core.plotting.layout_result import displayed_comparisons
+    for comparison in displayed_comparisons(statistics_result.get("comparisons", []),style):
+        
         group1 = str(comparison.get("group1", ""))
         group2 = str(comparison.get("group2", ""))
         if group1 in groups and group2 in groups:
@@ -173,6 +182,10 @@ def build_group_statistics_figure(
     ax.spines["bottom"].set_linewidth(axis_line_width)
     ax.set_ylim(bottom=layout["ylim_bottom"], top=layout["ylim_top"])
     apply_plot_axes_style(ax, style)
+    # Shared result annotations
+    from core.plotting.layout_result import finish_axes
+    finish_axes(ax, style)
+    
     return fig
 
 
@@ -230,6 +243,10 @@ def _build_distribution_descriptive_figure(
         comparison_count=0,
     )
     ax.set_ylim(bottom=layout["ylim_bottom"], top=layout["ylim_top"])
+    # Shared result annotations
+    from core.plotting.layout_result import finish_axes
+    finish_axes(ax, style)
+    
     return fig
 
 
@@ -318,6 +335,10 @@ def build_distribution_comparison_figure(
     ax.spines["left"].set_linewidth(float(style.get("axis_line_width", 0.6)))
     ax.spines["bottom"].set_linewidth(float(style.get("axis_line_width", 0.6)))
     ax.legend(frameon=False, fontsize=float(style.get("legend_size_pt", 6.5)))
+    # Shared result annotations
+    from core.plotting.layout_result import finish_axes
+    finish_axes(ax, style)
+    
     return fig
 
 

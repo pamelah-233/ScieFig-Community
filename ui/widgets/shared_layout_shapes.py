@@ -6,6 +6,7 @@ conversion belongs to the adapter that creates the ``LayoutObject``.
 """
 
 from __future__ import annotations
+# 1.3.0 PyQt6 compatibility and Figure editing
 
 import math
 from dataclasses import dataclass
@@ -176,6 +177,126 @@ class SharedResizeHandle(QGraphicsRectItem):
         if hasattr(self,'_start_object'):
             del self._start_object
         event.accept()
+
+
+
+class SharedRotateHandle(QGraphicsItem):
+    """Draggable rotation knob above top-center of a selected text box."""
+
+    _STEM_PX = 20.0
+    _KNOB_R = 5.5
+
+    def __init__(self, parent: QGraphicsItem) -> None:
+        super().__init__(parent)
+        self.role = "rotate"
+        self.setData(DATA_ROLE_MARKER, SHARED_RESIZE_HANDLE_MARKER)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.setToolTip("拖动旋转（按住 Shift 15° 吸附，靠近 0°/±90° 自动吸附） / Drag to rotate (Shift: 15° snap)")
+        self.setZValue(10_001)
+        self.setVisible(False)
+        self._dragging = False
+
+    def _knob_center(self) -> QPointF:
+        parent = self.parentItem()
+        rad = math.radians(float(parent.rotation())) if parent is not None else 0.0
+        return QPointF(math.sin(rad) * self._STEM_PX, -math.cos(rad) * self._STEM_PX)
+
+    def boundingRect(self) -> QRectF:
+        c = self._knob_center()
+        return QRectF(min(0.0, c.x()) - 10.0, min(0.0, c.y()) - 10.0, abs(c.x()) + 20.0, abs(c.y()) + 20.0)
+
+    def shape(self) -> QPainterPath:
+        path = QPainterPath()
+        path.addEllipse(self._knob_center(), 9.0, 9.0)
+        return path
+
+    def paint(self, painter: QPainter, option, widget=None) -> None:  # noqa: ANN001
+        del option, widget
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        accent = QColor("#E2966C") if self._dragging else QColor("#2F6BFF")
+        center = self._knob_center()
+        dist = math.hypot(center.x(), center.y()) or 1.0
+        stem_end = QPointF(center.x() * (dist - self._KNOB_R) / dist, center.y() * (dist - self._KNOB_R) / dist)
+        painter.setPen(QPen(accent, 1.3))
+        painter.drawLine(QPointF(0.0, 0.0), stem_end)
+        painter.setBrush(QBrush(QColor("#FFFFFF")))
+        painter.setPen(QPen(accent, 1.5))
+        painter.drawEllipse(center, self._KNOB_R, self._KNOB_R)
+        # Tiny circular arrow arc inside knob
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(accent, 1.2))
+        arc_rect = QRectF(center.x() - 2.6, center.y() - 2.6, 5.2, 5.2)
+        painter.drawArc(arc_rect, 35 * 16, 255 * 16)
+        painter.restore()
+
+    def mousePressEvent(self, event):
+        parent = self.parentItem()
+        if parent is None or getattr(parent.layout_object, "locked", False):
+            return
+        obj = parent.layout_object
+        width = max(1.0, float(parent.textWidth()) if hasattr(parent, "textWidth") else float(obj.width))
+        height = max(float(parent.boundingRect().height()), float(obj.height))
+        self._start_width = width
+        self._start_height = height
+        self._local_center = QPointF(width * 0.5, height * 0.5)
+        self._pivot_scene = parent.mapToScene(self._local_center)
+        self._start_angle = math.degrees(
+            math.atan2(event.scenePos().y() - self._pivot_scene.y(), event.scenePos().x() - self._pivot_scene.x())
+        )
+        self._start_rot = float(parent.rotation())
+        self._dragging = True
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        self.update()
+        event.accept()
+
+    def mouseMoveEvent(self, event):
+        if not self._dragging:
+            return
+        parent = self.parentItem()
+        if parent is None:
+            return
+        cur_angle = math.degrees(
+            math.atan2(event.scenePos().y() - self._pivot_scene.y(), event.scenePos().x() - self._pivot_scene.x())
+        )
+        raw_rot = self._start_rot + (cur_angle - self._start_angle)
+        # Normalize to (-180, 180]
+        rot = ((raw_rot + 180.0) % 360.0) - 180.0
+        if rot <= -180.0:
+            rot = 180.0
+        mods = event.modifiers()
+        if mods & Qt.KeyboardModifier.ShiftModifier:
+            rot = round(rot / 15.0) * 15.0
+        elif not (mods & Qt.KeyboardModifier.AltModifier):
+            for snap in (-180.0, -90.0, 0.0, 90.0, 180.0):
+                if abs(rot - snap) <= 3.0:
+                    rot = 0.0 if abs(snap) < 0.1 else snap
+                    break
+        rot = round(rot, 1)
+        rad = math.radians(rot)
+        cx, cy = self._local_center.x(), self._local_center.y()
+        rx = cx * math.cos(rad) - cy * math.sin(rad)
+        ry = cx * math.sin(rad) + cy * math.cos(rad)
+        scene_origin = QPointF(self._pivot_scene.x() - rx, self._pivot_scene.y() - ry)
+        grandparent = parent.parentItem()
+        origin = grandparent.mapFromScene(scene_origin) if grandparent is not None else scene_origin
+        self.prepareGeometryChange()
+        parent.update_geometry(origin.x(), origin.y(), self._start_width, self._start_height, rotation_deg=rot)
+        self.update()
+        from PyQt6.QtWidgets import QToolTip
+        QToolTip.showText(event.screenPos(), f"{rot:g}°")
+        event.accept()
+
+    def mouseReleaseEvent(self, event):
+        if self._dragging:
+            self._dragging = False
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            from PyQt6.QtWidgets import QToolTip
+            QToolTip.hideText()
+            self.update()
+        event.accept()
+
 
 
 def _item_flags(movable: bool = True) -> QGraphicsItem.GraphicsItemFlag:
@@ -433,3 +554,4 @@ def _paint_arrow_head(painter: QPainter, start: QPointF, end: QPointF, pen: QPen
     painter.setBrush(pen.color())
     painter.drawPath(head)
     painter.restore()
+

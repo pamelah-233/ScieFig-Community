@@ -206,8 +206,13 @@ class ProjectRecoveryController(QObject):
         )
         QThreadPool.globalInstance().start(job)
 
-    def schedule_startup_recovery(self) -> None:
-        QTimer.singleShot(0, self._delayed_startup_recovery)
+    def schedule_startup_recovery(self, *, on_finished=None) -> None:
+        def resolve_recovery():
+            self._delayed_startup_recovery()
+            if self._alive and on_finished is not None:
+                on_finished()
+
+        QTimer.singleShot(0, resolve_recovery)
 
     def _delayed_startup_recovery(self) -> None:
         if not self._alive or self._startup_handled:

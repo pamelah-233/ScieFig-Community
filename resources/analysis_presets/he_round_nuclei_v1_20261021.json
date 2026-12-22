@@ -1,6 +1,7 @@
 {
   "name": "HE 浅染圆核识别",
   "algorithm": "he_round_nuclei_v1",
+  "description": "针对扩大圆核及浅染中心重建完整核体，排除亮白空隙。独立于细小核基线，参数允许按图微调，自动结果仍需复核。",
   "parameters": {
     "stain": "he",
     "method": "he_round",

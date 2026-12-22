@@ -157,7 +157,8 @@ class FluorescenceWorkspace(QWidget):
     files_dropped = pyqtSignal(list)
     export_requested = pyqtSignal()
     export_overlay_requested = pyqtSignal()
-    layout_to_composer_requested = pyqtSignal()
+    # Activate a result in the main workflow stack.
+    result_step = pyqtSignal(int)
     merge_selected_requested = pyqtSignal(list)
     save_active_image_requested = pyqtSignal()
     force_split_rgb_requested = pyqtSignal()
@@ -203,7 +204,6 @@ class FluorescenceWorkspace(QWidget):
         self._channel_refresh_timer.timeout.connect(self.canvas.refresh_channel_pixels)
         root.addWidget(self.canvas, 1)
         self.workflow_panel = self._build_workflow_panel()
-        self.canvas.scene.selectionChanged.connect(self._sync_layout_text_controls)
         self.set_step(0)
         self._bind_static_i18n()
         self.retranslate()
@@ -249,18 +249,6 @@ class FluorescenceWorkspace(QWidget):
             (self.fluoro_stats_chart_toggle, "chart_preview"),
             (self.run_fluoro_stats_button, "run_statistics"),
             (self.fluoro_stats_add_to_layout_button, "add_plot_to_layout"),
-            (self.preview_layout_button, "preview_layout"),
-            (self.send_layout_to_composer_button, "send_layout_to_composer"),
-            (self.layout_add_text_edit, "text_label", "placeholder"),
-            (self.layout_add_text_button, "add_text"),
-            (self.layout_text_select_button, "box_select_text"),
-            (self.layout_text_bold, "bold"),
-            (self.layout_text_italic, "italic"),
-            (self.layout_apply_text_button, "apply_selected_text"),
-            (self.layout_add_shape_button, "add_shape"),
-            (self.layout_apply_shape_button, "apply_selected_shape"),
-            (self.fluoro_stats_apply_style_button, "apply_statistics_style"),
-            (self.layout_apply_button, "apply"),
             (self.export_metadata_checkbox, "include_analysis_metadata"),
             (self.export_measurements_checkbox, "export_measurements_csv"),
             (self.export_source_checkbox, "include_source_data"),
@@ -318,11 +306,6 @@ class FluorescenceWorkspace(QWidget):
         step_group.layout().addWidget(self.step_nav)
         step_group.layout().addWidget(self.status_row)
         content_layout.addWidget(step_group, 0)
-
-        self.canvas_tools_group = self._workflow_group("canvas_tools")
-        self.canvas_tools_group.layout().addWidget(self.layout_tools_panel)
-        self.canvas_tools_group.setVisible(False)
-        content_layout.addWidget(self.canvas_tools_group, 0)
 
         source_group = self._workflow_group("active_image_selector")
         source_group.layout().addWidget(self.active_image_panel)
@@ -1109,52 +1092,6 @@ class FluorescenceWorkspace(QWidget):
     def _build_layout_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        self.layout_tools_panel = QWidget()
-        toolbar = QGridLayout(self.layout_tools_panel)
-        toolbar.setContentsMargins(0, 0, 0, 0)
-        toolbar.setSpacing(6)
-        self.layout_undo_button = QPushButton("Undo")
-        self.layout_redo_button = QPushButton("Redo")
-        self.layout_align_row_button = QPushButton("Align Row")
-        self.layout_align_column_button = QPushButton("Align Column")
-        self.layout_same_size_button = QPushButton("Same Size")
-        self.layout_distribute_h_button = QPushButton("Dist H")
-        self.layout_distribute_v_button = QPushButton("Dist V")
-        self.layout_sync_lines_button = QPushButton("Sync Lines")
-        self.layout_delete_selected_button = QPushButton("Delete")
-        self.layout_recenter_button = QPushButton("Recenter")
-        self.layout_undo_button.clicked.connect(lambda: self.canvas.undo_layout_edit())
-        self.layout_redo_button.clicked.connect(lambda: self.canvas.redo_layout_edit())
-        self.layout_align_row_button.clicked.connect(lambda: self.canvas.align_selected_layout_items("row"))
-        self.layout_align_column_button.clicked.connect(lambda: self.canvas.align_selected_layout_items("column"))
-        self.layout_same_size_button.clicked.connect(self.canvas.make_selected_layout_items_same_size)
-        self.layout_distribute_h_button.clicked.connect(lambda: self.canvas.distribute_selected_layout_items("horizontal"))
-        self.layout_distribute_v_button.clicked.connect(lambda: self.canvas.distribute_selected_layout_items("vertical"))
-        self.layout_sync_lines_button.clicked.connect(self._sync_selected_layout_shapes)
-        self.layout_delete_selected_button.clicked.connect(self.canvas.delete_selected_layout_items)
-        self.layout_recenter_button.clicked.connect(self.canvas.fit_to_canvas)
-        layout_buttons = [
-            self.layout_undo_button,
-            self.layout_redo_button,
-            self.layout_align_row_button,
-            self.layout_align_column_button,
-            self.layout_same_size_button,
-            self.layout_distribute_h_button,
-            self.layout_distribute_v_button,
-            self.layout_sync_lines_button,
-            self.layout_delete_selected_button,
-            self.layout_recenter_button,
-        ]
-        for index, button in enumerate(layout_buttons):
-            button.setMinimumWidth(0)
-            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            toolbar.addWidget(button, index // 2, index % 2)
-        toolbar.setColumnStretch(0, 1)
-        toolbar.setColumnStretch(1, 1)
-        self.layout_mode_combo = QComboBox()
-        for value in ("merge_split", "merge_only", "batch_grid", "custom"):
-            self.layout_mode_combo.addItem(value, value)
-        self.layout_mode_combo.currentIndexChanged.connect(lambda _index: self._set_layout_mode(self.layout_mode_combo.currentData()))
         self.scale_length_spin = QDoubleSpinBox()
         self.scale_length_spin.setRange(0.1, 100000.0)
         self.scale_length_spin.setValue(50.0)
@@ -1185,131 +1122,13 @@ class FluorescenceWorkspace(QWidget):
         self.scale_bar_apply_all_button.clicked.connect(lambda: self._apply_layout_scale_bar(current_only=False))
         self.scale_bar_remove_current_button.clicked.connect(lambda: self._remove_layout_scale_bar(current_only=True))
         self.scale_bar_remove_all_button.clicked.connect(lambda: self._remove_layout_scale_bar(current_only=False))
-        self.preview_layout_button = QPushButton("Preview Layout")
-        self.preview_layout_button.setObjectName("PrimaryButton")
-        self.preview_layout_button.clicked.connect(self._preview_layout)
-        self.send_layout_to_composer_button = QPushButton("Send Layout to Composer")
-        self.send_layout_to_composer_button.setObjectName("PrimaryButton")
-        self.send_layout_to_composer_button.clicked.connect(self._request_layout_panel)
-        self.layout_add_text_edit = QLineEdit()
-        self.layout_add_text_edit.setPlaceholderText(tr("text_label"))
-        self.layout_add_text_button = QPushButton("+ Add Text")
-        self.layout_add_text_button.clicked.connect(self._add_layout_text)
-        self.layout_text_select_button = QPushButton("Box Select Text")
-        self.layout_text_select_button.clicked.connect(lambda: self._set_roi_tool("text_select"))
-        self.layout_font_combo = QFontComboBox()
-        self.layout_font_combo.currentFontChanged.connect(lambda font: self._apply_layout_text_style({'font_family':font.family()}))
-        self.layout_text_size_spin = QDoubleSpinBox()
-        self.layout_text_size_spin.setRange(0.0, 144.0)
-        self.layout_text_size_spin.setSpecialValueText('—')
-        self.layout_text_size_spin.setValue(10.0)
-        self.layout_text_size_spin.valueChanged.connect(lambda value: self._apply_layout_text_style({'font_size':value}) if value>0 else None)
-        self.layout_text_bold = QCheckBox("Bold")
-        self.layout_text_italic = QCheckBox("Italic")
-        self.layout_text_bold.stateChanged.connect(lambda state: self._apply_layout_text_style({'bold':state==Qt.CheckState.Checked.value}) if state!=Qt.CheckState.PartiallyChecked.value else None)
-        self.layout_text_italic.stateChanged.connect(lambda state: self._apply_layout_text_style({'italic':state==Qt.CheckState.Checked.value}) if state!=Qt.CheckState.PartiallyChecked.value else None)
-        self.layout_text_color_combo = QComboBox()
-        for label, value in COLOR_OPTIONS:
-            self.layout_text_color_combo.addItem(label, value)
-        self.layout_text_color_combo.setPlaceholderText('—')
-        self.layout_text_color_combo.currentIndexChanged.connect(lambda index: self._apply_layout_text_style({'color':self.layout_text_color_combo.itemData(index)}) if index>=0 else None)
-        self.layout_apply_text_button = QPushButton("Apply Selected Text")
-        self.layout_apply_text_button.setObjectName("PrimaryButton")
-        self.layout_apply_text_button.clicked.connect(self._apply_layout_text_style)
-        self.layout_apply_text_button.setVisible(False)
-        self.layout_shape_combo = QComboBox()
-        self.layout_shape_combo.addItems(["Line", "Rectangle", "Ellipse"])
-        self.layout_shape_stroke_width_spin = QDoubleSpinBox()
-        self.layout_shape_stroke_width_spin.setRange(0.1, 24.0)
-        self.layout_shape_stroke_width_spin.setValue(2.0)
-        self.layout_shape_stroke_width_spin.valueChanged.connect(lambda _value: self._sync_selected_layout_shapes())
-        self.layout_shape_stroke_color_combo = QComboBox()
-        self.layout_shape_fill_combo = QComboBox()
-        for label, value in COLOR_OPTIONS:
-            self.layout_shape_stroke_color_combo.addItem(label, value)
-            self.layout_shape_fill_combo.addItem(label, value)
-        self.layout_shape_stroke_color_combo.currentIndexChanged.connect(lambda _index: self._sync_selected_layout_shapes())
-        self.layout_shape_fill_combo.currentIndexChanged.connect(lambda _index: self._sync_selected_layout_shapes())
-        self.layout_add_shape_button = QPushButton("+ Add Shape")
-        self.layout_add_shape_button.clicked.connect(self._add_layout_shape)
-        self.layout_apply_shape_button = QPushButton("Apply Selected Shape")
-        self.layout_apply_shape_button.clicked.connect(self._sync_selected_layout_shapes)
-        self.layout_apply_shape_button.setVisible(False)
-        self.fluoro_stats_plot_width_spin = QSpinBox()
-        self.fluoro_stats_plot_width_spin.setRange(180, 1600)
-        self.fluoro_stats_plot_width_spin.setValue(300)
-        self.fluoro_stats_plot_height_spin = QSpinBox()
-        self.fluoro_stats_plot_height_spin.setRange(140, 1200)
-        self.fluoro_stats_plot_height_spin.setValue(220)
-        self.fluoro_stats_font_combo = QFontComboBox()
-        self.fluoro_stats_font_size_spin = QDoubleSpinBox()
-        self.fluoro_stats_font_size_spin.setRange(4.0, 24.0)
-        self.fluoro_stats_font_size_spin.setValue(7.0)
-        self.fluoro_stats_bar_fill_combo = QComboBox()
-        self.fluoro_stats_bar_width_spin = QDoubleSpinBox()
-        self.fluoro_stats_bar_width_spin.setRange(0.1, 0.95)
-        self.fluoro_stats_bar_width_spin.setValue(0.58)
-        self.fluoro_stats_bar_line_width_spin = QDoubleSpinBox()
-        self.fluoro_stats_bar_line_width_spin.setRange(0.1, 5.0)
-        self.fluoro_stats_bar_line_width_spin.setValue(0.9)
-        self.fluoro_stats_point_shape_combo = QComboBox()
-        self.fluoro_stats_point_shape_combo.addItems(["circle", "square", "diamond"])
-        self.fluoro_stats_point_size_spin = QDoubleSpinBox()
-        self.fluoro_stats_point_size_spin.setRange(2.0, 36.0)
-        self.fluoro_stats_point_size_spin.setValue(16.0)
-        self.fluoro_stats_axis_line_width_spin = QDoubleSpinBox()
-        self.fluoro_stats_axis_line_width_spin.setRange(0.1, 5.0)
-        self.fluoro_stats_axis_line_width_spin.setValue(0.6)
-        self.fluoro_stats_point_color_combo = QComboBox()
-        self.fluoro_stats_bar_edge_combo = QComboBox()
-        for label, value in COLOR_OPTIONS:
-            self.scale_bar_line_color_combo.addItem(label, value)
-            self.scale_bar_text_color_combo.addItem(label, value)
-            self.fluoro_stats_bar_fill_combo.addItem(label, value)
-            self.fluoro_stats_point_color_combo.addItem(label, value)
-            self.fluoro_stats_bar_edge_combo.addItem(label, value)
-        self.fluoro_stats_apply_style_button = QPushButton("Apply Statistics Style")
-        self.fluoro_stats_apply_style_button.clicked.connect(self._apply_selected_fluoro_plot_style)
-        self.fluoro_stats_apply_style_button.setVisible(False)
-        for combo in [
-            self.layout_text_color_combo,
-            self.layout_shape_stroke_color_combo,
-            self.layout_shape_fill_combo,
-            self.scale_bar_line_color_combo,
-            self.scale_bar_text_color_combo,
-            self.fluoro_stats_bar_fill_combo,
-            self.fluoro_stats_point_color_combo,
-            self.fluoro_stats_bar_edge_combo,
-        ]:
-            combo.setMinimumContentsLength(8)
-            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.layout_apply_button = QPushButton("Apply")
-        self.layout_apply_button.setObjectName("PrimaryButton")
-        self.layout_apply_button.clicked.connect(self._apply_layout_selection)
-        form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self._add_i18n_form_row(form, "arrangement", self.layout_mode_combo)
+        # Retain measurement calibration only. The result inspector owns presentation.
+        for label,value in COLOR_OPTIONS:
+            self.scale_bar_line_color_combo.addItem(label,value)
+            self.scale_bar_text_color_combo.addItem(label,value)
+        form=QFormLayout()
         from ui.widgets.calibration_controls import add_scale_appearance_rows
         add_scale_appearance_rows(self, form)
-        self._add_i18n_form_row(form, "stats_width", self.fluoro_stats_plot_width_spin)
-        self._add_i18n_form_row(form, "stats_height", self.fluoro_stats_plot_height_spin)
-        self._add_i18n_form_row(form, "stats_font", self.fluoro_stats_font_combo)
-        self._add_i18n_form_row(form, "stats_font_size", self.fluoro_stats_font_size_spin)
-        self._add_i18n_form_row(form, "bar_fill", self.fluoro_stats_bar_fill_combo)
-        self._add_i18n_form_row(form, "bar_width", self.fluoro_stats_bar_width_spin)
-        self._add_i18n_form_row(form, "bar_line", self.fluoro_stats_bar_line_width_spin)
-        self._add_i18n_form_row(form, "stats_point", self.fluoro_stats_point_color_combo)
-        self._add_i18n_form_row(form, "stats_edge", self.fluoro_stats_bar_edge_combo)
-        self._add_i18n_form_row(form, "point_shape", self.fluoro_stats_point_shape_combo)
-        self._add_i18n_form_row(form, "point_size", self.fluoro_stats_point_size_spin)
-        self._add_i18n_form_row(form, "axis_line", self.fluoro_stats_axis_line_width_spin)
-        form.addRow(self.fluoro_stats_apply_style_button)
-        form.addRow(self.layout_apply_button)
-        layout.addLayout(form)
-        layout.addWidget(self.preview_layout_button)
-        layout.addWidget(self.send_layout_to_composer_button)
-        layout.addStretch(1)
         return page
 
     def _build_export_page(self) -> QWidget:
@@ -1473,15 +1292,14 @@ class FluorescenceWorkspace(QWidget):
     def set_step(self, index: int, *, refresh: bool = True) -> None:
         self._display_balance.cancel()
         self._cancel_pending_channel_refresh()
-        if hasattr(self, "context_stack") and self.context_stack.currentIndex() == 4:
-            self.persist_layout_edits_from_scene()
         self.context_stack.setCurrentIndex(index)
         if self.panel is not None:
             self.panel.data["active_step"] = int(index)
         self.context_stack.updateGeometry()
         self.updateGeometry()
-        self.canvas.set_step(index, refresh=False)
-        self.canvas.zoom_controls.object_controls.setVisible(index == 4)
+        # Only the offscreen export renderer consumes the legacy scene layout.
+        if index != 4:self.canvas.set_step(index, refresh=False)
+        self.canvas.zoom_controls.object_controls.hide()
         self._sync_preview_channels()
         labels = self._step_labels()
         hints = self._step_hints()
@@ -1491,8 +1309,6 @@ class FluorescenceWorkspace(QWidget):
             button.setText(labels[button_index])
             button.blockSignals(False)
         self.step_hint.setText(hints[index])
-        if hasattr(self, "canvas_tools_group"):
-            self.canvas_tools_group.setVisible(index == 4)
         if hasattr(self, "active_image_group"):
             has_images = self.panel is not None and bool(self.panel.images())
             self.active_image_group.setVisible(has_images)
@@ -1500,7 +1316,9 @@ class FluorescenceWorkspace(QWidget):
             self._set_measure_mode(self.measure_mode)
         if index == 3:
             self._populate_fluoro_stats_controls()
-        if refresh:
+        # Result entry uses the current module's output list.
+        self.result_step.emit(index)
+        if refresh and index!=4:
             self._refresh_canvas()
 
     def _refresh_canvas(self) -> None:
@@ -1562,6 +1380,15 @@ class FluorescenceWorkspace(QWidget):
             self.count_threshold_section.retranslate()
         retranslate_bound_widgets(self)
         retranslate_bound_widgets(self.workflow_panel)
+        # Match the chart actually generated by each action.
+        from core.utils.i18n import translate_result_options
+        from ui.labels import label as L
+        translate_result_options(self.fluoro_stats_test_combo)
+        self.force_split_rgb_button.setToolTip(L('自动识别有误时，查看原始 RGB 三个通道。','Show the original RGB channels if automatic detection is incorrect.'))
+        self.fluoro_add_distribution_bar_plot_button.setText(tr('add_frequency_bar_to_layout'))
+        self.fluoro_add_distribution_line_plot_button.setText(tr('add_frequency_line_to_layout'))
+        self.fluoro_add_line_profile_plot_button.setText(L('添加强度剖面图','Add intensity profile'))
+        self.fluoro_add_colocalization_plot_button.setText(L('添加共定位图','Add colocalization chart'))
         for label in (*self._workflow_i18n_labels, *self._form_i18n_labels, *self._channel_form_i18n_labels):
             key = label.property("i18nKey")
             if isinstance(key, str):
@@ -1585,8 +1412,6 @@ class FluorescenceWorkspace(QWidget):
         from ui.widgets.calibration_controls import retranslate_scale_colors
         retranslate_scale_colors(self)
         retranslate_combo(self.view_mode_combo, {value: tr("fluoro_view_" + value) for value in ("merge", "split", "single")})
-        retranslate_combo(self.layout_mode_combo, {value: tr("fluoro_layout_" + value) for value in ("merge_split", "merge_only", "batch_grid", "custom")})
-        self._sync_layout_mode_combo(self._active_image())
         retranslate_combo(self.fluoro_stats_source_combo, {"roi_intensity": tr("roi_intensity").replace("\n", " "),
             "object_count": tr("object_count"), "ai_assisted": tr("ai_assisted_cell_area")})
         retranslate_combo(self.fluoro_stats_chart_mode_combo, {"summary": tr("summary"),
@@ -1609,29 +1434,7 @@ class FluorescenceWorkspace(QWidget):
         self.run_fluoro_stats_button.setText(tr("run_statistics"))
         self.fluoro_stats_chart_toggle.setText(tr("chart_preview"))
         self.fluoro_stats_add_to_layout_button.setText(tr("add_plot_to_layout"))
-        self.layout_undo_button.setText(tr("v9_undo"))
-        self.layout_redo_button.setText(tr("redo"))
-        self.layout_align_row_button.setText(tr("align_row"))
-        self.layout_align_column_button.setText(tr("align_column"))
-        self.layout_same_size_button.setText(tr("same_size"))
-        self.layout_distribute_h_button.setText(tr("distribute_h"))
-        self.layout_distribute_v_button.setText(tr("distribute_v"))
-        self.layout_sync_lines_button.setText(tr("sync_lines"))
-        self.layout_delete_selected_button.setText(tr("delete"))
-        self.layout_recenter_button.setText(tr("recenter"))
-        self.preview_layout_button.setText(tr("preview_layout"))
-        self.send_layout_to_composer_button.setText(tr("send_layout_to_composer"))
-        self.layout_add_text_button.setText("+ " + tr("add_text"))
-        self.layout_add_shape_button.setText("+ " + tr("add_shape"))
         self.scale_show_text.setText(tr("show_scale_text"))
-        self.layout_add_text_edit.setPlaceholderText(tr("text_label"))
-        self.layout_text_select_button.setText(tr("box_select_text"))
-        self.layout_text_bold.setText(tr("bold"))
-        self.layout_text_italic.setText(tr("italic"))
-        self.layout_apply_text_button.setText(tr("apply_selected_text"))
-        self.layout_apply_shape_button.setText(tr("apply_selected_shape"))
-        self.fluoro_stats_apply_style_button.setText(tr("apply_statistics_style"))
-        self.layout_apply_button.setText(tr("apply"))
         self.export_metadata_checkbox.setText(tr("include_analysis_metadata"))
         self.export_measurements_checkbox.setText(tr("export_measurements_csv"))
         self.export_source_checkbox.setText(tr("include_source_data"))
@@ -1743,7 +1546,7 @@ class FluorescenceWorkspace(QWidget):
         self.metadata_format.setText(str(metadata.get("source_format", "-")))
         self.metadata_dimensions.setText(f"{metadata.get('width_px', '-')} x {metadata.get('height_px', '-')}")
         self.metadata_channels.setText(str(metadata.get("n_channels", "-")))
-        self.metadata_bit_depth.setText(f"{metadata.get('bit_depth', '-')} bit")
+        self.metadata_bit_depth.setText(f"{metadata['bit_depth']} bit" if metadata.get('bit_depth') else '—')
         pixel_size = metadata.get("pixel_size_um")
         self.metadata_pixel_size.setText(f"{pixel_size:g} um/px" if pixel_size else tr("not_found"))
         if hasattr(self, "ai_scale_status_label"):
@@ -1768,7 +1571,6 @@ class FluorescenceWorkspace(QWidget):
             self.force_split_rgb_button.setEnabled(False)
             self.view_mode_combo.setEnabled(False)
             self.lock_display_checkbox.setEnabled(True)
-            self._sync_layout_mode_combo(None)
             hint = bind_i18n(QLabel(), "import_image_channels_hint")
             hint.setWordWrap(True)
             self.channel_layout.addWidget(hint)
@@ -1788,7 +1590,6 @@ class FluorescenceWorkspace(QWidget):
         )
         self.view_mode_combo.setEnabled(not auto_single_signal and not rgb_composite)
         self.lock_display_checkbox.setEnabled(True)
-        self._sync_layout_mode_combo(image)
         if rgb_composite:
             hint = bind_i18n(QLabel(), "rgb_composite_mode_hint")
             hint.setWordWrap(True)
@@ -2299,7 +2100,7 @@ class FluorescenceWorkspace(QWidget):
             str(self.fluoro_stats_metric_combo.currentData() or "mean"),
             assignments,
             reference,
-            self.fluoro_stats_test_combo.currentText(),
+            self.fluoro_stats_test_combo.currentData(),
         )
         self.panel.append_audit("run_fluorescence_statistics", f"source={result.get('source')}; metric={result.get('metric')}; test={result.get('test')}")
         self._populate_fluoro_stats_results(result)
@@ -2552,108 +2353,8 @@ class FluorescenceWorkspace(QWidget):
             "distribution_result": deepcopy(distribution_result or {}),
             "source": source,
             "metric": metric,
-            "width_px": int(self.fluoro_stats_plot_width_spin.value()) if hasattr(self, "fluoro_stats_plot_width_spin") else 300,
-            "height_px": int(self.fluoro_stats_plot_height_spin.value()) if hasattr(self, "fluoro_stats_plot_height_spin") else 220,
-            "style": self._fluoro_stats_control_style() if hasattr(self, "fluoro_stats_point_color_combo") else {},
+            "width_px": 300, "height_px": 220, "style": {},
         }
-
-    def _fluoro_stats_control_style(self) -> dict:
-        return {
-            "font_family": self.fluoro_stats_font_combo.currentFont().family(),
-            "font_size_pt": float(self.fluoro_stats_font_size_spin.value()),
-            "bar_fill_color": str(self.fluoro_stats_bar_fill_combo.currentData() or "#FFFFFF"),
-            "point_color": str(self.fluoro_stats_point_color_combo.currentData() or "#22D7E6"),
-            "bar_edge_color": str(self.fluoro_stats_bar_edge_combo.currentData() or "#FFFFFF"),
-            "bar_width_fraction": float(self.fluoro_stats_bar_width_spin.value()),
-            "bar_line_width": float(self.fluoro_stats_bar_line_width_spin.value()),
-            "point_shape": self.fluoro_stats_point_shape_combo.currentText(),
-            "point_size": float(self.fluoro_stats_point_size_spin.value()),
-            "axis_line_width": float(self.fluoro_stats_axis_line_width_spin.value()),
-        }
-
-    def _selected_layout_plot_uuid(self) -> str:
-        for item in self.canvas.scene.selectedItems():
-            if str(item.data(0)) in {"fluoro_stats_plot", "fluoro_profile_plot", "fluoro_coloc_plot"}:
-                return str(item.data(1) or "")
-        plots = list(self.panel.analysis.get("fluoro_layout_plots", [])) if self.panel is not None else []
-        return str(plots[-1].get("plot_uuid", "")) if plots else ""
-
-    def _apply_selected_fluoro_plot_style(self) -> None:
-        if self.panel is None:
-            return
-        self.persist_layout_edits_from_scene()
-        plot_uuid = self._selected_layout_plot_uuid()
-        plots = list(self.panel.analysis.get("fluoro_layout_plots", []))
-        for plot in plots:
-            if str(plot.get("plot_uuid", "")) != plot_uuid:
-                continue
-            plot["width_px"] = int(self.fluoro_stats_plot_width_spin.value())
-            plot["height_px"] = int(self.fluoro_stats_plot_height_spin.value())
-            current_style = dict(plot.get("style", {}))
-            current_style.update(self._fluoro_stats_control_style())
-            plot["style"] = current_style
-            if plot.get("plot_type") == "statistics":
-                self.panel.analysis["fluoro_stats_plot"] = dict(plot)
-            break
-        self.panel.analysis["fluoro_layout_plots"] = plots
-        self.canvas.refresh()
-
-    def _apply_layout_selection(self) -> None:
-        selected_markers = {str(item.data(0) or "") for item in self.canvas.scene.selectedItems()}
-        if selected_markers & {"fluoro_layout_text"}:
-            self._apply_layout_text_style()
-        if selected_markers & {"fluoro_layout_shape"}:
-            self._sync_selected_layout_shapes()
-        if selected_markers & {"fluoro_stats_plot", "fluoro_profile_plot", "fluoro_coloc_plot"}:
-            self._apply_selected_fluoro_plot_style()
-            return
-        self.persist_layout_edits_from_scene()
-
-    def persist_layout_edits_from_scene(self) -> None:
-        if self.panel is None:
-            return
-        layout_objects = self.canvas.layout_objects()
-        if layout_objects:
-            self.canvas.apply_layout_objects(layout_objects, refresh=False, append_audit=False)
-
-    def _add_layout_shape(self) -> None:
-        shape_type = self.layout_shape_combo.currentText().lower()
-        image = self._active_image()
-        if self.panel is not None and image:
-            self.persist_layout_edits_from_scene()
-            shape_uuid = uuid4().hex
-            shape = {
-                "shape_uuid": shape_uuid,
-                "shape_type": shape_type,
-                "x": 40.0,
-                "y": 40.0,
-                "width": 120.0,
-                "height": 70.0,
-                "stroke_width": float(self.layout_shape_stroke_width_spin.value()),
-                "stroke_color": str(self.layout_shape_stroke_color_combo.currentData() or "#FFFFFF"),
-                "fill_color": str(self.layout_shape_fill_combo.currentData() or "#FFFFFF"),
-            }
-            image.setdefault("layout_shapes", []).append(shape)
-            self.panel.append_audit("add_fluorescence_layout_shape", shape["shape_uuid"])
-            self.canvas.refresh()
-            for item in self.canvas.scene.items():
-                if item.data(0) == "fluoro_layout_shape" and item.data(1) == shape_uuid:
-                    item.setSelected(True)
-            return
-        self.canvas.add_layout_shape(
-            shape_type,
-            stroke_width=float(self.layout_shape_stroke_width_spin.value()),
-            stroke_color=str(self.layout_shape_stroke_color_combo.currentData() or "#FFFFFF"),
-            fill_color=str(self.layout_shape_fill_combo.currentData() or "#FFFFFF"),
-        )
-
-    def _sync_selected_layout_shapes(self) -> None:
-        self.canvas.apply_shape_style_to_selection(
-            stroke_width=float(self.layout_shape_stroke_width_spin.value()),
-            stroke_color=str(self.layout_shape_stroke_color_combo.currentData() or "#FFFFFF"),
-            fill_color=str(self.layout_shape_fill_combo.currentData() or "#FFFFFF"),
-        )
-        self.persist_layout_edits_from_scene()
 
     def _selected_channel_indices(self, list_widget: QListWidget) -> list[int]:
         return [int(item.data(Qt.ItemDataRole.UserRole)) for item in list_widget.selectedItems()]
@@ -2758,36 +2459,6 @@ class FluorescenceWorkspace(QWidget):
         else:
             self._set_view_mode(choice)
 
-    def _set_layout_mode(self, layout_mode: str) -> None:
-        image = self._active_image()
-        if self.panel is None or not image:
-            return
-        if self.canvas.current_step == 4:
-            self.persist_layout_edits_from_scene()
-        try:
-            self.panel.set_layout_mode(str(image.get("uid")), layout_mode)
-        except ValueError:
-            self._sync_layout_mode_combo(image)
-            return
-        self._cancel_pending_channel_refresh()
-        self.canvas.set_step(4)
-
-    def _sync_layout_mode_combo(self, image: dict[str, Any] | None) -> None:
-        composite = bool(image) and rgb_interpretation_mode(image) == RGB_COMPOSITE_MODE
-        model = self.layout_mode_combo.model()
-        for row in range(self.layout_mode_combo.count()):
-            value = self.layout_mode_combo.itemData(row)
-            item = model.item(row) if hasattr(model, "item") else None
-            if item is not None:
-                item.setEnabled(not (composite and value == "merge_split"))
-        if not image:
-            return
-        self.layout_mode_combo.blockSignals(True)
-        index = self.layout_mode_combo.findData(str(image.get("layout_mode", "merge_only")))
-        if index >= 0:
-            self.layout_mode_combo.setCurrentIndex(index)
-        self.layout_mode_combo.blockSignals(False)
-
     def _select_scale_target_from_canvas(self):
         if not hasattr(self, "scale_target_combo") or self.panel is None:
             return
@@ -2886,9 +2557,6 @@ class FluorescenceWorkspace(QWidget):
         images = [self._scale_target_record()] if current_only else self.panel.images()
         if not validate_import_scale(self, [image for image in images if image]):
             return
-        if self.canvas.current_step == 4:
-            self.persist_layout_edits_from_scene()
-            self.canvas._record_layout_snapshot()
         from ui.widgets.calibration_controls import apply_target_scale_style
         images = [self._scale_target_record()] if current_only else self.panel.images()
         for image in images:
@@ -2900,9 +2568,6 @@ class FluorescenceWorkspace(QWidget):
     def _remove_layout_scale_bar(self, *, current_only: bool) -> None:
         if self.panel is None:
             return
-        if self.canvas.current_step == 4:
-            self.persist_layout_edits_from_scene()
-            self.canvas._record_layout_snapshot()
         images = [self._scale_target_record()] if current_only else self.panel.images()
         for image in images:
             if not image:
@@ -3649,16 +3314,6 @@ class FluorescenceWorkspace(QWidget):
         painter.end()
         return review
 
-    def _request_layout_panel(self) -> None:
-        self.persist_layout_edits_from_scene()
-        if self.canvas.current_step != 4:
-            self.canvas.set_step(4)
-        self.layout_to_composer_requested.emit()
-
-    def _preview_layout(self) -> None:
-        self.persist_layout_edits_from_scene()
-        self.canvas.set_step(4)
-
     def _select_measurement_from_results(self) -> None:
         if self.panel is None:
             return
@@ -4020,87 +3675,4 @@ class FluorescenceWorkspace(QWidget):
             if int(threshold.get("channel_index", -1)) == int(channel_index):
                 return float(threshold.get("value", 0.0))
         return None
-
-    def _add_layout_text(self) -> None:
-        text = self.layout_add_text_edit.text().strip() or "Text"
-        image = self._active_image()
-        if self.panel is not None and image:
-            self.persist_layout_edits_from_scene()
-            text_uuid = uuid4().hex
-            rect = self.canvas.scene.itemsBoundingRect()
-            record = {
-                "text_uuid": text_uuid,
-                "text": text,
-                "x": float(rect.left() + 20 if not rect.isNull() else 20),
-                "y": float(rect.top() + 20 if not rect.isNull() else 20),
-                "font_family": self.layout_font_combo.currentFont().family(),
-                "font_size": float(self.layout_text_size_spin.value()),
-                "bold": bool(self.layout_text_bold.isChecked()),
-                "italic": bool(self.layout_text_italic.isChecked()),
-                "color": str(self.layout_text_color_combo.currentData() or "#FFFFFF"),
-            }
-            image.setdefault("layout_texts", []).append(record)
-            self.panel.append_audit("add_fluorescence_layout_text", text_uuid)
-            self.canvas.refresh()
-            for item in self.canvas.scene.items():
-                if item.data(0) == "fluoro_layout_text" and item.data(1) == text_uuid:
-                    item.setSelected(True)
-            return
-        self.canvas.add_layout_text(text)
-
-    def _sync_layout_text_controls(self) -> None:
-        """Selection is read-only; neither defaults nor mixed values are applied."""
-        if not hasattr(self,'layout_font_combo') or sip.isdeleted(self.layout_font_combo):
-            return
-        selected=self.canvas.selected_text_items()
-        self.layout_apply_text_button.setEnabled(bool(selected))
-        if not selected:
-            return
-        widgets=(self.layout_font_combo,self.layout_text_size_spin,self.layout_text_bold,
-                 self.layout_text_italic,self.layout_text_color_combo)
-        blockers=[QSignalBlocker(widget) for widget in widgets]
-        try:
-            styles=[item.layout_object.style for item in selected]
-            families={style.font_family for style in styles}
-            if len(families)==1:self.layout_font_combo.setCurrentFont(QFont(next(iter(families))))
-            else:self.layout_font_combo.setCurrentIndex(-1)
-            sizes={getattr(item,'display_font_size_pt',item.layout_object.style.font_size_pt) for item in selected}
-            self.layout_text_size_spin.setValue(next(iter(sizes)) if len(sizes)==1 else 0)
-            for key,widget in (('bold',self.layout_text_bold),('italic',self.layout_text_italic)):
-                values={bool(getattr(style,key)) for style in styles}
-                widget.setTristate(len(values)>1)
-                widget.setCheckState(Qt.CheckState.PartiallyChecked if len(values)>1 else
-                                     Qt.CheckState.Checked if True in values else Qt.CheckState.Unchecked)
-            colors={QColor(style.text_color).name() for style in styles}
-            if len(colors)==1:
-                color=next(iter(colors))
-                index=next((i for i in range(self.layout_text_color_combo.count())
-                            if str(self.layout_text_color_combo.itemData(i)).lower()==color),-1)
-                if index<0:
-                    self.layout_text_color_combo.addItem(color.upper(),color)
-                    index=self.layout_text_color_combo.count()-1
-                self.layout_text_color_combo.setCurrentIndex(index)
-            else:self.layout_text_color_combo.setCurrentIndex(-1)
-        finally:
-            del blockers
-
-    def _apply_layout_text_style(self, changes=None) -> None:
-        canvas = getattr(self, "canvas", None)
-        if canvas is None or sip.isdeleted(canvas):
-            return
-        scene = getattr(canvas, "scene", None)
-        if scene is None or sip.isdeleted(scene):
-            return
-        if not self.canvas.selected_text_items():
-            return
-        if not isinstance(changes,dict):
-            changes={}
-            if self.layout_font_combo.currentIndex()>=0:changes['font_family']=self.layout_font_combo.currentFont().family()
-            if self.layout_text_size_spin.value()>0:changes['font_size']=self.layout_text_size_spin.value()
-            for key,widget in (('bold',self.layout_text_bold),('italic',self.layout_text_italic)):
-                if widget.checkState()!=Qt.CheckState.PartiallyChecked:changes[key]=widget.isChecked()
-            if self.layout_text_color_combo.currentData() is not None:changes['color']=self.layout_text_color_combo.currentData()
-        self.canvas.apply_text_style_to_selection(**changes)
-        self.persist_layout_edits_from_scene()
-        self._sync_layout_text_controls()
 

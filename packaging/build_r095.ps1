@@ -1,4 +1,6 @@
 param(
+    # Bundle resources directly from the project.
+    
     [string]$DistRoot = '',
 
     [switch]$SkipInstaller

@@ -95,10 +95,18 @@ def test_source_tools_are_not_offered_for_an_uninitialized_histology_layout():
     from ui.main_window import MainWindow
     window=MainWindow(resources_dir=Path(__file__).resolve().parents[1]/'resources')
     window._confirm_destructive_action=lambda *args:True
-    window.ihc_workspace.current_step=3
-    window.brightfield_workspace.current_step=4
-    assert window._source_layout_context('ihc') is None
-    assert window._source_layout_context('brightfield') is None
+    # The restored result workspaces may open empty, but must not offer any
+    # editor or exportable result before a source exists.
+    for module, show_layout in [('ihc', window.show_ihc_layout),
+                                ('brightfield', window.show_brightfield_layout)]:
+        window.set_module(module)
+        show_layout()
+        assert window.results.active()
+        assert not window.results.results
+        assert window.results.list.count() == 0
+        assert window.results.editor is None
+        assert not window.results.send_all_button.isEnabled()
+    
     window.close();_APP.processEvents()
 
 
@@ -113,3 +121,66 @@ def test_main_window_opens_composer_workspace_and_restores_layout_controls():
     window.set_module('qpcr')
     assert window.chart_kind_controls.parent() is window.v9_shell.right_panel
     window.close();_APP.processEvents()
+
+# Manual shelf alias and bracket regressions.
+def test_manual_shelf_alias_and_placement_undo_preserve_files(tmp_path):
+    from core.models import ExternalImagePanel
+    from PyQt6.QtGui import QImage
+    from ui.composer_assets import asset_name
+    project=Project(title='assets')
+    image=QImage(100,50,QImage.Format.Format_RGB32)
+    image.fill(0xff776655)
+    path=tmp_path/'source.png'
+    assert image.save(str(path))
+    original=ExternalImagePanel(panel_id='image')
+    original.import_image(path)
+    project.add_panel(original)
+    copy=ExternalImagePanel(panel_id='revision')
+    copy.import_image(path)
+    copy.data.update(layout_parent=original.panel_uuid,layout_revision=1)
+    project.add_panel(copy)
+    w=ComposerWorkspace()
+    w.set_project(project)
+    try:
+        w.controller.rename_asset(copy.panel_uuid,'Changed')
+        assert asset_name(copy)=='Changed' and asset_name(original)=='source'
+        w.controller.undo()
+        assert asset_name(copy)!='Changed'
+        w.controller.redo()
+        w.place_asset(copy.panel_uuid)
+
+        assert project.get_panel(copy.panel_uuid) is copy
+        w.focus_ref(w.canvas.current_figure().panel_refs[0].ref_uid)
+        w.delete_button.click()
+
+        assert project.get_panel(copy.panel_uuid) is copy and path.is_file()
+        w.controller.undo()
+        assert project.get_panel(copy.panel_uuid) is copy and asset_name(copy)=='Changed'
+        assert w.canvas.current_figure().panel_refs[0].panel_uid==copy.panel_uuid
+    finally:
+        w.close()
+
+
+def test_bracket_uses_opt_in_free_text_typography():
+    w=ComposerWorkspace()
+    w.set_project(Project(title='bracket'))
+    try:
+        w.tool_buttons['bracket'].click()
+        from PyQt6.QtCore import QRectF
+        w.draw.created.emit('bracket',QRectF(40,50,100,36),{})
+        def props():return w.canvas.current_figure().annotations[-1].properties
+        assert props()['role']=='bracket'
+        original=props()['font_size_pt']
+        w.typography_spins['label_pt'].setValue(12)
+        w._apply_typography(False)
+        assert props()['font_size_pt']==original
+        w.free_typography.setChecked(True)
+        w._apply_typography(False)
+        assert props()['font_size_pt']==12
+        w.controller.undo()
+        assert props()['font_size_pt']==original
+        w.controller.redo()
+        assert props()['font_size_pt']==12
+    finally:
+        w.close()
+

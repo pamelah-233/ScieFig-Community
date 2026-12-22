@@ -76,12 +76,10 @@ def main() -> int:
         app.project_window = window
         window.show()
         splash.finish()
-        if '--wb-demo' in sys.argv:
+        demo = '--wb-demo' in sys.argv
+        if demo:
             from ui.wb_demo import prepare_demo
             prepare_demo(window)
-        else:
-            from ui.widgets.project_welcome_dialog import schedule_project_welcome
-            schedule_project_welcome(window, resources_dir)
         if os.environ.get('SCIEFIG_RELEASE_SMOKE') == '1':
             from PyQt6.QtCore import QTimer
             if '--wb-demo' in sys.argv:
@@ -93,10 +91,20 @@ def main() -> int:
                 else:
                     Path(os.environ['SCIEFIG_RELEASE_SMOKE_MARKER']).write_text('main-window-closed', encoding='utf-8')
             QTimer.singleShot(3000, finish_release_smoke)
-        if app.pending_projects:
+        if not demo:
+            from ui.widgets.project_welcome_dialog import schedule_project_welcome
+
+            def show_welcome_after_routing():
+                schedule_project_welcome(window, resources_dir)
+
+            # Resolve recovery or the requested file before opening a second modal.
+            if app.pending_projects:
+                app.open_pending_projects()
+                show_welcome_after_routing()
+            else:
+                schedule_startup_project(window, sys.argv[1:], on_finished=show_welcome_after_routing)
+        elif app.pending_projects:
             app.open_pending_projects()
-        elif '--wb-demo' not in sys.argv:
-            schedule_startup_project(window, sys.argv[1:])
         return app.exec()
     finally:
         # The exception hook closes over this variable. Release the QWidget
@@ -120,6 +128,14 @@ def main() -> int:
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             gc.collect()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            # Windows Qt stylesheet proxies must outlive detached workflow widgets.
+            if sys.platform == 'win32':
+                app.setStyleSheet('')
+                for widget in app.topLevelWidgets():
+                    if not sip.isdeleted(widget) and widget.parent() is None:
+                        widget.deleteLater()
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            
             sip.delete(app)
 
 
