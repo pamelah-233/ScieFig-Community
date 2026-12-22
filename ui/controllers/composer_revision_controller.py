@@ -1,4 +1,3 @@
-# 1.3.0 PyQt6 compatibility and Figure editing
 """Composer commands for in-place revision and calibrated panel crops."""
 
 from dataclasses import replace
@@ -17,6 +16,69 @@ from core.composer_revision import affected_below
 from ui.labels import label
 
 from ui.widgets.composer_canvas import MM_TO_PX
+
+
+def local_plot_appearance(updated, baseline):
+    from ui.controllers.composer_intake import local_plot_appearance as shared
+    return shared(updated,baseline)
+
+
+def refreshed_plot_revision(window, ref, old, fresh, item):
+    from copy import deepcopy
+    from core.chart_payload import attach_plot_payload, kind_availability, panel_plot_payload
+    from core.models import ExternalImagePanel
+    from core.plotting.layout_result import PLACEMENT_STYLE, apply_visual, render_layout_svg
+    from ui.panels.result_workspace import write_result
+
+    delta = old.data.get('placement_plot_appearance')
+    if delta is None and old.data.get('layout_parent'):
+        parent = window.project.get_panel(old.data['layout_parent'])
+        old_plot, parent_plot = panel_plot_payload(old), panel_plot_payload(parent) if parent else None
+        if old_plot and parent_plot:
+            delta = local_plot_appearance(old_plot, parent_plot)
+    if not isinstance(delta, dict) or not (delta.get('style') or delta.get('kind') or delta.get('style_removals')):
+        return None
+    plot = panel_plot_payload(fresh)
+    if not plot:
+        raise ValueError(label('当前来源不是可编辑图表，原图未变。', 'This source is not an editable chart. The old panel is unchanged.'))
+    plot = deepcopy(plot)
+    from ui.controllers.composer_intake import _apply_placement_style
+    style = deepcopy(delta.get('style', {}))
+    previous_plot=panel_plot_payload(old) or {}
+    if previous_plot.get('assay_fields') and plot.get('assay_fields'):
+        from core.analysis.assay_field_layout import field_appearance
+        from core.plotting.layout_result import groups
+        previous=previous_plot
+        style=field_appearance(previous['statistics_result']['plot_data'],{
+            'layout_field_uid_keys':previous.get('style',{}).get('layout_field_uid_keys',False),**style})
+        present=set(groups(plot))
+        for prop in ('layout_colors','layout_series_styles'):
+            if prop in style:style[prop]={k:v for k,v in style[prop].items() if k in present}
+        if 'layout_local_color_groups' in style:
+            style['layout_local_color_groups']=[k for k in style['layout_local_color_groups'] if k in present]
+    _apply_placement_style(plot,style,delta.get('style_removals'))
+    kind = ref.chart_kind or delta.get('kind')
+    if kind:
+        options, unavailable = kind_availability(plot)
+        if kind not in options or kind in unavailable:
+            raise ValueError(label('本图图型不适用于新数据，原图未变。', 'The current chart type does not fit the new data. The old panel is unchanged.'))
+        plot['chart_kind'] = kind
+    folder = window._generated_asset_dir() / 'composer_refresh'
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / (uuid4().hex + '.svg')
+    write_result(target, render_layout_svg(plot, dpi=item.source_dpi))
+    revision = ExternalImagePanel(panel_id=old.panel_id)
+    revision.data.update(deepcopy(fresh.data))
+    revision.import_image(target)
+    baseline = panel_plot_payload(fresh)
+    revision.data.update(layout_parent=old.panel_uuid,
+                         layout_revision=int(old.data.get('layout_revision', 0))+1,
+                         layout_replace_in_shelf=False,
+                         composer_name=old.data.get('composer_name') or old.panel_id,
+                         chart_kind=plot['chart_kind'],
+                         placement_plot_appearance=local_plot_appearance(plot, baseline))
+    attach_plot_payload(revision, plot)
+    return revision
 
 
 class _PanelBadge(QGraphicsRectItem):
@@ -118,13 +180,15 @@ class ComposerRevisionController(QObject):
     def say(self, zh, en):
         self.workspace.status_changed.emit(label(zh, en))
 
-    def replace_panel(self, ref, asset, mode, *, refresh=False):
+    def replace_panel(self, ref, asset, mode, *, refresh=False, new_asset=False):
         if ref.locked or (not refresh and ref.panel_uid == asset.panel_uuid):
             return False
         if mode not in {'cover', 'contain', 'reflow'}:
             return False
 
         def change():
+            if new_asset:
+                self.canvas.project.add_panel(asset)
             aspect = self.canvas.panel_aspect(asset)
             figure = self.canvas.current_figure()
             old_bounds = self._scene_box(ref)
@@ -170,7 +234,9 @@ class ComposerRevisionController(QObject):
                     props['needs_review'] = True
             self._changed()
 
-        self.edit.perform(label('原位刷新素材', 'Refresh panel in place') if refresh else label('原位换图', 'Replace panel in place'), change)
+        self.edit.perform(label('原位刷新素材', 'Refresh panel in place') if refresh else
+                          label('原位换图', 'Replace panel in place'), change,
+                          revision_uid=asset.panel_uuid if new_asset and asset.data.get('layout_parent') else None)
         self.say('已更新子图。请复核标黄的箭头。', 'Panel updated. Review any highlighted arrows.')
         return True
 
@@ -453,4 +519,3 @@ class ComposerRevisionController(QObject):
             self.edit.end()
             return True
         return False
-

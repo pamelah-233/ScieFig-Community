@@ -1,5 +1,4 @@
 from __future__ import annotations
-# 1.3.0 PyQt6 compatibility and Figure editing
 
 from dataclasses import dataclass
 from typing import Any, Mapping
@@ -107,6 +106,17 @@ class _Binding:
 
 
 def layout_chart_target(panel: Any, object_ref: Any) -> dict[str, Any] | None:
+    if isinstance(panel,IHCPanel) and isinstance(object_ref,str) and object_ref.startswith(('scratch_plot:','transwell_plot:')):
+        from core.analysis.assay_field_layout import payload as assay_payload
+        if result:=assay_payload(panel,object_ref):
+            return dict(object_id=object_ref,record_id=object_ref.split(':')[1],family='grouped',chart_kind=result['chart_kind'],payload=result,reason=None)
+        return None
+    if isinstance(panel,QPCRPanel) and isinstance(object_ref,str) and object_ref.startswith('cck8_plot:'):
+        from core.analysis.cck8_layout import layout_payload
+        if not (payload:=layout_payload(panel,object_ref)):
+            return None
+        return {'object_id':object_ref,'record_id':object_ref.split(':',1)[1],
+                'family':'grouped','chart_kind':payload['chart_kind'],'payload':payload,'reason':None}
     binding = _binding_for(panel, object_ref)
     if binding is None:
         return None
@@ -139,6 +149,12 @@ def set_layout_chart_kind(panel: Any, object_ref: Any, kind: Any) -> bool:
 
 
 def plot_payload_for_export_item(panel: Any, export_item: LayoutExportItem) -> dict[str, Any] | None:
+    if isinstance(panel,IHCPanel) and export_item.source_panel_uuid==panel.panel_uuid and export_item.export_item_key.startswith(('scratch_plot:','transwell_plot:')):
+        from core.analysis.assay_field_layout import payload
+        return payload(panel,export_item.export_item_key)
+    if isinstance(panel,QPCRPanel) and export_item.source_module=='cck8' and export_item.source_panel_uuid==panel.panel_uuid:
+        from core.analysis.cck8_layout import layout_payload
+        return layout_payload(panel,export_item.export_item_key)
     binding = _binding_for(panel, export_item)
     if binding is None:
         return None
@@ -801,8 +817,26 @@ def _has_finite(raw_groups: Mapping[str, list[float]]) -> bool:
 def result_context_hash(panel, item):
     from core.utils.hashing import sha256_json
     from copy import deepcopy
+    if isinstance(panel, QPCRPanel) and item.source_module == 'cck8' and item.source_panel_uuid == panel.panel_uuid:
+        from core.analysis.cck8_layout import layout_payload
+        # Use one language for new links. Existing Chinese links keep their original comparison.
+        plot = layout_payload(panel, item.export_item_key, language='en')
+        if not plot:
+            return ''
+        signature = sha256_json([panel.panel_uuid, item.export_item_key, plot])
+        if item.source_context_hash and signature != item.source_context_hash:
+            localized = layout_payload(panel, item.export_item_key, language='zh')
+            if sha256_json([panel.panel_uuid, item.export_item_key, localized]) == item.source_context_hash:
+                return item.source_context_hash
+        return signature
     plot=plot_payload_for_export_item(panel,item)
     if plot:
+        # Keep the exact pre-caption hash for old shelf assets; any real raw data,
+        # source name, UID or appearance change remains protected by the hash.
+        if plot.get('assay_fields'):
+            plot=deepcopy(plot)
+            from core.analysis.assay_field_layout import assay_fields_identity
+            plot['assay_fields']=assay_fields_identity(plot['assay_fields'])
         return sha256_json([panel.panel_uuid,item.export_item_key,plot])
     if isinstance(panel,WesternBlotPanel) and item.export_item_key=='wb_layout':
         from ui.layout_adapters.wb_layout_adapter import layout_context_hash
@@ -823,6 +857,15 @@ def result_context_hash(panel, item):
         direction=img.get('layout_direction','row')
         hidden=[int(ch.get('index',i)) for i,ch in enumerate(img.get('channels',[])) if not ch.get('visible',True)]
         return sha256_json([base,direction,hidden]) if direction!='row' or hidden else base
+    if isinstance(panel,IHCPanel) and item.export_item_key in ('scratch_overlay','transwell_overlay'):
+        uid=item.source_record_id
+        key=item.export_item_key
+        image=next((im for im in panel.images() if im['uid']==uid),{})
+        result=panel.analysis.get(key.replace('_overlay','_measurements'),{}).get(uid)
+        if not image or not result:return ''
+        return sha256_json([panel.panel_uuid,uid,key,image.get('source_hash'),result,
+                            panel.measurement_scale_bar(uid),panel.data.get('result_widths',{}).get(key+':'+uid),
+                            panel.data.get('result_scales',{}).get(key+':'+uid)])
     if isinstance(panel,(IHCPanel,BrightfieldPanel)) and item.export_item_key in ('source_image','measurement_overlay'):
         uid=item.source_record_id
         measurement=panel.measurement_by_uuid(uid) if item.export_item_key=='measurement_overlay' else None
@@ -832,4 +875,3 @@ def result_context_hash(panel, item):
                            panel.data.get('result_widths',{}).get(item.export_item_key+':'+uid),
                            panel.data.get('result_scales',{}).get(item.export_item_key+':'+uid)])
     return ''
-

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import csv
-from math import hypot
+from core.analysis.scratch_results import calibrated_results
 from pathlib import Path
 
 from PyQt6.QtCore import QRectF
@@ -106,6 +106,12 @@ class ScratchAssayController:
                 window.statusBar().showMessage(tr("scratch_manual_preserved"), 4000)
             return
 
+        if self.controls.scope.currentData() == "all":
+            from ui.dialogs.assay_scope import confirm_assay_sources
+            sources = confirm_assay_sources(window, panel, "scratch", sources)
+            if not sources:
+                return
+
         def work() -> dict:
             return {uid: measure_scratch_image(path) for uid, path in sources.items()}
 
@@ -117,6 +123,8 @@ class ScratchAssayController:
 
         def apply(results: dict) -> None:
             panel.analysis.setdefault("scratch_measurements", {}).update(results)
+            from core.analysis.assay_field_layout import record_assay_run
+            record_assay_run(panel, "scratch", results)
             panel.append_audit("measure_scratch", str(len(results)))
             if window.active_module == "ihc" and panel is window._active_ihc_panel():
                 window._refresh_ihc_preview(panel)
@@ -130,27 +138,7 @@ class ScratchAssayController:
 
         service.start(key="scratch", work=work, on_success=apply, on_error=fail, is_current=is_current)
 
-    @staticmethod
-    def _results(panel) -> dict:
-        stored = panel.analysis.get("scratch_measurements", {})
-        output = {}
-        for image in panel.images():
-            uid = str(image["uid"])
-            if uid not in stored:
-                continue
-            result = dict(stored[uid], mean_width_um=None, wound_area_um2=None)
-            if result["status"] == "measured":
-                scale = panel.measurement_scale_bar(uid)
-                if scale["calibrated"] and not scale["assumed"]:
-                    x_scale, y_scale = float(scale["um_per_px_x"]), float(scale["um_per_px_y"])
-                    width_scale, along_scale = ((x_scale, y_scale) if result["orientation"] == "vertical"
-                                                else (y_scale, x_scale))
-                    slope = result["width_slope"]
-                    correction = width_scale * hypot(1, slope) / hypot(1, slope * width_scale / along_scale)
-                    result["mean_width_um"] = result["mean_width_px"] * correction
-                    result["wound_area_um2"] = result["wound_area_px"] * x_scale * y_scale
-            output[uid] = result
-        return output
+    _results = staticmethod(calibrated_results)
 
     def export(self) -> None:
         window = self.window

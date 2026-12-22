@@ -335,7 +335,11 @@ def raw_groups_from_payload(payload: Mapping[str, Any]) -> Any:
             if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
                 mapping[label] = [float(item) for item in values]
         return mapping
-    return list(payload.get("statistics_result", {}).get("plot_data") or [])
+    rows=list(payload.get("statistics_result", {}).get("plot_data") or [])
+    if payload.get("assay_fields"):
+        from core.analysis.assay_field_layout import field_observations
+        return field_observations(rows)
+    return rows
 
 
 def payload_has_raw_values(payload: Mapping[str, Any]) -> bool:
@@ -351,7 +355,7 @@ def payload_kind_unavailable_reason(payload: Mapping[str, Any], kind: str) -> st
     family = payload_family(payload)
     default = family_default_kind(family)
     token = normalize_chart_kind(kind, default=default)
-    options = chart_kind_options(family)
+    options = (('dot','bar') if payload.get('assay_fields') else chart_kind_options(family))
     if token not in options:
         return REASON_FREQUENCY_NOT_GROUPED if family != FAMILY_OBJECT_DISTRIBUTION else REASON_NO_VALUES
     if family == FAMILY_OBJECT_DISTRIBUTION and token in {"frequency_bar", "frequency_line"}:
@@ -372,7 +376,8 @@ def payload_kind_unavailable_reason(payload: Mapping[str, Any], kind: str) -> st
 
 def kind_availability(payload: Mapping[str, Any]) -> tuple[tuple[str, ...], dict[str, str]]:
     family = payload_family(payload)
-    options = chart_kind_options(family)
+    options = (tuple(payload.get('cck8_series',{}).get('allowed',())) if payload.get('source_module')=='cck8'
+               else ('dot','bar') if payload.get('assay_fields') else chart_kind_options(family))
     reasons: dict[str, str] = {}
     for kind in options:
         reason = payload_kind_unavailable_reason(payload, kind)
@@ -492,6 +497,7 @@ def render_plot_payload_bytes(
     chart_kind: str | None = None,
     width_mm: float = 40.0,
     height_mm: float = 30.0,
+    exact_canvas: bool = False,
     dpi: int = 180,
     svg_text_overrides: Mapping[str, Any] | None = None,
     # Physical typography carries a font family as well as sizes.
@@ -523,11 +529,24 @@ def render_plot_payload_bytes(
             for text in figure.findobj(Text):
                 text.set_fontfamily(family)
         
+    from matplotlib.text import Text
+    cjk=[obj for obj in figure.findobj(Text) if any('\u3400'<=ch<='\u9fff' for ch in obj.get_text())]
+    if cjk:
+        from matplotlib.font_manager import fontManager
+        fonts={f.name for f in fontManager.ttflist}
+        fallback=next((f for f in ('Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC','SimHei') if f in fonts),None)
+        if fallback:
+            for obj in cjk:
+                if fallback not in obj.get_fontfamily():obj.set_fontfamily([*obj.get_fontfamily(),fallback])
+    if exact_canvas and not physical_typography:
+        figure.set_layout_engine('tight', pad=.55)
+    from core.plotting.layout_result import relieve_label_collisions
+    relieve_label_collisions(figure,payload.get('style',{}))
     export_format = str(fmt).lower().lstrip(".")
     if export_format in {"tif", "tiff"}:
         export_format = "tiff"
     buffer = BytesIO()
-    save_kwargs: dict[str, Any] = {"format": export_format, "bbox_inches": None if physical_typography else "tight", "facecolor": "white"}
+    save_kwargs: dict[str, Any] = {"format": export_format, "bbox_inches": figure.bbox_inches if exact_canvas else (None if physical_typography else "tight"), "facecolor": "white"}
     if export_format in {"png", "tiff"}:
         save_kwargs["dpi"] = max(72, int(dpi))
     try:
@@ -543,7 +562,7 @@ def render_plot_payload_bytes(
         plt.close(figure)
     rendered = buffer.getvalue()
     if export_format == "svg" and svg_text_overrides:
-        original = render_plot_payload_bytes(payload, fmt="svg", chart_kind=payload.get("chart_kind"), width_mm=width_mm, height_mm=height_mm, dpi=dpi, physical_typography=physical_typography)
+        original = render_plot_payload_bytes(payload, fmt="svg", chart_kind=payload.get("chart_kind"), width_mm=width_mm, height_mm=height_mm, dpi=dpi, exact_canvas=exact_canvas, physical_typography=physical_typography)
         filtered = filter_svg_text_overrides_for_rerender(svg_text_overrides, rendered, source_svg=original)
         rendered = apply_svg_text_overrides(rendered, filtered)
     return rendered

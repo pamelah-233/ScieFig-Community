@@ -1,4 +1,3 @@
-# 1.3.0 PyQt6 compatibility and Figure editing
 """Canvas-first Composer workspace. Tools are owned here, not by the main window."""
 from pathlib import Path
 # Composer asset controls
@@ -805,7 +804,7 @@ class ComposerWorkspace(QWidget):
         replaced = {p.data.get('layout_parent') for p in project.panels
                     if p.data.get('layout_replace_in_shelf') and not p.data.get('layout_undone')}
         for panel in project.panels:
-            if panel.panel_uuid in replaced or panel.data.get('layout_undone'):
+            if panel.panel_uuid in replaced or panel.data.get('layout_undone') or panel.data.get('placement_only'):
                 continue
             
             thumbnail=self.canvas.panel_thumbnail(panel)
@@ -2099,7 +2098,6 @@ class ComposerWorkspace(QWidget):
         return True
 
     def _toggle_layers_panel(self):
-
         expanded = self.layers_toggle.isChecked()
         self.layers_sec.setVisible(expanded)
         prefix = '▾ ' if expanded else '▸ '
@@ -2537,5 +2535,4 @@ class ComposerWorkspace(QWidget):
             self.controller._select(created)
         self.controller.perform(label('添加分组括号', 'Add group bracket'), apply)
         return created[0] if created else None
-
 

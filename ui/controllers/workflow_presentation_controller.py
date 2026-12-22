@@ -371,7 +371,8 @@ class WorkflowPresentationController(QObject):
             self.navigation.hide()
             self.window.v9_shell.set_workflow_controls(None)
             self.window.v9_shell.stage_tools_container.hide()
-            self.window.v9_shell.stage_title_label.setText(tr('cck8_task'))
+            title = f"CCK-8 · {tr('layout')}" if self.window.results.active() else tr('cck8_task')
+            self.window.v9_shell.stage_title_label.setText(title)
             self.window._sync_editor_shortcuts()
             return
         self.navigation.setVisible(module in self.bars)

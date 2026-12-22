@@ -81,6 +81,11 @@ class CCK8Workspace(QWidget):
             self.side_panel, [("CCK-8", self.table, (2, 3, 4))], "CCK-8.xlsx",
         )
         layout.addWidget(self.export_excel_button)
+        from ui.labels import label
+        self.layout_button=QPushButton(label('进入 Layout','Open Layout'))
+        self.layout_button.setObjectName('CCK8OpenResultLayout')
+        self.layout_button.clicked.connect(self.open_layout)
+        layout.addWidget(self.layout_button)
         self.hint = bind_i18n(QLabel(), "cck8_format_hint")
         self.hint.setObjectName("DimLabel")
         self.hint.setWordWrap(True)
@@ -95,7 +100,19 @@ class CCK8Workspace(QWidget):
         self.state = self.window._active_qpcr_panel().data.get("cck8", {})
         self._populate()
 
+    def open_layout(self):
+        from core.analysis.cck8_layout import enable_layout
+        panel=self.window._active_qpcr_panel()
+        sheets=self.state.get('sheets',[])
+        index=self.sheet_combo.currentIndex()
+        if not 0<=index<len(sheets):
+            return
+        enable_layout(panel)
+        self.window.results.enter(panel,'cck8_plot:'+sheets[index]['layout_id'],result_family='cck8')
+
     def retranslate(self) -> None:
+        from ui.labels import label
+        self.layout_button.setText(label('进入 Layout','Open Layout'))
         retranslate_bound_widgets(self.side_panel)
         self.table.setHorizontalHeaderLabels([tr("cck8_group"), tr("cck8_x"), "n", tr("cck8_mean"), "SEM"])
         self._populate()
@@ -168,6 +185,7 @@ class CCK8Workspace(QWidget):
             self._figure = self._canvas = None
         self.table.setRowCount(0)
         self.export_excel_button.setEnabled(False)
+        self.layout_button.setEnabled(False)
         index = self.sheet_combo.currentIndex()
         mode = self.mode_combo.currentData()
         self.control_label.setVisible(mode == "relative")
@@ -201,6 +219,7 @@ class CCK8Workspace(QWidget):
             if sem is not None:
                 self.table.item(i, 4).setData(EXCEL_VALUE_ROLE, sem)
         self.export_excel_button.setEnabled(bool(summary))
+        self.layout_button.setEnabled(bool(summary))
 
         from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 

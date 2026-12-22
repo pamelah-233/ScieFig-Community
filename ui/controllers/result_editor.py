@@ -1,4 +1,3 @@
-# 1.3.0 PyQt6 compatibility and Figure editing
 # Source-aware result editing and immutable Composer revisions
 from copy import deepcopy
 from pathlib import Path
@@ -18,6 +17,8 @@ from ui.widgets.result_editor import ResultEditor
 
 def records(panel):
     if isinstance(panel,QPCRPanel):
+        from core.analysis.cck8_layout import layout_records
+        yield from layout_records(panel)
         for row in panel.data.get('qpcr_layout',{}).get('plots',[]):
             yield 'qpcr_plot:'+str(row.get('plot_uuid')),row
     elif isinstance(panel,WesternBlotPanel):
@@ -28,6 +29,9 @@ def records(panel):
         for row in panel.analysis.get('fluoro_layout_plots',[]):
             yield 'fluorescence_plot:'+str(row.get('plot_uuid')),row
     elif isinstance(panel,(IHCPanel,BrightfieldPanel)):
+        if isinstance(panel,IHCPanel):
+            from core.analysis.assay_field_layout import records as assay_records
+            yield from assay_records(panel)
         key='ihc_layout' if isinstance(panel,IHCPanel) else 'brightfield_layout'
         for row in panel.data.get(key,{}).get('outputs',[]):
             if row.get('export_item_key')=='statistics_chart' and not row.get('instance_uid'):
@@ -73,9 +77,10 @@ def resolve_source(window, asset):
     bound = plot_payload_for_export_item(source, item)
     saved = panel_plot_payload(asset)
     if saved:
-        keys = ('family','target','fold_change_rows','statistics_result','distribution_result','statistics')
-        if bound is None or any(saved.get(key) != bound.get(key) for key in keys):
+        from core.analysis.assay_field_layout import assay_payload_data_matches, with_current_field_captions
+        if bound is None or not assay_payload_data_matches(saved,bound):
             raise ValueError(L('图表数据与原结果不匹配，不允许重绘。','The plotted data do not match their source result.'))
+        saved=with_current_field_captions(saved,bound)
     if saved or bound:
         return source, item, saved or bound
     if not visual_key(source, item.export_item_key):
@@ -88,6 +93,8 @@ def visual_key(source, key):
         return key == 'wb_layout'
     if isinstance(source, FluorescencePanel):
         return key == 'fluorescence_layout' or key.startswith('fluorescence_plot:')
+    if isinstance(source,IHCPanel) and key in ('scratch_overlay','transwell_overlay'):
+        return True
     if isinstance(source, (IHCPanel, BrightfieldPanel)):
         return key in {'ihc_layout','brightfield_layout','source_image','measurement_overlay'}
     return False
@@ -146,6 +153,10 @@ def edit_panel(window, uid):
         if plot:
             attach_plot_payload(fresh, dialog.result)
             fresh.data['chart_kind'] = dialog.result['chart_kind']
+            baseline = plot_payload_for_export_item(source, item) if item else None
+            if baseline:
+                from ui.controllers.composer_revision_controller import local_plot_appearance
+                fresh.data['placement_plot_appearance'] = local_plot_appearance(dialog.result, baseline)
             # Direct legacy qPCR references receive a stable key for the next edit.
             if item is None:
                 # The only source is the exact live qPCR result; later reshaping requires revalidation.
@@ -216,4 +227,3 @@ def precut(window):
     window._refresh_wb_ui(panel)
     window.data_panel.set_wb_step(WB_STEP_LAYOUT)
     window._record_wb_change('Precut WB layout',before)
-

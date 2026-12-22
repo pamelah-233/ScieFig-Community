@@ -1,5 +1,4 @@
 from __future__ import annotations
-# 1.3.0 PyQt6 compatibility and Figure editing
 
 import sys
 
@@ -995,8 +994,11 @@ class MainWindow(QMainWindow):
         status.addWidget(self.status_label, 1)
         status.addPermanentWidget(QLabel("600 DPI"))
         status.addPermanentWidget(QLabel("RGB"))
-        self.nature_preset_status_label = bind_i18n(QLabel(), "nature_preset")
-        status.addPermanentWidget(self.nature_preset_status_label)
+        self.preset_status_label = QLabel()
+        self.preset_status_label.setObjectName("ActivePresetStatus")
+        status.addPermanentWidget(self.preset_status_label)
+        self.v9_shell.style_preset_combo.currentTextChanged.connect(
+            lambda _text: self._sync_preset_status())
         status.addPermanentWidget(QLabel("PDF/SVG/TIFF/PNG"))
         self.language_zh_button = QPushButton("中文")
         self.language_zh_button.setObjectName("V9LanguageButtonZh")
@@ -1012,6 +1014,24 @@ class MainWindow(QMainWindow):
         self.composer_workspace.status_changed.connect(
             lambda text: status.showMessage(text,5000) if self.active_module=='composer' else None)
         self._set_language_button_state(get_language())
+
+    def _sync_preset_status(self) -> None:
+        if not hasattr(self, "preset_status_label"):
+            return
+        from ui.labels import label
+        preset = self._active_module_journal_preset()
+        editor = self.results.editor if self.results.active() else None
+        if editor is not None and editor.render_source is None:
+            chart = editor.state["style"].get("layout_template_name") or preset
+            text = label(f"本图：{chart}", f"Chart: {chart}")
+            tooltip = label(f"本图模板：{chart}。模块模板仍为 {preset}。",
+                            f"Chart template: {chart}. Module template: {preset}.")
+        else:
+            text = label(f"模块模板：{preset}", f"Module template: {preset}")
+            tooltip = text
+        status = self.preset_status_label
+        status.setText(status.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, 200))
+        status.setToolTip(tooltip)
 
     def _switch_language_from_status(self, language: str) -> None:
         self.switch_language(language)
@@ -1590,6 +1610,9 @@ class MainWindow(QMainWindow):
         controls = self.data_panel.ihc_transwell
         images = panel.images() if controls.scope.currentData() == "all" else [panel.active_image()]
         sources = {str(image["uid"]): str(image["source_path"]) for image in images if image}
+        if controls.scope.currentData() == "all":
+            from ui.dialogs.assay_scope import confirm_assay_sources
+            sources = confirm_assay_sources(self, panel, "transwell", sources)
         if not sources:
             return
         settings = controls.settings()
@@ -1607,6 +1630,8 @@ class MainWindow(QMainWindow):
 
         def apply(results: dict) -> None:
             panel.analysis.setdefault("transwell_measurements", {}).update(results)
+            from core.analysis.assay_field_layout import record_assay_run
+            record_assay_run(panel, "transwell", results)
             panel.append_audit("measure_transwell", str(len(results)))
             if self.active_module == "ihc" and panel is self._active_ihc_panel():
                 self._refresh_ihc_preview(panel)
@@ -1896,12 +1921,15 @@ class MainWindow(QMainWindow):
         if getattr(self, "project_welcome_dialog", None) is not None:
             self.project_welcome_dialog.retranslate_update()
         retranslate_bound_widgets(self)
+        self._sync_preset_status()
         self.data_panel.retranslate()
         self._refresh_result_freshness_status()
         self.module_selector.retranslate()
         self.wb_canvas.retranslate()
         # Rebuild labels without dropping saved edits
-        if self.results.active():self.results.enter(self.results.panel)
+        if self.results.active():
+            family='cck8' if (self.results.key or '').startswith('cck8_plot:') else None
+            self.results.enter(self.results.panel,self.results.key,result_family=family)
         self.table_task.setItemText(self.table_task.findData("cck8"), tr("cck8_task"))
         self.cck8_workspace.retranslate()
         self.composer_workspace.retranslate()
@@ -2119,6 +2147,7 @@ class MainWindow(QMainWindow):
         self.v9_shell.set_stage_tools(self._v9_stage_tools_for_module(module_id))
         self._sync_export_button_for_module(module_id)
         self.v9_shell.set_style_preset(self._active_module_journal_preset(module_id))
+        self._sync_preset_status()
         right_title = tr(V9_RIGHT_TITLE_KEYS.get(module_id, "tools"))
         self.table_task.setVisible(module_id == "qpcr")
 
@@ -2455,10 +2484,8 @@ class MainWindow(QMainWindow):
         panel = self._active_wb_panel()
         if int(panel.data.get("wb_active_step", WB_STEP_IMPORT)) != int(step_index):
             panel.data["wb_active_step"] = int(step_index)
-        # Density overlays belong to the measurement step, including early result-page transitions.
         if step_index != WB_STEP_DENSITY:
             self.wb_canvas.set_density_overlay(None)
-
         # Use the native WB model for rendering, never expose the old layout scene.
         if step_index == WB_STEP_LAYOUT:
             if not panel.data.get('wb_layout',{}).get('bands') and self._wb_band_sources_for_ui(panel):
@@ -3989,7 +4016,7 @@ class MainWindow(QMainWindow):
         panel = self._active_ihc_panel()
         normalized = max(0, min(int(step_index), len(self.data_panel.ihc_step_buttons) - 1))
         if panel.data.get("ihc_measurement_task") in ("transwell", "scratch"):
-            normalized = min(normalized, 1)
+            if normalized == 2:normalized=1
         panel.data["active_step"] = normalized
         self.data_panel.set_ihc_step(normalized, emit_signal=False)
         self.ihc_workspace.set_step(normalized)
@@ -5320,6 +5347,9 @@ class MainWindow(QMainWindow):
                       and str(candidate.data.get('source_record_id', '')) == item.source_record_id
                       and bool(context) and candidate.data.get('source_context_hash') == context
                       and (path := self.composer_canvas._external_source_path(candidate)) is not None and path.is_file()), None)
+        from ui.controllers.composer_revision_controller import refreshed_plot_revision
+        from core.plotting.layout_result import chart_canvas_mm, render_layout_svg
+        new_asset = fresh is None
         if fresh is None:
             try:
                 plot = plot_payload_for_export_item(source, item)
@@ -5343,8 +5373,12 @@ class MainWindow(QMainWindow):
                         return
                 else:
                     target = stem.with_suffix('.svg')
-                    target.write_bytes(render_plot_payload_bytes(
-                        plot, fmt='svg', width_mm=item.preferred_width_mm, height_mm=item.preferred_height_mm, dpi=item.source_dpi))
+                    if chart_canvas_mm(plot.get('style', {})):
+                        target.write_bytes(render_layout_svg(plot, dpi=item.source_dpi))
+                    else:
+                        target.write_bytes(render_plot_payload_bytes(
+                            plot, fmt='svg', width_mm=item.preferred_width_mm,
+                            height_mm=item.preferred_height_mm, dpi=item.source_dpi))
                 fresh = ExternalImagePanel(panel_id=asset.panel_id)
                 fresh.data.update(deepcopy(asset.data))
                 # A rebuild from the module must not reopen a discarded placement draft.
@@ -5357,11 +5391,18 @@ class MainWindow(QMainWindow):
                     attach_plot_payload(fresh, plot)
                 elif target.suffix == '.png':
                     self._populate_composer_asset_dimensions(fresh, QImage(str(target)), item.source_dpi)
-                self.project.add_panel(fresh)
             except (OSError, RuntimeError, ValueError, TypeError) as exc:
                 QMessageBox.warning(self, label('刷新源图失败', 'Source refresh failed'), str(exc))
                 return
-        if self.composer_workspace.revision.replace_panel(ref, fresh, ref.fit_mode, refresh=True):
+        try:
+            amended = refreshed_plot_revision(self, ref, asset, fresh, item)
+        except (OSError, RuntimeError, ValueError, TypeError) as exc:
+            QMessageBox.warning(self, label('刷新源图失败', 'Source refresh failed'), str(exc))
+            return
+        if amended is not None:
+            fresh, new_asset = amended, True
+        if self.composer_workspace.revision.replace_panel(
+                ref, fresh, ref.fit_mode, refresh=True, new_asset=new_asset):
             self.refresh_composer_panel_list()
 
     # Native scene export avoids a 1200 dpi raster inside SVG.
@@ -5419,6 +5460,16 @@ class MainWindow(QMainWindow):
         # Use the bound record, even when another image is active.
         if key=='source_image':
             image=source.display_qimage(item.source_record_id)
+        elif isinstance(source,IHCPanel) and key in ('scratch_overlay','transwell_overlay'):
+            row=source.analysis.get(key.replace('_overlay','_measurements'),{}).get(item.source_record_id)
+            if not row:return None
+            image=source.source_qimage(item.source_record_id)
+            if image.isNull():return None
+            if key=='transwell_overlay':
+                image=self._render_transwell_overlay(image,row['centers'])
+            else:
+                from ui.controllers.scratch_assay_controller import ScratchAssayController
+                image=ScratchAssayController._marked_image(image,row)
         elif key == overlay_key and measurement is not None:
             image = render_overlay(source, measurement)
         elif key == layout_key and source.active_image() is not None:
@@ -5598,6 +5649,7 @@ class MainWindow(QMainWindow):
             self.results.clear_editor()
             if self.active_module!='composer':
                 self.v9_shell.set_right_panel_available(True)
+        self._sync_preset_status()
 
     def show_qpcr_layout(self):
         if self.active_module != 'qpcr' or self.is_cck8_active():return
@@ -7610,7 +7662,6 @@ class MainWindow(QMainWindow):
     def show_ihc_layout(self):
         if self.active_module!='ihc':return
         panel=self._active_ihc_panel()
-        if panel.data.get('ihc_measurement_task') in ('transwell','scratch'):return
         panel.data['active_step']=3
         self.data_panel.set_ihc_step(3,emit_signal=False)
         self.ihc_workspace.set_step(3)
@@ -8819,4 +8870,3 @@ class MainWindow(QMainWindow):
             menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
             return
         menu.exec()
-

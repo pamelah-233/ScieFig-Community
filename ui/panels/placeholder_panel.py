@@ -1,5 +1,4 @@
 from __future__ import annotations
-# 1.3.0 PyQt6 compatibility and Figure editing
 
 from pathlib import Path
 import re
@@ -2568,8 +2567,8 @@ class DataInputPanel(QFrame):
         self.ihc_measure_task.setCurrentIndex(index)
         self.ihc_measure_task.blockSignals(previous_block)
         self.ihc_measure_stack.setCurrentIndex(index)
-        for button in self.ihc_step_buttons[2:]:
-            button.setEnabled(index == 0)
+        self.ihc_step_buttons[2].setEnabled(index==0)
+        self.ihc_step_buttons[3].setEnabled(True)
 
     def set_ihc_step(self, index: int, emit_signal: bool = True) -> None:
         index = max(0, min(index, len(self.ihc_step_buttons) - 1))
@@ -4282,4 +4281,3 @@ class PlaceholderCenter(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self.data_panel)
-

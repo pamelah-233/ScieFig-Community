@@ -11,6 +11,9 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
 from core.plotting.chart_kinds import (
+    series_point_marker,
+    bar_appearance,
+    line_marker_appearance,
     chart_kind_unavailable_reason,
     draw_grouped_chart,
     grouped_chart_y_layout,
@@ -18,6 +21,7 @@ from core.plotting.chart_kinds import (
 )
 from core.plotting.style_presets import get_journal_preset, plot_style_from_preset
 from core.style_preset_resolver import runtime_plot_style_override
+from core.utils.i18n import tr
 
 
 _EDITABLE_TEXT_SAVE_RC = {
@@ -78,6 +82,7 @@ def build_group_statistics_figure(
     y_label: str = "Relative expression (fold change)",
     *,
     chart_kind: str | None = None,
+    group_labels: Mapping[str,str] | None = None,
 ) -> Figure:
     style = resolve_statistics_plot_style(local_override=style)
     rows = list(statistics_result.get("plot_data", []))
@@ -167,7 +172,7 @@ def build_group_statistics_figure(
             ax.text((x1 + x2) / 2, y + step * float(style.get("bracket_label_offset_fraction", 0.22)), str(comparison.get("label", "n/a")), ha="center", va="bottom", fontsize=font_size, color=str(style.get("bar_edge_color", "#272727")), fontfamily=str(style.get("font_family", "Arial")))
     if bool(style.get("show_x_labels", True)):
         ax.set_xticks(x)
-        ax.set_xticklabels(groups, fontsize=font_size, fontfamily=str(style.get("font_family", "Arial")))
+        ax.set_xticklabels([(group_labels or {}).get(g,g) for g in groups], fontsize=font_size, fontfamily=str(style.get("font_family", "Arial")))
     else:
         ax.set_xticks(x)
         ax.set_xticklabels(["" for _group in groups])
@@ -197,17 +202,32 @@ def _build_distribution_descriptive_figure(
     x_label: str,
     y_label: str | None,
 ) -> Figure:
-    series = _finite_distribution_series(distribution_result)
+    series = distribution_series_entries(distribution_result)
     if not series:
         raise ValueError("No distribution plot data available.")
     raw_groups: dict[str, list[float]] = {}
     group_order: list[str] = []
-    for index, row in enumerate(series):
-        label = str(row.get("lane_label", f"Sample {index + 1}"))
+    local_styles, local_colors = style.get("layout_series_styles") or {}, style.get("layout_colors") or {}
+    styles, colors = {}, {}
+    reserved = {label for _, label, _ in series}
+    for index, (key, label, row) in enumerate(series):
         if label in raw_groups:
-            label = f"{label} ({index + 1})"
+            suffix = index + 1
+            unique = f"{label} ({suffix})"
+            while unique in reserved or unique in raw_groups:
+                suffix += 1
+                unique = f"{label} ({suffix})"
+            label = unique
         group_order.append(label)
         raw_groups[label] = [float(value) for value in row.get("values", [])]
+        if key in local_styles:
+            styles[label] = local_styles[key]
+        if key in local_colors:
+            colors[label] = local_colors[key]
+    if styles:
+        style = dict(style, layout_series_styles=styles)
+    if colors:
+        style = dict(style, layout_colors={**local_colors, **colors})
     reason = chart_kind_unavailable_reason(chart_kind, raw_groups, has_raw=True)
     if reason:
         raise ValueError(reason)
@@ -231,7 +251,7 @@ def _build_distribution_descriptive_figure(
         fontsize=font_size + 1,
         fontfamily=str(style.get("font_family", "Arial")),
     )
-    ax.tick_params(axis="both", labelsize=float(style.get("tick_label_size_pt", 7.0)), width=float(style.get("axis_line_width", 0.6)), length=3)
+    ax.tick_params(axis="both", labelsize=float(style.get("tick_label_size_pt", 7.0)), width=float(style.get("tick_width", style.get("axis_line_width", 0.6))), length=3)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_linewidth(float(style.get("axis_line_width", 0.6)))
@@ -276,9 +296,10 @@ def build_distribution_comparison_figure(
     if resolved_kind not in {"frequency_bar", "frequency_line"}:
         raise ValueError(f"Unsupported distribution chart kind: {resolved_kind}")
     plot_kind = "line" if resolved_kind == "frequency_line" else "bar"
-    series = _finite_distribution_series(distribution_result)
-    if not series:
+    entries = distribution_series_entries(distribution_result)
+    if not entries:
         raise ValueError("No distribution plot data available.")
+    series_keys, series_names, series = zip(*entries)
     pooled = np.asarray([float(value) for row in series for value in row.get("values", [])], dtype=float)
     if pooled.size == 0:
         raise ValueError("No distribution values available.")
@@ -298,46 +319,55 @@ def build_distribution_comparison_figure(
             values *= 100.0 / values.sum()
         return values
 
+    group_colors = style.get("layout_colors") or {}
+    series_colors = [str(group_colors.get(key, group_colors.get(name, colors[index % len(colors)])))
+                     for index, (key, name) in enumerate(zip(series_keys, series_names))]
+    legend_series=[]
     if plot_kind == "line":
         for index, row in enumerate(series):
             counts = _bin_values(row)
-            ax.plot(
+            color = series_colors[index]
+            line,=ax.plot(
                 centers,
                 counts,
-                marker="o",
+                marker=series_point_marker(style, series_keys[index]),
                 linewidth=float(style.get("line_width", 1.2)),
                 markersize=float(style.get("point_size", 16.0)) * 0.25,
-                color=str(colors[index % len(colors)]),
-                label=str(row.get("lane_label", f"Sample {index + 1}")),
+                color=color,
+                label=series_names[index],
+                **line_marker_appearance(style, color, default_edge=color),
             )
+            if series_names[index]:legend_series.append((line,series_names[index]))
     else:
         bin_width = float(edges[1] - edges[0])
-        width = bin_width * 0.8 / max(1, len(series))
+        width = bin_width * float(style.get('frequency_bar_width_fraction', .8)) / max(1, len(series))
         offsets = (np.arange(max(1, len(series))) - (max(1, len(series)) - 1) / 2.0) * width
         for index, row in enumerate(series):
             counts = _bin_values(row)
-            ax.bar(
+            fill = series_colors[index] if style.get("bar_use_series_colors", True) else str(style.get("bar_fill_color", "#FFFFFF"))
+            bars=ax.bar(
                 centers + offsets[index],
                 counts,
                 width=width,
-                color=str(colors[index % len(colors)]),
-                edgecolor=str(style.get("bar_edge_color", "#272727")),
-                linewidth=float(style.get("bar_line_width", 0.8)),
-                alpha=0.85,
-                label=str(row.get("lane_label", f"Sample {index + 1}")),
+                label=series_names[index],
+                **bar_appearance(style, fill, group=series_keys[index], default_alpha=.85, default_line_width=.8),
             )
+            if series_names[index]:legend_series.append((bars,series_names[index]))
     ax.set_xlabel(x_label, fontsize=float(style.get("font_size_pt", 7.0)) + 1, fontfamily=str(style.get("font_family", "Arial")))
-    resolved_y_label = y_label or ("Percent of objects" if normalized_frequency_mode == "percent" else "Frequency")
+    from core.utils.i18n import get_language
+    default_label = (("Percent of objects" if normalized_frequency_mode == "percent" else "Frequency")
+                     if get_language() == 'en' else tr("percent_of_objects" if normalized_frequency_mode == "percent" else "object_count"))
+    resolved_y_label = y_label or default_label
     ax.set_ylabel(resolved_y_label, fontsize=float(style.get("font_size_pt", 7.0)) + 1, fontfamily=str(style.get("font_family", "Arial")))
-    ax.tick_params(axis="both", labelsize=float(style.get("tick_label_size_pt", 7.0)), width=float(style.get("axis_line_width", 0.6)), length=3)
+    ax.tick_params(axis="both", labelsize=float(style.get("tick_label_size_pt", 7.0)), width=float(style.get("tick_width", style.get("axis_line_width", 0.6))), length=3)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_linewidth(float(style.get("axis_line_width", 0.6)))
     ax.spines["bottom"].set_linewidth(float(style.get("axis_line_width", 0.6)))
-    ax.legend(frameon=False, fontsize=float(style.get("legend_size_pt", 6.5)))
+    ax.legend([h for h,_ in legend_series],[label for _,label in legend_series],frameon=False, fontsize=float(style.get("legend_size_pt", 6.5)))
     # Shared result annotations
     from core.plotting.layout_result import finish_axes
-    finish_axes(ax, style)
+    finish_axes(ax, style, legend_series=legend_series)
     
     return fig
 
@@ -364,3 +394,12 @@ def _finite_distribution_series(distribution_result: dict) -> list[dict[str, Any
             copied["values"] = values
             series.append(copied)
     return series
+
+
+
+def distribution_series_entries(distribution_result: dict) -> list[tuple[str, str, dict[str, Any]]]:
+    from core.plotting.layout_result import _keyed_labels
+
+    rows = _finite_distribution_series(distribution_result)
+    names = [str(row.get("lane_label", f"Sample {index + 1}")) for index, row in enumerate(rows)]
+    return [(key, label, row) for (key, label), row in zip(_keyed_labels(names), rows)]

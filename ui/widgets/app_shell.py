@@ -31,6 +31,62 @@ DEFAULT_RIGHT_WIDTH = 316 if sys.platform in {'darwin', 'win32'} else 360
 MAX_RIGHT_WIDTH = 640
 
 
+class ChartStyleCombo(QComboBox):
+    def __init__(self,parent=None):
+        super().__init__(parent);self.editor=None;self.journals=();self.module_name='Nature'
+        self.activated.connect(self._select)
+
+    def bind(self,editor,journals,module_name):
+        from PyQt6.QtCore import QSignalBlocker
+        from ui.labels import label
+        self.editor=editor;self.journals=tuple(journals);self.module_name=module_name
+        with QSignalBlocker(self):
+            self.clear()
+            for name in self.journals:self.addItem(name,('journal',name))
+            if editor is None:
+                self.setCurrentText(module_name)
+                return
+            for name in editor.presets:self.addItem(name,('personal',name))
+            self.insertSeparator(self.count())
+            self.addItem(label('另存为个人样式…','Save personal style…'),('save',''))
+            self.addItem(label('恢复本图模板默认','Reset this chart to template'),('reset',''))
+            self.setItemData(self.count()-1,label('恢复本图的模板外观；保留成稿尺寸、标题、数据和画布位置。','Restore template appearance; keep chart size, titles, data and placement.'),Qt.ItemDataRole.ToolTipRole)
+            style=editor.state['style'];key=(style.get('layout_template_source','journal'),style.get('layout_template_name',module_name))
+            self.setCurrentIndex(next((i for i in range(self.count()) if self.itemData(i) and tuple(self.itemData(i))==key),0))
+
+    def _select(self,index):
+        if self.editor is None or not self.itemData(index):return
+        mode,name=self.itemData(index)
+        if mode=='save':self.editor.save_style()
+        elif mode=='reset':
+            s=self.editor.state['style']
+            source=s.get('layout_template_source','journal');preset=s.get('layout_template_name',self.module_name)
+            self.editor.apply_toolbar_template(source,preset,reset=True)
+        else:self.editor.apply_toolbar_template(mode,name)
+        self.bind(self.editor,self.journals,self.module_name)
+
+    def showPopup(self):
+        self.view().setMinimumSize(0,0)
+        super().showPopup()
+        from PyQt6.QtCore import QPoint
+        view=self.view();popup=view.window()
+        if not popup.isVisible() or not self.count():return
+        screen=self.screen().availableGeometry()
+        top_rect=view.visualRect(self.model().index(0,0))
+        end_rect=view.visualRect(self.model().index(self.count()-1,0))
+        rows=max(sum(max(1,view.sizeHintForRow(i)) for i in range(self.count())),
+                 end_rect.bottom()-top_rect.top()+1)
+        chrome=max(0,popup.height()-view.viewport().height())
+        width=min(screen.width(),max(popup.width(),view.sizeHintForColumn(0)+30))
+        content=min(rows+4,max(40,screen.height()-chrome-12))
+        view.setMinimumHeight(content+view.height()-view.viewport().height());view.setMinimumWidth(min(width,max(self.width(),view.sizeHintForColumn(0)+18)))
+        height=min(screen.height(),content+chrome)
+        bottom=self.mapToGlobal(QPoint(0,self.height())).y()
+        top=self.mapToGlobal(QPoint(0,0)).y()
+        y=bottom if bottom+height<=screen.bottom()+1 else max(screen.top(),top-height)
+        x=min(max(screen.left(),popup.x()),screen.right()-width+1)
+        popup.setGeometry(x,y,width,height)
+
 class _RightSidebarLayout(QVBoxLayout):
     """Keep workflow controls laid out at full width while the splitter clips them."""
 
@@ -170,13 +226,14 @@ class V9AppShell(QWidget):
         self.preset_label.setObjectName("V9ToolbarLabel")
         layout.addWidget(self.preset_label)
 
-        self.style_preset_combo = QComboBox()
+        self.style_preset_combo = ChartStyleCombo()
         self.style_preset_combo.setObjectName("V9StylePresetCombo")
-        self.style_preset_combo.addItems(list(preset_names))
-        if self.style_preset_combo.findText("Nature") >= 0:
-            self.style_preset_combo.setCurrentText("Nature")
-        if on_preset_changed is not None:
-            self.style_preset_combo.currentTextChanged.connect(on_preset_changed)
+        self._journal_names = tuple(preset_names)
+        self._module_style_name = "Nature"
+        self._style_editor = None
+        self._module_preset_changed = on_preset_changed
+        self.style_preset_combo.bind(None, self._journal_names, self._module_style_name)
+        self.style_preset_combo.currentTextChanged.connect(self._journal_changed)
         layout.addWidget(self.style_preset_combo)
 
         export_button = self._action_button(tr("export"), "V9ExportButton", actions.get("export"))
@@ -482,13 +539,25 @@ class V9AppShell(QWidget):
             self._layout_workflow_row()
         return super().eventFilter(watched,event)
 
+    def _journal_changed(self,name):
+        if self._style_editor is None and self._module_preset_changed and name:
+            self._module_style_name=name
+            self._module_preset_changed(name)
+
+    def bind_layout_style(self,editor=None):
+        from ui.labels import label
+        self._style_editor=editor
+        scope=label('仅改变当前图的模板，保留已单独调整的参数。','Changes the current chart template; keeps local overrides.') if editor is not None else tr('v9_toolbar_hint')
+        self.toolbar_hint.setText(scope);self.style_preset_combo.setToolTip(scope)
+        self.style_preset_combo.bind(editor,self._journal_names,self._module_style_name)
+
     def set_style_preset(self, preset_name: str) -> None:
-        if not preset_name:
-            return
-        self.style_preset_combo.blockSignals(True)
-        if self.style_preset_combo.findText(preset_name) >= 0:
+        if not preset_name:return
+        self._module_style_name=preset_name
+        if self._style_editor is not None:return
+        from PyQt6.QtCore import QSignalBlocker
+        with QSignalBlocker(self.style_preset_combo):
             self.style_preset_combo.setCurrentText(preset_name)
-        self.style_preset_combo.blockSignals(False)
 
     def set_stage_tools(self, tools: list[tuple[str, Callable[[], None] | None]]) -> None:
         while self.stage_tools_layout.count():
@@ -532,7 +601,7 @@ class V9AppShell(QWidget):
             key = button.property("i18nKey")
             if isinstance(key, str):
                 button.setText(tr(key))
-        self.toolbar_hint.setText(tr("v9_toolbar_hint"))
+        self.bind_layout_style(self._style_editor)
         self.preset_label.setText(tr("v9_style"))
         if hasattr(self, 'cellpose_device_combo'):
             self.model_device_controller.retranslate()

@@ -4,11 +4,9 @@ from copy import deepcopy
 import re
 from xml.etree import ElementTree as ET
 from PyQt6.QtGui import QImage,QColor
-
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QLabel, QPushButton, QLineEdit, QHBoxLayout, QVBoxLayout,
                              QGridLayout, QFrame, QColorDialog)
-
 from core.models import WesternBlotPanel,FluorescencePanel
 # Lightweight UI translation
 from ui.labels import label as L
@@ -58,7 +56,7 @@ class Visual:
             draft['manual']=float(img.get('scale_bar',{}).get('manual_um_per_px') or 0)
             draft['bars']=[dict(length=s.get('template',{}).get('label_length_um',img.get('layout_scale_bar_template',{}).get('label_length_um',50))) for s in img.get('layout_scale_bars',[])]
             draft['length']=img.get('scale_bar',{}).get('length_um',50)
-        elif self.item.export_item_key in ('source_image','measurement_overlay'):
+        elif self.item.export_item_key in ('source_image','measurement_overlay','scratch_overlay','transwell_overlay'):
             key=self.item.export_item_key+':'+self.item.source_record_id
             # Each native result owns its scale settings.
             measurement = self.source.measurement_by_uuid(self.item.source_record_id) if self.item.export_item_key=='measurement_overlay' else None
@@ -81,7 +79,6 @@ class Visual:
 
     def controls(self,d):
         s=d.state
-
         if 'bands' in s:
             # Card 1: WB bands & molecular weight (compact 1-row-per-band layout matching V2 reference)
             band_card, band_lay = d.make_card(
@@ -338,7 +335,6 @@ class Visual:
             body.addWidget(info)
             d.card_layout.addWidget(card)
         if d.studio is None:d.notes(s)
-
 
     def apply(self,model,s):
         if 'image_result' in s:

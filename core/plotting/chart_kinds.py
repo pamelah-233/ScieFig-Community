@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -54,6 +55,8 @@ PLOT_PAYLOAD_FIELDS = (
     "title",
     "x_label",
     "frequency_mode",
+    "cck8_series",
+    "assay_fields",
 )
 REASON_SUMMARY_ONLY = "Summary-only data cannot draw raw-sample geometry."
 REASON_VIOLIN_DEGENERATE = "Violin requires at least two non-constant raw values per group."
@@ -89,6 +92,10 @@ __all__ = [
     "chart_kind_options",
     "chart_kind_unavailable_reason",
     "draw_grouped_chart",
+    "bar_appearance",
+    "series_point_marker",
+    "point_appearance",
+    "line_marker_appearance",
     "grouped_chart_y_layout",
     "build_plot_payload_figure",
     "copy_plot_payload",
@@ -320,6 +327,100 @@ def _series_colors(style: Mapping[str, Any]) -> list[str]:
     return [str(style.get("point_color", "#0F4D92"))]
 
 
+def _mark_alpha(style: Mapping[str, Any], key: str, fallback: float | None) -> float | None:
+    value = style.get(key)
+    if value is None:
+        return fallback
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    return min(1.0, max(0.0, value)) if math.isfinite(value) else fallback
+
+
+def _series_appearance(style: Mapping[str, Any], group: str | None) -> Mapping[str, Any]:
+    """Only explicit fields of the precise series key are local overrides."""
+    series = style.get("layout_series_styles")
+    if group is None or not isinstance(series, Mapping):
+        return {}
+    override = series.get(group)
+    return override if isinstance(override, Mapping) else {}
+
+
+def series_point_marker(style: Mapping[str, Any], group: str | None = None) -> str:
+    local = _series_appearance(style, group).get("point_shape")
+    if isinstance(local, str) and local in {"circle", "square", "diamond"}:
+        return _point_marker({"point_shape": local})
+    return _point_marker(style)
+
+
+VALID_BAR_HATCHES = frozenset({"/", "\\", "x", ".", "-", "|", "+", "//", "\\\\", "o"})
+
+
+def bar_appearance(style: Mapping[str, Any], color, *, group: str | None = None,
+                   default_alpha: float | None = None, default_line_width: float = .9) -> dict[str, Any]:
+    """Combine inherited fill choice and alpha with real per-series bar patch properties."""
+    local = _series_appearance(style, group)
+    pattern = local.get("bar_fill_pattern")
+    width = float(style.get("bar_line_width", default_line_width))
+    if "bar_line_width" in local:
+        try:
+            value = float(local["bar_line_width"])
+        except (TypeError, ValueError):
+            value = width
+        if math.isfinite(value) and value >= 0:
+            width = value
+    props = dict(color="none" if pattern == "none" else color,
+                 edgecolor=str(local.get("bar_edge_color") or style.get("bar_edge_color", "#272727")),
+                 linewidth=width)
+    if isinstance(pattern, str) and pattern in VALID_BAR_HATCHES:
+        props["hatch"] = pattern
+    opacity = _mark_alpha(style, "bar_alpha", default_alpha)
+    if opacity is not None:
+        props["alpha"] = opacity
+    return props
+
+
+def point_appearance(style: Mapping[str, Any], color, *, default_edge: str = "#272727",
+                     default_line_width: float = .35) -> dict[str, Any]:
+    """Apply an explicit common marker face, otherwise keep the real sample colors."""
+    props = dict(facecolor=style.get("point_face_color") or color,
+                 edgecolor=str(style.get("point_edge_color", default_edge)),
+                 linewidth=float(style.get("point_line_width", default_line_width)))
+    opacity = _mark_alpha(style, "point_alpha", None)
+    if opacity is not None:
+        props["alpha"] = opacity
+    return props
+
+
+def _layout_mark_fields(style: Mapping[str, Any]) -> set:
+    return set(style.get("layout_local_fields") or ()) | set(style.get("layout_template_fields") or ())
+
+
+def _use_shape_series(style: Mapping[str, Any]) -> bool:
+    # The older box/violin paths followed use_series_colors independently of the bar token.
+    key = "bar_use_series_colors" if "bar_use_series_colors" in _layout_mark_fields(style) else "use_series_colors"
+    return bool(style.get(key))
+
+
+def line_marker_appearance(style: Mapping[str, Any], color, *, default_edge: str,
+                           default_line_width: float | None = None) -> dict[str, Any]:
+    """Set marker, not whole-line, opacity; untouched markers retain their historical defaults."""
+    face = style.get("point_face_color") or color
+    fields = _layout_mark_fields(style)
+    edge = style.get("point_edge_color", default_edge) if "point_edge_color" in fields else default_edge
+    opacity = _mark_alpha(style, "point_alpha", None)
+    if opacity is not None:
+        from matplotlib.colors import to_rgba
+
+        face, edge = to_rgba(face, opacity), to_rgba(edge, opacity)
+    props = dict(markerfacecolor=face, markeredgecolor=edge)
+    width = style.get("point_line_width", default_line_width) if "point_line_width" in fields else default_line_width
+    if width is not None:
+        props["markeredgewidth"] = float(width)
+    return props
+
+
 def _scatter_raw(ax: Axes, x: np.ndarray, groups: Sequence[str], raw_map: Mapping[str, Sequence[float]], style: Mapping[str, Any]):
     rng = np.random.default_rng(42)
     marker = _point_marker(style)
@@ -328,6 +429,7 @@ def _scatter_raw(ax: Axes, x: np.ndarray, groups: Sequence[str], raw_map: Mappin
     xs: list[float] = []
     ys: list[float] = []
     colors: list[str] = []
+    markers: list[tuple[str, int]] = []
     for index, group in enumerate(groups):
         values = np.asarray(_finite_list(raw_map.get(group, [])), dtype=float)
         jitter = rng.uniform(-jitter_fraction, jitter_fraction, size=len(values))
@@ -335,18 +437,26 @@ def _scatter_raw(ax: Axes, x: np.ndarray, groups: Sequence[str], raw_map: Mappin
         ys.extend(values.tolist())
         point_color = series_colors[index % len(series_colors)] if style.get("use_series_colors") else (style.get("point_color") or series_colors[index % len(series_colors)])
         colors.extend([str(point_color)] * len(values))
+        markers.append((series_point_marker(style, group), len(values)))
     if not xs:
         return None
-    return ax.scatter(
+    scatter = ax.scatter(
         xs,
         ys,
         s=float(style.get("point_size", 16.0)),
         marker=marker,
-        c=colors,
-        edgecolor=str(style.get("point_edge_color", "#272727")),
-        linewidth=float(style.get("point_line_width", 0.35)),
+        **point_appearance(style, colors),
         zorder=3,
     )
+    if any(symbol != marker for symbol, count in markers if count):
+        from matplotlib.markers import MarkerStyle
+
+        paths = {}
+        for symbol in {symbol for symbol, count in markers if count}:
+            shape = MarkerStyle(symbol)
+            paths[symbol] = shape.get_path().transformed(shape.get_transform())
+        scatter.set_paths([paths[symbol] for symbol, count in markers for _ in range(count)])
+    return scatter
 
 
 def _style_box_artists(boxplot: dict[str, Any], style: Mapping[str, Any]) -> None:
@@ -355,9 +465,12 @@ def _style_box_artists(boxplot: dict[str, Any], style: Mapping[str, Any]) -> Non
     width = float(style.get("bar_line_width", 0.9))
     palette = _series_colors(style)
     for index, box in enumerate(boxplot.get("boxes", [])):
-        box.set_facecolor(palette[index % len(palette)] if style.get("use_series_colors") else fill)
-        box.set_edgecolor(edge)
-        box.set_linewidth(width)
+        props = bar_appearance(style, palette[index % len(palette)] if _use_shape_series(style) else fill)
+        box.set_facecolor(props["color"])
+        box.set_edgecolor(props["edgecolor"])
+        box.set_linewidth(props["linewidth"])
+        if "alpha" in props:
+            box.set_alpha(props["alpha"])
         box.set_zorder(2)
     for key in ("whiskers", "caps", "medians"):
         for line in boxplot.get(key, []):
@@ -423,9 +536,6 @@ def draw_grouped_chart(
     }
     bar_kwargs = {
         "width": float(style.get("bar_width_fraction", 0.58)),
-        "color": str(style.get("bar_fill_color", "#FFFFFF")),
-        "edgecolor": str(style.get("bar_edge_color", "#272727")),
-        "linewidth": float(style.get("bar_line_width", 0.9)),
         "error_kw": {
             "elinewidth": float(style.get("sem_line_width", 0.8)),
             "ecolor": str(style.get("bar_edge_color", "#272727")),
@@ -434,27 +544,50 @@ def draw_grouped_chart(
         },
         "zorder": 2,
     }
+    # Hiding errors means no error artists, not caps drawn at the mean.
+    display_error = None if style.get('layout_error') == 'none' else errors
     if kind in {"bar", "bar_dot"}:
+        fill = str(style.get("bar_fill_color", "#FFFFFF"))
         if style.get("bar_use_series_colors", style.get("use_series_colors")):
             palette = _series_colors(style)
-            bar_kwargs["color"] = [palette[index % len(palette)] for index in range(len(x))]
-        artists["bars"] = ax.bar(x, means, yerr=errors, **bar_kwargs)
+            fill = [palette[index % len(palette)] for index in range(len(x))]
+        artists["bars"] = ax.bar(x, means, yerr=display_error, **bar_kwargs, **bar_appearance(style, fill))
+        # The single BarContainer and error artist stay intact; change only the individual patches.
+        for index, (patch, group) in enumerate(zip(artists["bars"].patches, groups)):
+            if not _series_appearance(style, group):
+                continue
+            local = bar_appearance(style, fill[index] if isinstance(fill, list) else fill, group=group)
+            patch.set_facecolor(local["color"])
+            patch.set_edgecolor(local["edgecolor"])
+            patch.set_linewidth(local["linewidth"])
+            if "hatch" in local:
+                patch.set_hatch(local["hatch"])
     if kind == "line":
         artists["line"] = ax.errorbar(
             x,
             means,
-            yerr=errors,
-            fmt="-o",
+            yerr=display_error,
+            fmt="-"+_point_marker(style),
             color=str(style.get("bar_edge_color", "#272727")),
             linewidth=float(style.get("line_width", 1.2)),
             elinewidth=float(style.get("sem_line_width", 0.8)),
             capsize=float(style.get("sem_cap_size", 3.0)),
             capthick=float(style.get("sem_cap_thick", 0.8)),
             markersize=max(float(style.get("point_size", 16.0)) ** 0.5, 2.0),
-            markerfacecolor=str(style.get("point_color") or _series_colors(style)[0]),
-            markeredgecolor=str(style.get("point_edge_color", "#272727")),
+            **line_marker_appearance(style, str(style.get("point_color") or _series_colors(style)[0]),
+                                     default_edge=str(style.get("point_edge_color", "#272727"))),
             zorder=2,
         )
+        connecting_line = artists["line"][0]
+        markers = [series_point_marker(style, group) for group in groups]
+        if any(symbol != connecting_line.get_marker() for symbol in markers):
+            connecting_line.set_marker("None")
+            for position, mean, symbol in zip(x, means, markers):
+                ax.plot([position], [mean], linestyle="none", marker=symbol,
+                        color=connecting_line.get_color(), markersize=connecting_line.get_markersize(),
+                        markerfacecolor=connecting_line.get_markerfacecolor(),
+                        markeredgecolor=connecting_line.get_markeredgecolor(),
+                        markeredgewidth=connecting_line.get_markeredgewidth(), zorder=connecting_line.get_zorder())
     box_data = [np.asarray(_finite_list(raw_map.get(group, [])), dtype=float) for group in groups]
     if kind in {"box", "box_dot"}:
         artists["boxplot"] = ax.boxplot(
@@ -481,10 +614,12 @@ def draw_grouped_chart(
         fill = str(style.get("bar_fill_color", "#FFFFFF"))
         palette = _series_colors(style)
         for index, body in enumerate(parts.get("bodies", [])):
-            body.set_facecolor(palette[index % len(palette)] if style.get("use_series_colors") else fill)
-            body.set_edgecolor(edge)
-            body.set_alpha(0.85)
-            body.set_linewidth(float(style.get("bar_line_width", 0.9)))
+            props = bar_appearance(style, palette[index % len(palette)] if _use_shape_series(style) else fill,
+                                   default_alpha=.85)
+            body.set_facecolor(props["color"])
+            body.set_edgecolor(props["edgecolor"])
+            body.set_alpha(props["alpha"])
+            body.set_linewidth(props["linewidth"])
             body.set_zorder(2)
             vertices = body.get_paths()[0].vertices if body.get_paths() else None
             if vertices is not None and len(vertices):
@@ -620,6 +755,9 @@ def build_plot_payload_figure(
     chart_kind: Any = None,
     style_override: Mapping[str, Any] | None = None,
 ) -> Figure:
+    if payload.get('source_module')=='cck8' and payload.get('cck8_series'):
+        from core.analysis.cck8_layout import build_layout_figure
+        return build_layout_figure(validate_plot_payload(payload),chart_kind,style_override)
     copied = validate_plot_payload(payload)
     family = str(copied["family"])
     family_default = _family_default_kind(family)
@@ -633,13 +771,20 @@ def build_plot_payload_figure(
 
         statistics_result = dict(copied["statistics_result"])
         group_order = copied.get("group_order")
-        if group_order:
+        labels=None
+        if copied.get('assay_fields'):
+            from core.analysis.assay_field_layout import field_categories, field_observations, field_appearance
+            rows=statistics_result['plot_data']
+            labels=field_categories(rows, copied["assay_fields"].get("field_labels"))
+            style=field_appearance(rows,style)
+            statistics_result['plot_data']=field_observations(rows)
+        elif group_order:
             statistics_result["plot_data"] = _reorder_plot_data(statistics_result.get("plot_data"), group_order)
         return build_group_statistics_figure(
             statistics_result,
             style=style,
             y_label=y_label,
-            chart_kind=kind,
+            chart_kind=kind, group_labels=labels,
         )
     if family == FAMILY_QPCR:
         import pandas as pd
