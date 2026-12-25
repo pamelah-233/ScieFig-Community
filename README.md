@@ -5,17 +5,16 @@ ScieFig is a desktop application for quantifying microscopy images, analyzing an
 
 ## 下载 / Downloads
 
-当前公开版为 [ScieFig 1.2.7](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7)。 / The current public release is ScieFig 1.2.7.
+当前正式版为 [ScieFig 1.3.0](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.3.0)。 / The current stable release is ScieFig 1.3.0.
 
 ### Windows x64 · Windows 10 / 11
 
 | 安装包 / Installer | 适用情况 / Choose this if |
 | --- | --- |
-| [完整离线包 / Full offline installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_Setup.exe) | 需要内置的 CPU 和 NVIDIA GPU 运行库。 / You want the CPU and NVIDIA GPU runtimes included. |
-| [CPU 安装包 / CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_CPU_Setup.exe) | 使用 CPU，需要中英文界面。 / You run on CPU and want a choice of Chinese or English. |
-| [纯英文 CPU 包 / English-only CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_English_CPU_Setup.exe) | 使用 CPU，界面固定为英文。 / You run on CPU and prefer an English-only interface. |
+| [完整离线包 / Full offline installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.3.0/ScieFig_1.3.0_Windows_Setup.exe) | 需要 NVIDIA GPU 加速。内置离线模型、CPU 和 CUDA 运行库。 / Choose this for NVIDIA GPU acceleration. Includes offline models and both CPU and CUDA runtimes. |
+| [CPU 安装包 / CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.3.0/ScieFig_1.3.0_Windows_CPU_Setup.exe) | 使用 CPU 分析，希望下载更小的安装包。内置离线模型和 CPU 运行库。 / Choose the smaller download for CPU analysis. Includes offline models and the CPU runtime. |
 
-两个 CPU 包都可另装 NVIDIA GPU 补充包。 / Either CPU edition supports the optional NVIDIA GPU add-on. [下载补充包 / Download add-on](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.2/ScieFig_GPU_cellpose3_torch212_win64_v1.zip)
+安装后从开始菜单打开 ScieFig。 / Open ScieFig from the Start menu after installation.
 
 > [!IMPORTANT]
 > **Windows 11 智能应用控制 / Smart App Control**
@@ -24,14 +23,14 @@ ScieFig is a desktop application for quantifying microscopy images, analyzing an
 >
 > If Windows reports that Smart App Control blocked ScieFig or a model component, check **Windows Security → App & browser control**. Turning off Smart App Control affects the whole PC.
 
-### macOS 14+
+### macOS
 
 | 安装包 / Installer | 适用机型 / Supported Macs |
 | --- | --- |
-| [Apple Silicon DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_arm64.dmg) | Apple 芯片 Mac，可选 CPU 或 Apple GPU。 / Macs with Apple silicon, with CPU or Apple GPU inference. |
-| [Intel DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_x86_64.dmg) | Intel 芯片 Mac，使用 CPU。 / Intel-based Macs, with CPU inference. |
+| [Apple Silicon DMG · 1.3.0](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.3.0/ScieFig_1.3.0_macOS_arm64.dmg) | Apple 芯片 Mac。此版本未经 Apple 公证。 / For Macs with Apple silicon. This build is not notarized by Apple. |
+| [Intel DMG · 1.2.7](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_x86_64.dmg) | Intel Mac 请继续使用 1.2.7。 / Intel Macs remain on 1.2.7. |
 
-打开 DMG，将 ScieFig 拖到「应用程序」。两个包都内置离线模型。 / Open the DMG and drag ScieFig to Applications. Both packages include offline models.
+打开 DMG，将 ScieFig 拖入「应用程序」。 / Open the DMG and drag ScieFig to Applications.
 
 ### Linux
 
@@ -40,7 +39,25 @@ Version 1.2.6 remains available for Ubuntu x86-64 on CPU. [下载 .deb / Downloa
 
 [安装与使用 / Getting started](docs/GETTING_STARTED.md) · [所有版本 / All releases](https://github.com/pamelah-233/ScieFig-Community/releases)
 
-## 1.2.7 更新 / What's new in 1.2.7
+## 1.3.0 更新 / What's new in 1.3.0
+
+先在 **Layout** 选一张结果图，调整坐标轴、图例和各组样式。单图可以直接导出。需要组图时，点 **Send to Composer**，把统计图、条带图、显微图或外部 SVG 放在同一页。
+
+In **Layout**, select a result and adjust its axes, legend and series styles. Export the chart on its own or choose **Send to Composer** to combine plots, blots, micrographs and imported SVGs on one page.
+
+在 **Composer** 中多选子图，统一宽度或高度，再调整间距。返修时，选中保留来源的子图，点 **Edit source** 编辑副本，再点 **Save in place**。这样能保留子图的位置和尺寸，其他子图也不会移动。
+
+In **Composer**, select several panels to match their widths or heights and set the spacing. To revise a linked panel, choose **Edit source**, edit the copy and select **Save in place**. The panel keeps its size and position, and the other panels stay in place.
+
+![将子图 b 的柱形图改成带散点的箱线图，使用合成数据 / Panel b revised from bars to a box plot with individual points using synthetic data](https://raw.githubusercontent.com/pamelah-233/ScieFig-Community/1d2a6abef89cd295a29a79c2ad575eea0e2d4dd8/docs/showcase/1.3.0/workflow-03-source-revision.png)
+
+CCK-8、划痕和 Transwell 结果也可单独出图。整页支持非破坏性裁切和 SVG、PDF、PNG、TIFF 导出。 / CCK-8, scratch and Transwell results also support standalone charts. Composer supports non-destructive cropping and SVG, PDF, PNG and TIFF export.
+
+[1.3.0 发布说明与图示 / Release notes and illustrated workflow](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.3.0)
+
+## 早期更新 / Earlier updates
+
+### 1.2.7 更新 / What's new in 1.2.7
 
 - **扫片浏览与裁切 / Whole-slide viewing and cropping**。在图片浏览器里打开 SVS 或 MRXS，按通道调色。每张扫片可保留各自的选区，也可锁定裁切尺寸继续处理下一张。批量导出原分辨率 PNG，沿用扫片自带的像素标定。 / View and adjust SVS and MRXS slides in the image browser. Keep a separate selection for each slide or reuse the same crop dimensions. Export crops in batches as native-resolution PNGs with the source calibration when available.
 - **批量校色 / Batch color matching**。用一张参考图统一一批 H&E 或其他明场染色图的颜色。可分屏预览，并按原尺寸导出。 / Match a batch of H&E or other stained brightfield images to one reference. Compare the result in split view and export at the original dimensions.
@@ -50,8 +67,6 @@ Version 1.2.6 remains available for Ubuntu x86-64 on CPU. [下载 .deb / Downloa
 ![两个 40× H&E 视野的校色前后及共用参考图 / Two 40× H&E fields before and after color matching, with the shared reference](docs/showcase/1.2.7/he-color-matching.jpg)
 
 [1.2.7 发布说明与示例 / 1.2.7 release notes and examples](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7)
-
-## 早期更新 / Earlier updates
 
 ### 1.2.6 · Western blot 与实验测定 / Western blot and assays
 
@@ -154,7 +169,7 @@ Arrange images, plots, text, and shapes in Composer, then export the figure. Use
 从源码运行需要 Python 3.14。安装 `requirements.txt` 中的依赖后运行 `python main.py`。离线模型的配置步骤见使用说明。  
 To run from source, use Python 3.14, install the dependencies in `requirements.txt`, and run `python main.py`. See the guide for offline model setup. [使用说明 / Guide](docs/GETTING_STARTED.md)
 
-[Windows 1.2.7 构建源码 / Windows 1.2.7 build source](https://github.com/pamelah-233/ScieFig-Community/tree/98561e62bb4906c399f7d8cbd4b73319f1fe5bb1) · [macOS 1.2.7 构建源码 / macOS 1.2.7 build source](https://github.com/pamelah-233/ScieFig-Community/tree/9f0115b28b2665d7e2e39a890a7a8f47c0529bed)
+[Windows 1.3.0 构建源码 / Windows build source](https://github.com/pamelah-233/ScieFig-Community/tree/880eb34ec17aee7c4ff217f9672afc8affb780d7) · [macOS 1.3.0 构建源码 / macOS build source](https://github.com/pamelah-233/ScieFig-Community/tree/f431d6dfce142429095d8b8fa2560b9d4640f527)
 
 [许可 / License](LICENSE) · [第三方声明 / Third-party notices](THIRD_PARTY_NOTICES.md)
 

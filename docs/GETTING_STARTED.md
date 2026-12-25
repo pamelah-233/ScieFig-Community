@@ -2,36 +2,63 @@
 
 ## 下载与安装 / Download and install
 
-当前正式版为 [ScieFig 1.2.7](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7)。 / The current stable release is ScieFig 1.2.7.
+当前正式版为 [ScieFig 1.3.0](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.3.0)。 / The current stable release is ScieFig 1.3.0.
 
 ### Windows x64 · Windows 10 / 11
 
-[完整安装包 / Full installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_Setup.exe) · [CPU 版 / CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_CPU_Setup.exe) · [纯英文 CPU 版 / English-only CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_Windows_English_CPU_Setup.exe)
+| 安装包 / Installer | 适用情况 / Choose this if |
+| --- | --- |
+| [完整离线包 / Full offline installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.3.0/ScieFig_1.3.0_Windows_Setup.exe) | 需要 NVIDIA GPU 加速。内置离线模型、CPU 和 CUDA 运行库。 / Choose this for NVIDIA GPU acceleration. Includes offline models and both CPU and CUDA runtimes. |
+| [CPU 安装包 / CPU installer](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.3.0/ScieFig_1.3.0_Windows_CPU_Setup.exe) | 使用 CPU 分析，希望下载更小的安装包。内置离线模型和 CPU 运行库。 / Choose the smaller download for CPU analysis. Includes offline models and the CPU runtime. |
 
-完整包内置 NVIDIA CUDA 运行库。两个 CPU 版均可选装 GPU 补充包。安装后的主程序文件名为 `ScieFig_1.2.7.exe`。 / The full installer includes the NVIDIA CUDA runtime. Either CPU edition supports the optional GPU add-on. The installed executable is named `ScieFig_1.2.7.exe`. [下载 GPU 补充包 / Download the GPU add-on](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.2/ScieFig_GPU_cellpose3_torch212_win64_v1.zip)
+安装后从开始菜单打开 ScieFig。 / Open ScieFig from the Start menu after installation.
 
 > [!IMPORTANT]
-> 如果 Windows 11 提示智能应用控制拦截了 ScieFig 或模型组件，请在 **Windows 安全中心 → 应用和浏览器控制** 查看提示。 / If Windows 11 Smart App Control blocks ScieFig or a model component, check **Windows Security → App & browser control**.
+> **Windows 11 智能应用控制 / Smart App Control**
+>
+> 如果 Windows 提示智能应用控制拦截了 ScieFig 或模型组件，请在 **Windows 安全中心 → 应用和浏览器控制** 查看拦截提示。关闭智能应用控制会影响整台电脑。
+>
+> If Windows reports that Smart App Control blocked ScieFig or a model component, check **Windows Security → App & browser control**. Turning off Smart App Control affects the whole PC.
 
-### macOS 14+
+### macOS
 
-[Apple Silicon DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_arm64.dmg) · [Intel DMG](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_x86_64.dmg)
+| 安装包 / Installer | 适用机型 / Supported Macs |
+| --- | --- |
+| [Apple Silicon DMG · 1.3.0](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.3.0/ScieFig_1.3.0_macOS_arm64.dmg) | Apple 芯片 Mac。此版本未经 Apple 公证。 / For Macs with Apple silicon. This build is not notarized by Apple. |
+| [Intel DMG · 1.2.7](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.7/ScieFig_1.2.7_macOS_x86_64.dmg) | Intel Mac 请继续使用 1.2.7。 / Intel Macs remain on 1.2.7. |
 
-选择与 Mac 芯片对应的 DMG，打开后把 ScieFig 拖入「应用程序」。Apple 芯片版可选 CPU 或 Apple GPU。Intel 版使用 CPU。 / Open the DMG for your Mac and drag ScieFig to Applications. Apple silicon supports CPU and Apple GPU inference. The Intel edition uses the CPU.
+打开 DMG，将 ScieFig 拖入「应用程序」。 / Open the DMG and drag ScieFig to Applications.
 
 ### Linux
 
-Ubuntu x86-64 CPU 安装包保留在 1.2.6。 / Version 1.2.6 remains available for Ubuntu x86-64 on CPU. [下载 .deb / Download .deb](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb)
+Ubuntu x86-64 的 CPU 安装包保留在 1.2.6。  
+Version 1.2.6 remains available for Ubuntu x86-64 on CPU. [下载 .deb / Download .deb](https://github.com/pamelah-233/ScieFig-Community/releases/download/community-v1.2.6/ScieFig_1.2.6_Ubuntu_amd64_CPU.deb)
 
 安装包无需另装 Python。 / The installers run without a separate Python installation.
 
 [历史版本 / Previous releases](https://github.com/pamelah-233/ScieFig-Community/releases) · [1.2.3](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.3)
 
+## 1.3.0 出图与组版 / Plotting and figure assembly
+
+先在 **Layout** 选一张结果图，调整坐标轴、图例和各组样式。单图可以直接导出。需要组图时，点 **Send to Composer**，把统计图、条带图、显微图或外部 SVG 放在同一页。
+
+In **Layout**, select a result and adjust its axes, legend and series styles. Export the chart on its own or choose **Send to Composer** to combine plots, blots, micrographs and imported SVGs on one page.
+
+在 **Composer** 中多选子图，统一宽度或高度，再调整间距。返修时，选中保留来源的子图，点 **Edit source** 编辑副本，再点 **Save in place**。这样能保留子图的位置和尺寸，其他子图也不会移动。
+
+In **Composer**, select several panels to match their widths or heights and set the spacing. To revise a linked panel, choose **Edit source**, edit the copy and select **Save in place**. The panel keeps its size and position, and the other panels stay in place.
+
+裁切时框选要保留的区域，按 Enter 应用，按 Esc 取消。保存 `.sfig` 工程以便继续编辑，再导出 SVG、PDF、PNG 或 TIFF。
+
+Draw a box around the area to keep. Press Enter to apply the crop or Esc to cancel. Save the editable project as a `.sfig` file, then export SVG, PDF, PNG or TIFF.
+
+[Windows 1.3.0 构建源码 / Windows build source](https://github.com/pamelah-233/ScieFig-Community/tree/880eb34ec17aee7c4ff217f9672afc8affb780d7) · [macOS 1.3.0 构建源码 / macOS build source](https://github.com/pamelah-233/ScieFig-Community/tree/f431d6dfce142429095d8b8fa2560b9d4640f527)
+
 ## 源码运行 / Running from source
 
 ### 中文
 
-下面是默认分支的源码运行说明。1.2.7 的打包源码按平台列在[发布页](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7)。
+下面是默认分支的源码运行说明。1.3.0 的打包源码按平台列在[发布页](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.3.0)。
 
 1. 安装 Python 3.14，创建虚拟环境。
 2. 安装依赖：`python -m pip install -r requirements.txt`。
@@ -66,7 +93,7 @@ TRUEFAD 权重已经随公开源码候选提供。原始两份权重使用固定
 
 ### English
 
-These instructions apply to the default branch. The [1.2.7 release page](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.2.7) links to the exact source used for each platform.
+These instructions apply to the default branch. The [1.3.0 release page](https://github.com/pamelah-233/ScieFig-Community/releases/tag/community-v1.3.0) links to the exact source used for each platform.
 
 - Create a Python 3.14 virtual environment and install `requirements.txt`.
 - Run `python main.py`; use the labelled synthetic qPCR CSV for a first run.
