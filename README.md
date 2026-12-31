@@ -1,5 +1,8 @@
 # ScieFig
 
+[![Downloads](https://img.shields.io/github/downloads/pamelah-233/ScieFig-Community/total?label=Downloads)](https://github.com/pamelah-233/ScieFig-Community/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-5865A8)](#下载--downloads)
+
 ScieFig 是一款桌面软件，用于显微图像定量、实验数据分析与绘图，以及论文组版。  
 ScieFig is a desktop application for quantifying microscopy images, analyzing and plotting experimental data, and assembling figures for publication.
 
